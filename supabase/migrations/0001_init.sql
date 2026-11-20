@@ -48,7 +48,7 @@ create table public.settings_history (
   changed_at  timestamptz not null default now()
 );
 
-create or replace function public.settings_audit() returns trigger language plpgsql as $$
+create or replace function public.settings_audit() returns trigger language plpgsql set search_path = public as $$
 begin
   insert into public.settings_history(key, value) values (old.key, old.value);
   new.updated_at := now();
