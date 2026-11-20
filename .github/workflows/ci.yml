@@ -24,5 +24,5 @@ jobs:
           OWNER_EMAIL: ci@example.com
       - name: Fail if a server secret leaked into the client bundle
         run: |
-          if grep -rIlE "SUPABASE_SERVICE_ROLE_KEY|SUPABASE_DB_URL" web/.next/static 2>/dev/null; then
+          if grep -rIlE "SUPABASE_SERVICE_ROLE_KEY|SUPABASE_DB_URL|ANTHROPIC_API_KEY|sk-ant-" web/.next/static 2>/dev/null; then
             echo "Server secret reference found in client bundle"; exit 1; fi

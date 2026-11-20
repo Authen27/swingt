@@ -53,6 +53,11 @@ swingt/                      (private GitHub repo)
 | | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon / publishable key |
 | | `OWNER_EMAIL` | your email |
 | | `GITHUB_DISPATCH_TOKEN` (P1, R12) | fine-grained PAT: this repo only, Actions read/write |
+| | `ANTHROPIC_API_KEY` | Claude API key for the assistant chat (`/api/chat`) — **server only**, never `NEXT_PUBLIC_` |
+
+### Assistant chat (added)
+A floating "Ask the desk" window on every signed-in page (`web/components/chat/AgentChat.tsx`) talks to `web/app/api/chat/route.ts`, which is owner-only (middleware + `getOwner()`), reads the latest precomputed tables for the chosen agent (`web/lib/desk-context.ts`) and streams a Claude reply. Agents and their system prompts live in `web/lib/agents.ts`: Desk Coach, Swing Trader, Value & Quality, Risk Manager, Macro & Allocation, Funds & Index, Tax & Compliance. Pages pass "what is on screen" with `<PageContext data={...} />`.
+Note: this is the one paid dependency (Claude API usage per message); everything else stays on free tiers.
 
 **Done when:** all secrets exist; `supabase link` works locally.
 
