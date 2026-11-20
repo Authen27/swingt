@@ -1,0 +1,33 @@
+ticker,market,asset_class,sector,name
+RELIANCE.NS,IN,equity,Energy,Reliance Industries
+TCS.NS,IN,equity,IT,Tata Consultancy Services
+INFY.NS,IN,equity,IT,Infosys
+HDFCBANK.NS,IN,equity,Financials,HDFC Bank
+ICICIBANK.NS,IN,equity,Financials,ICICI Bank
+BHARTIARTL.NS,IN,equity,Telecom,Bharti Airtel
+LT.NS,IN,equity,Industrials,Larsen & Toubro
+TITAN.NS,IN,equity,Consumer,Titan
+SUNPHARMA.NS,IN,equity,Healthcare,Sun Pharma
+BAJFINANCE.NS,IN,equity,Financials,Bajaj Finance
+NIFTYBEES.NS,IN,etf,Index,Nifty 50 ETF
+GOLDBEES.NS,METALS,etf,Gold,Gold ETF (NSE)
+SILVERBEES.NS,METALS,etf,Silver,Silver ETF (NSE)
+AAPL,US,equity,Technology,Apple
+MSFT,US,equity,Technology,Microsoft
+NVDA,US,equity,Technology,NVIDIA
+GOOGL,US,equity,Communication,Alphabet
+AMZN,US,equity,Consumer,Amazon
+JPM,US,equity,Financials,JPMorgan Chase
+VOO,US,etf,Index,Vanguard S&P 500 ETF
+QQQ,US,etf,Index,Invesco QQQ
+HSBA.L,UK,equity,Financials,HSBC
+AZN.L,UK,equity,Healthcare,AstraZeneca
+7203.T,JP,equity,Consumer,Toyota
+6758.T,JP,equity,Technology,Sony
+BTC-USD,CRYPTO,crypto,Layer1,Bitcoin
+ETH-USD,CRYPTO,crypto,Layer1,Ethereum
+SOL-USD,CRYPTO,crypto,Layer1,Solana
+GC=F,METALS,commodity,Gold,Gold futures (COMEX)
+SI=F,METALS,commodity,Silver,Silver futures (COMEX)
+HG=F,METALS,commodity,Copper,Copper futures (COMEX)
+PL=F,METALS,commodity,Platinum,Platinum futures (NYMEX)

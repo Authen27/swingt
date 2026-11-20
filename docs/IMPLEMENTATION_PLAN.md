@@ -1,0 +1,246 @@
+# Implementation Plan — SwingT Cloud
+
+Read with `docs/PRD.md` (requirement IDs R1–R39) and `CLAUDE.md` (guardrails).
+Each phase ends in a working, deployable state. Don't start a phase until the previous phase's **Done when** checks pass.
+
+---
+
+## Target repository layout
+
+```
+swingt/                      (private GitHub repo)
+├── CLAUDE.md
+├── docs/  PRD.md · IMPLEMENTATION_PLAN.md · RUNBOOK.md (Phase 7)
+├── supabase/
+│   ├── config.toml             (supabase init)
+│   ├── migrations/0001_init.sql   ← provided; verified on Postgres 16
+│   ├── seed.sql                (generated in Phase 2)
+│   └── tests/rls.test.sql      (Phase 2)
+├── worker/                     (Python ≥3.11; the existing package moves here)
+│   ├── pyproject.toml
+│   ├── swingt/              existing modules + new: db.py, jobs.py, compute.py, telegram.py
+│   └── tests/
+├── web/                        (Next.js App Router, TypeScript, Tailwind, shadcn/ui, Recharts)
+│   ├── app/(auth)/login/  app/(app)/{brief,markets,movers,setups,portfolio,funds,settings,system}/
+│   ├── lib/supabase/{server.ts,client.ts,middleware.ts}  lib/format.ts  lib/types.ts (generated)
+│   └── middleware.ts
+├── local/                      Streamlit app.py + config.yaml for offline use (R39)
+└── .github/workflows/          ci.yml · jobs.yml · backup.yml   ← drafts provided
+```
+
+---
+
+## Phase 0 — Accounts and secrets (Uday, ~30 min, manual)
+
+1. Create a **private** GitHub repo `swingt` and push the current code.
+2. Create a Supabase project:
+   - Free plan, region **Mumbai (ap-south-1)**.
+   - Auth → Providers → Email: enable, **disable sign-ups** after creating your user.
+   - Auth → URL config: add the Vercel production URL and `http://localhost:3000`.
+3. Create your Supabase user: Auth → Users → "Add user" with your email.
+4. Create a Telegram bot via @BotFather and get your chat id.
+5. Create a Vercel project from the repo, root directory `web/`, Hobby plan.
+6. Add the secrets:
+
+| Where | Name | Value |
+|---|---|---|
+| GitHub Actions secrets | `SUPABASE_DB_URL` | Session-pooler connection string (port 5432, `sslmode=require`) |
+| | `SUPABASE_URL` | Project URL |
+| | `SUPABASE_SERVICE_ROLE_KEY` | service role / secret key — **worker only** |
+| | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | from BotFather |
+| | `APP_URL` | Vercel production URL (for links in Telegram) |
+| Vercel env (Production + Preview) | `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
+| | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon / publishable key |
+| | `OWNER_EMAIL` | your email |
+| | `GITHUB_DISPATCH_TOKEN` (P1, R12) | fine-grained PAT: this repo only, Actions read/write |
+
+**Done when:** all secrets exist; `supabase link` works locally.
+
+---
+
+## Phase 1 — Restructure the repo (Claude Code, ~1 session)
+
+1. Move the Python package to `worker/` with a `pyproject.toml`. Dependencies: pandas, numpy, pyyaml, yfinance, psycopg[binary]>=3.2, httpx, kiteconnect (optional extra), pytest.
+2. Move `app.py`, `config.yaml` and `data/` to `local/`. Keep them working against SQLite (R39).
+3. Run `npx create-next-app@latest web --ts --tailwind --app --eslint --src-dir=false` and add shadcn/ui, Recharts, `@supabase/ssr`, `@supabase/supabase-js`, zod and react-hook-form.
+4. Add `.github/workflows/ci.yml` (provided): Python tests, web lint, typecheck and build, and the secret-leak grep.
+
+**Done when:** CI passes on `main`; `local/` Streamlit still runs with `--demo`.
+
+---
+
+## Phase 2 — Database (Claude Code, ~1 session)
+
+1. `supabase init` (if absent), then `supabase db push` to apply `0001_init.sql`.
+2. Write `worker/swingt/seed.py`. It reads `local/config.yaml` and `local/data/watchlist.csv` and outputs `supabase/seed.sql`:
+   - one `settings` row per top-level config key (`capital`, `setups`, `exits`, `regime`, `costs`, `tax`, `dashboard`, `interests`, `policy`, `fx`);
+   - `markets` from `markets:`;
+   - `instruments` from the watchlist;
+   - `app_owner` from the `OWNER_EMAIL` env var.
+
+   Then run it against the remote database. Move `policy.compliance.lrs_remitted_this_fy_inr` into an `lrs_remittances` row if it's non-zero.
+3. Write `supabase/tests/rls.test.sql`. It must reproduce four checks (see the verification block at the end of this file):
+   - the owner reads `holdings`;
+   - an intruder email reads 0 rows;
+   - `anon` is denied;
+   - the owner can't write `job_runs`.
+4. Generate the TS types: `supabase gen types typescript --linked > web/lib/types.ts`.
+
+**Done when:** the remote database has the schema and seed; the RLS test passes locally (`supabase test db`) and against a scratch project.
+
+---
+
+## Phase 3 — Worker on Postgres (Claude Code, ~2 sessions)
+
+Goal: the same analytics, persisted to Supabase. **Don't change any trading logic in this phase.**
+
+1. **`db.py`**, the Postgres adapter replacing the SQLite `Store` behind the same method names:
+   - `upsert_ohlcv`: batch `INSERT … ON CONFLICT DO UPDATE` with `executemany`, or `COPY` into a temp table, then merge;
+   - `ohlcv`, `all_ohlcv(tickers, since)`, `last_date`;
+   - the MF methods and the NFO methods;
+   - `job_run()`: a context manager that writes a `job_runs` row with start, end, status and detail.
+
+   Connect with `SUPABASE_DB_URL` (session pooler).
+2. **`config_db.py`**: `load_cfg()` builds the same dict shape the code expects today from the `settings`, `markets` and `instruments` tables, so the analytics modules stay untouched.
+3. **`compute.py`**: one function, `compute_all(db, cfg, scope)`, that creates a `compute_runs` row (`as_of = now()`) and writes:
+   - `regimes` (with a `stale` flag);
+   - `snapshots`;
+   - `setups` (triggered and near);
+   - `setup_edge` (horizons 5, 10 and 20);
+   - `holdings_valued` and `allocation` (from the `holdings` table);
+   - `brief_lines` (from `desk.brief`);
+   - `swing_proposals` (triggered setups that pass regime and circuit-breaker rules; `decision='proposed'`);
+   - `mf_metrics` (funds scope).
+
+   All in one transaction per scope.
+4. Rewire `desk.py` to read three things from the database:
+   - holdings from `holdings`;
+   - LRS from `v_lrs_fy` (current FY);
+   - trades from `swing_positions where status='closed'`.
+5. **`jobs.py`**: a CLI, `python -m swingt.jobs <job> [--markets IN,US] [--dry-run]`, with these jobs:
+   - `refresh_prices`
+   - `refresh_mf`
+   - `compute`
+   - `compute_funds`
+   - `brief`
+   - `prune`
+   - `keepalive` (REST: `GET {SUPABASE_URL}/rest/v1/markets?select=code&limit=1` with the service key)
+   - `backfill --days N`
+6. **Data-quality gate (R10).** After `refresh_prices`, for each market count active instruments whose last date is older than the market's expected last session. If that's more than 20%, set `stale=true` for that market in the compute run and alert.
+7. **`telegram.py`**: `send_brief(as_of)` (R15) and `send_alert(text)`. No-op when secrets are absent.
+8. **Tests:** run all existing tests unchanged. Add new tests against a throwaway Postgres (pytest fixture that applies the migration, or `supabase start`) for:
+   - db adapter round-trips;
+   - `compute_all` on demo data, producing a non-empty `brief_lines`;
+   - the stale gate;
+   - `prune`.
+
+**Done when:** `python -m swingt.jobs backfill --days 420` then `compute` run against the real project from a laptop; tables are populated; the tests pass.
+
+---
+
+## Phase 4 — Scheduled jobs (Claude Code, ~½ session)
+
+1. Finalise `.github/workflows/jobs.yml` (draft provided): schedules per PRD §7.3, a `workflow_dispatch` with a `job` input, a pip cache, `timeout-minutes: 20`, a `concurrency` group so two refreshes never overlap, and a Telegram alert on failure.
+2. Finalise `backup.yml`: `pg_dump` of the user-owned tables, compressed, uploaded as an artifact with `retention-days: 90`.
+3. Trigger every job once with `workflow_dispatch`.
+
+**Done when:** each job runs green from Actions; `job_runs` shows them; the Telegram brief arrives.
+
+---
+
+## Phase 5 — Web app: read-only views (Claude Code, ~3 sessions)
+
+Build order (each shippable): auth → layout → Brief → Markets → Movers → Setups → Funds → System.
+
+1. **Auth (R1–R4).**
+   - `@supabase/ssr` server/browser clients, with `middleware.ts` that refreshes the session.
+   - Redirect to `/login` when signed out. Sign out unless `user.email === process.env.OWNER_EMAIL`.
+   - Login page: email → OTP code entry (and magic link).
+2. **Layout (§6).**
+   - Bottom nav on mobile, sidebar on desktop.
+   - A `<DataAsOf>` header component (reads `latest_run`, shows a stale badge if any `v_regimes.stale` is true or `as_of` is older than 36h).
+   - INR formatter with Indian grouping (`Intl.NumberFormat('en-IN')`).
+3. **Pages.** Server Components querying views and tables:
+   - **Brief:** `v_brief` grouped by section, severity counts, standing orders (constant in `lib/desk.ts`), and a date picker over `compute_runs` (P1).
+   - **Markets:** `v_regimes`, breadth computed from `v_snapshots`, and a benchmark chart from `prices_daily` (last 260 rows) with the 200-day SMA computed client-side.
+   - **Movers:** `v_snapshots` with market and horizon filters held in URL search params (shareable state); tables, plus a Recharts horizontal bar chart.
+   - **Setups:** `v_setups` split by status; `setup_edge` for the latest `as_of`; a ticker chart (close / EMA20 / EMA50 / SMA200 + RSI) computed client-side from `prices_daily`.
+   - **Funds:** `v_mf_metrics` (sortable table, category filter), NAV movers, a rebased comparison chart (`mf_nav`, up to 5 codes), and `nfos` where `last_seen = max(last_seen)`.
+   - **System:** latest `job_runs` per job, data freshness per market, `db_size_bytes()` vs 500 MB with warnings at 70% / 85%, and a link to the GitHub Actions page.
+4. **Labels.** A single `lib/labels.ts` map turns column keys into plain labels (R20).
+
+**Done when:** every page renders real data on a phone in under 2s; Lighthouse mobile performance ≥ 85; no service key is reachable from the browser (`next build` output grep).
+
+---
+
+## Phase 6 — Web app: edits (Claude Code, ~2 sessions)
+
+All writes go through Server Actions with zod validation, using the user-session client (RLS enforced).
+
+1. **Portfolio (R21–R23):**
+   - holdings table with inline add/edit/delete;
+   - an allocation view from the latest `allocation` (bars: weight vs target with band edges);
+   - LRS ledger CRUD with FY totals from `v_lrs_fy`.
+2. **Settings (R33–R35):**
+   - typed forms per settings key (zod schemas mirroring the YAML structure) and a "show JSON" toggle;
+   - watchlist manager (`instruments` CRUD + `markets` source selector);
+   - a backtest-invalidated banner when `setups`, `exits` or `regime` change.
+3. **Swing book (R25–R28):**
+   - proposals list with Approve / Skip (+ reason);
+   - "Record fill" creates a `swing_positions` row (entry, qty, stop and target prefilled from the proposal);
+   - open positions with Close (exit price/date/reason) — on close, compute `pnl_inr` and `r_multiple` in the Server Action, using `costs.py` rules ported to `lib/costs.ts`;
+   - a closed-trades table.
+4. **Run now (R12, P1):** a Server Action that calls `POST /repos/{owner}/{repo}/actions/workflows/jobs.yml/dispatches` with `GITHUB_DISPATCH_TOKEN`.
+
+**Done when:** everything in PRD acceptance #5 works on a phone, and the next scheduled compute reflects the edits.
+
+---
+
+## Phase 7 — Hardening and handover (Claude Code, ~1 session)
+
+1. `docs/RUNBOOK.md` covering:
+   - how to re-run a job;
+   - how to restore from a backup artifact;
+   - how to rotate keys;
+   - what to do if Yahoo or NSE blocks the runners (run `jobs refresh_prices` from the laptop).
+2. Fallback trigger: a Vercel cron (`vercel.json`, daily 02:30 UTC) hitting `/api/cron/check`. If the latest `job_runs` for `refresh_prices` is older than 26h, it dispatches the workflow. Protect it with the `CRON_SECRET` header.
+3. Prune scheduled nightly after `refresh_mf`.
+4. Verify the PRD §11 acceptance criteria. Run 7 days unattended and record the results in the RUNBOOK.
+
+---
+
+## Effort and order of risk
+
+| Phase | Sessions | Biggest risk | Kill-switch |
+|---|---|---|---|
+| 1 | 1 | — | — |
+| 2 | 1 | RLS mistakes | rls.test.sql must pass before Phase 5 |
+| 3 | 2 | Bulk upsert speed over the pooler | Use `COPY` + merge if executemany > 60s for a backfill chunk |
+| 4 | 0.5 | Yahoo blocking runner IPs | Laptop fallback; consider Kite data (₹500/month) only if free sources fail repeatedly |
+| 5 | 3 | Over-building UI | Ship read-only pages first; edits wait for Phase 6 |
+| 6 | 2 | Form sprawl in Settings | JSON editor with zod validation is acceptable for rarely changed keys |
+| 7 | 1 | — | — |
+
+---
+
+## Verification snippets
+
+RLS check used to validate `0001_init.sql` (Postgres 16 with Supabase role stubs). It printed:
+- owner holdings = 1;
+- intruder holdings = 0;
+- anon denied;
+- owner can't write `job_runs`;
+- `prune()` ok;
+- settings history row written on update.
+
+```sql
+insert into public.app_owner(email) values ('owner@example.com');
+insert into public.holdings(sleeve,ticker,qty,avg_cost) values ('india_equity','NIFTYBEES.NS',10,250);
+set role authenticated;
+select set_config('request.jwt.claims','{"email":"owner@example.com"}',false);
+select count(*) from public.holdings;           -- 1
+select set_config('request.jwt.claims','{"email":"intruder@example.com"}',false);
+select count(*) from public.holdings;           -- 0
+reset role; set role anon;
+select count(*) from public.holdings;           -- ERROR: permission denied
+```

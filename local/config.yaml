@@ -1,0 +1,141 @@
+# SwingT configuration. Every number here is a decision — change deliberately, log why.
+
+mode: paper            # paper | live   (live requires static IP whitelisted with broker)
+
+capital:
+  starting_inr: 500000          # trading capital only — NOT your core portfolio
+  risk_per_trade_pct: 1.0       # max loss per trade as % of current equity
+  max_positions: 6
+  max_position_pct: 20.0        # cap on any single position's value
+  max_per_sector: 2
+  max_portfolio_heat_pct: 6.0   # sum of open risk across positions
+
+universe:
+  file: data/universe.csv       # columns: symbol,sector  (e.g. Nifty 200 constituents)
+  benchmark: NIFTY 50
+  min_price_inr: 50
+  min_avg_turnover_cr: 10       # 20-day avg traded value, crores
+
+fundamentals:
+  file: data/fundamentals.csv   # export from your screener of choice
+  min_roce_pct: 15
+  max_debt_to_equity: 0.5
+  min_sales_growth_3y_pct: 10
+  max_promoter_pledge_pct: 5
+  min_mcap_cr: 5000
+
+regime:
+  # Nifty below its 200-day SMA => no new longs (or half size if set)
+  sma_days: 200
+  below_trend_size_multiplier: 0.0
+
+setups:
+  pullback:
+    enabled: true
+    trend_sma: 200
+    fast_ema: 20
+    slow_ema: 50
+    rsi_period: 14
+    rsi_dip: 40          # RSI must have dipped below this in lookback
+    rsi_lookback: 5
+  breakout:
+    enabled: true
+    lookback_high: 55
+    volume_mult: 1.5
+    trend_sma: 200
+
+exits:
+  atr_period: 14
+  stop_atr_mult: 2.0
+  target_r_multiple: 2.5
+  trail_ema: 20          # after +1R, trail stop to 20-EMA close basis
+  time_stop_days: 20     # exit if neither stop nor target in N sessions
+
+costs:                   # approximate Zerodha delivery (CNC) costs — verify on contract notes
+  brokerage_per_order: 0.0
+  stt_pct_each_side: 0.1
+  exchange_txn_pct: 0.00297
+  sebi_per_crore: 10
+  stamp_duty_buy_pct: 0.015
+  gst_pct: 18
+  dp_charge_per_sell_scrip: 15.93
+  slippage_pct: 0.10     # per side; be pessimistic
+
+tax:
+  stcg_pct: 20
+  cess_pct: 4
+
+alerts:
+  telegram_bot_token_env: SWINGT_TG_TOKEN
+  telegram_chat_id_env: SWINGT_TG_CHAT
+
+broker:
+  name: zerodha
+  api_key_env: KITE_API_KEY
+  access_token_env: KITE_ACCESS_TOKEN   # regenerated daily after login (2FA)
+
+journal_db: data/journal.sqlite
+
+# ======================================================================= DASHBOARD / MULTI-ASSET
+data:
+  store: data/market.sqlite
+  history_days: 420            # enough for 200-day averages + a year of context
+  watchlist: data/watchlist.csv   # ticker,market,asset_class,sector,name
+  holdings: data/holdings.csv     # what you actually own, across all brokers/exchanges
+
+base_currency: INR
+fx:                              # how to convert each currency to INR
+  USD: "USDINR=X"
+  GBP: "GBPINR=X"
+  EUR: "EURINR=X"
+  JPY: "JPYINR=X"
+
+markets:                         # each market: benchmark (regime + relative strength), currency, source
+  IN:     {name: India,        benchmark: "^NSEI",    currency: INR, source: yfinance}
+  US:     {name: United States, benchmark: "^GSPC",   currency: USD, source: yfinance}
+  UK:     {name: United Kingdom, benchmark: "^FTSE",  currency: GBP, source: yfinance}
+  JP:     {name: Japan,        benchmark: "^N225",    currency: JPY, source: yfinance}
+  CRYPTO: {name: Crypto,       benchmark: "BTC-USD",  currency: USD, source: yfinance}
+  METALS: {name: Metals,       benchmark: "GC=F",     currency: USD, source: yfinance}
+
+dashboard:
+  top_n: 12
+  volume_spike_mult: 2.0
+  near_trigger_pct: 2.0
+  edge_horizon_days: 5
+
+interests:
+  mf_categories: ["Flexi Cap", "Mid Cap", "Large & Mid Cap", "Index Funds", "ELSS", "Gold", "Silver", "FoF Overseas"]
+  mf_include_keywords: []        # e.g. ["Nifty 50", "Momentum"]
+  mf_exclude_keywords: ["IDCW", "Dividend", "Bonus", "Segregated", "Regular"]
+  mf_exclude_amcs: []
+  direct_growth_only: true
+  mf_watchlist_codes: []         # AMFI scheme codes to always track
+  nfo_keywords: ["Nifty", "Momentum", "Quality", "Gold", "Silver", "International", "Global"]
+  nfo_exclude_keywords: []
+
+# ----------------------------------------------------------------------- THE DESK (rules, not feelings)
+policy:
+  # target weights of TOTAL investable assets (INR), with a rebalance band either side
+  targets_pct:
+    india_equity: 55
+    foreign_equity: 15
+    debt_cash: 15
+    gold_silver: 10
+    crypto: 3
+    swing_book: 2              # the active trading sleeve
+  rebalance_band_pct: 5        # act only when a sleeve drifts beyond ±5 points
+  max_pct:                     # hard caps — the desk refuses new buys above these
+    crypto: 5
+    swing_book: 10
+    single_stock: 7
+  circuit_breakers:
+    consecutive_losses_pause: 3     # 3 losing trades in a row -> no new entries for N sessions
+    pause_sessions: 5
+    drawdown_half_size_pct: 10      # swing book drawdown -> half size
+    drawdown_stop_pct: 15           # -> no new entries until reviewed
+  compliance:
+    lrs_remitted_this_fy_inr: 0     # update after each remittance
+    lrs_limit_usd: 250000
+    tcs_free_threshold_inr: 1000000
+    us_estate_threshold_usd: 60000

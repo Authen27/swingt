@@ -1,0 +1,29 @@
+name: backup
+on:
+  schedule:
+    - cron: "30 20 * * 0"   # Mon 02:00 IST
+  workflow_dispatch: {}
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install pg_dump 17
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+      - name: Dump user-owned tables
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" --data-only --no-owner \
+            -t public.app_owner -t public.settings -t public.settings_history -t public.markets \
+            -t public.instruments -t public.holdings -t public.lrs_remittances \
+            -t public.swing_proposals -t public.swing_positions | gzip > swingt-$(date +%F).sql.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swingt-backup-${{ github.run_id }}
+          path: swingt-*.sql.gz
+          retention-days: 90

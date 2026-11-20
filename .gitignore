@@ -1,0 +1,23 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+local/data/*.db
+
+# node / next
+node_modules/
+web/.next/
+web/out/
+.vercel/
+
+# source archive and root copies of docs (canonical copies live in docs/)
+*.zip
+/PRD.md
+/IMPLEMENTATION_PLAN.md

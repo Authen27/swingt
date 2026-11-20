@@ -1,0 +1,8 @@
+pandas>=2.0
+numpy>=1.24
+pyyaml>=6.0
+streamlit>=1.50      # dashboard
+altair>=5.0
+yfinance>=0.2.50     # global prices (default source)
+kiteconnect>=5.0     # optional: Indian data/orders via Zerodha
+pytest>=7.0
