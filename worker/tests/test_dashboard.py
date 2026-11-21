@@ -33,8 +33,13 @@ Some AMC Mutual Fund
 
 @pytest.fixture
 def cfg():
-    with open(os.path.join(ROOT, "..", "local", "config.yaml")) as f:
-        return yaml.safe_load(f)
+    local = os.path.join(ROOT, "..", "local")
+    with open(os.path.join(local, "config.yaml")) as f:
+        c = yaml.safe_load(f)
+    # config paths are relative to local/ (where the Streamlit app runs)
+    for k in ("watchlist", "holdings"):
+        c["data"][k] = os.path.join(local, c["data"][k])
+    return c
 
 
 def test_parse_navall():
