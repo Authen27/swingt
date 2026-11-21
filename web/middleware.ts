@@ -6,7 +6,7 @@ const PUBLIC_PATHS = ["/login", "/auth"];
 export async function middleware(request: NextRequest) {
   // TEMPORARY: AUTH_DISABLED=1 opens pages without sign-in. API routes stay closed.
   // Remove the env var to restore the owner gate (CLAUDE.md guardrail 3).
-  if (process.env.AUTH_DISABLED === "1") {
+  if (process.env.AUTH_DISABLED?.trim() === "1") {
     if (request.nextUrl.pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "unavailable" }, { status: 503 });
     }
