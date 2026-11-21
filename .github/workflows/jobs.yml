@@ -1,5 +1,5 @@
-name: jobs
-# Schedules in UTC. IST = UTC + 5:30. See docs/PRD.md §7.3.
+﻿name: jobs
+# Schedules in UTC. IST = UTC + 5:30. See docs/PRD.md Â§7.3.
 on:
   schedule:
     - cron: "0 2 * * 2-6"    # 07:30 IST Tue-Sat: global closes + crypto
@@ -8,10 +8,11 @@ on:
     - cron: "0 11 * * 1-5"   # 16:30 IST Mon-Fri: India close
     - cron: "0 18 * * *"     # 23:30 IST: mutual funds + NFOs, then prune
     - cron: "0 6 * * *"      # 11:30 IST: keepalive
+    - cron: "30 3 * * 6"     # 09:00 IST Sat: fundamentals
   workflow_dispatch:
     inputs:
       job:
-        description: "refresh_prices | refresh_mf | compute | brief | keepalive | prune | backfill"
+        description: "seed | backfill | refresh_prices | refresh_fundamentals | compute | prune | keepalive"
         required: true
         default: refresh_prices
       markets:
@@ -52,8 +53,9 @@ jobs:
             "schedule:15 2 * * *")   echo "cmds=brief" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
             "schedule:0 11 * * 1-5") echo "cmds=refresh_prices|compute" >> $GITHUB_OUTPUT; echo "markets=IN,METALS" >> $GITHUB_OUTPUT ;;
             "schedule:0 18 * * *")   echo "cmds=refresh_mf|compute_funds|prune" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
+            "schedule:30 3 * * 6")   echo "cmds=refresh_fundamentals" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
             "schedule:0 6 * * *")    echo "cmds=keepalive" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
-            *) echo "cmds=${{ github.event.inputs.job }}" >> $GITHUB_OUTPUT; echo "markets=${{ github.event.inputs.markets }}" >> $GITHUB_OUTPUT ;;
+            *) echo "cmds=${{ github.event.inputs.job }}" | sed "s/,/|/g" >> $GITHUB_OUTPUT; echo "markets=${{ github.event.inputs.markets }}" >> $GITHUB_OUTPUT ;;
           esac
       - name: Run
         working-directory: worker
@@ -71,4 +73,4 @@ jobs:
         run: |
           curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-            --data-urlencode "text=SwingT job FAILED: ${{ steps.plan.outputs.cmds }} — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            --data-urlencode "text=SwingT job FAILED: ${{ steps.plan.outputs.cmds }} â€” ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

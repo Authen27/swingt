@@ -1,0 +1,76 @@
+ticker,market,asset_class,sector,name
+ADANIENT.NS,IN,equity,Industrials,Adani Enterprises
+ADANIPORTS.NS,IN,equity,Industrials,Adani Ports & SEZ
+APOLLOHOSP.NS,IN,equity,Healthcare,Apollo Hospitals
+ASIANPAINT.NS,IN,equity,Consumer,Asian Paints
+AXISBANK.NS,IN,equity,Financials,Axis Bank
+BAJAJ-AUTO.NS,IN,equity,Auto,Bajaj Auto
+BAJFINANCE.NS,IN,equity,Financials,Bajaj Finance
+BAJAJFINSV.NS,IN,equity,Financials,Bajaj Finserv
+BEL.NS,IN,equity,Industrials,Bharat Electronics
+BHARTIARTL.NS,IN,equity,Telecom,Bharti Airtel
+CIPLA.NS,IN,equity,Healthcare,Cipla
+COALINDIA.NS,IN,equity,Energy,Coal India
+DRREDDY.NS,IN,equity,Healthcare,Dr. Reddy's Laboratories
+EICHERMOT.NS,IN,equity,Auto,Eicher Motors
+GRASIM.NS,IN,equity,Materials,Grasim Industries
+HCLTECH.NS,IN,equity,IT,HCL Technologies
+HDFCBANK.NS,IN,equity,Financials,HDFC Bank
+HDFCLIFE.NS,IN,equity,Financials,HDFC Life
+HEROMOTOCO.NS,IN,equity,Auto,Hero MotoCorp
+HINDALCO.NS,IN,equity,Materials,Hindalco Industries
+HINDUNILVR.NS,IN,equity,Consumer,Hindustan Unilever
+ICICIBANK.NS,IN,equity,Financials,ICICI Bank
+INDUSINDBK.NS,IN,equity,Financials,IndusInd Bank
+INFY.NS,IN,equity,IT,Infosys
+ITC.NS,IN,equity,Consumer,ITC
+JSWSTEEL.NS,IN,equity,Materials,JSW Steel
+KOTAKBANK.NS,IN,equity,Financials,Kotak Mahindra Bank
+LT.NS,IN,equity,Industrials,Larsen & Toubro
+M&M.NS,IN,equity,Auto,Mahindra & Mahindra
+MARUTI.NS,IN,equity,Auto,Maruti Suzuki
+NESTLEIND.NS,IN,equity,Consumer,Nestle India
+NTPC.NS,IN,equity,Utilities,NTPC
+ONGC.NS,IN,equity,Energy,ONGC
+POWERGRID.NS,IN,equity,Utilities,Power Grid
+RELIANCE.NS,IN,equity,Energy,Reliance Industries
+SBILIFE.NS,IN,equity,Financials,SBI Life Insurance
+SBIN.NS,IN,equity,Financials,State Bank of India
+SHRIRAMFIN.NS,IN,equity,Financials,Shriram Finance
+SUNPHARMA.NS,IN,equity,Healthcare,Sun Pharmaceutical
+TATACONSUM.NS,IN,equity,Consumer,Tata Consumer Products
+TATAMOTORS.NS,IN,equity,Auto,Tata Motors
+TATASTEEL.NS,IN,equity,Materials,Tata Steel
+TCS.NS,IN,equity,IT,Tata Consultancy Services
+TECHM.NS,IN,equity,IT,Tech Mahindra
+TITAN.NS,IN,equity,Consumer,Titan Company
+TRENT.NS,IN,equity,Consumer,Trent
+ULTRACEMCO.NS,IN,equity,Materials,UltraTech Cement
+WIPRO.NS,IN,equity,IT,Wipro
+ETERNAL.NS,IN,equity,Consumer,Eternal
+JIOFIN.NS,IN,equity,Financials,Jio Financial Services
+NIFTYBEES.NS,IN,etf,Index,Nippon India Nifty 50 BeES
+GOLDBEES.NS,METALS,etf,Gold,Nippon India Gold BeES
+SILVERBEES.NS,METALS,etf,Silver,Nippon India Silver BeES
+AAPL,US,equity,Technology,Apple
+MSFT,US,equity,Technology,Microsoft
+NVDA,US,equity,Technology,NVIDIA
+AMZN,US,equity,Consumer,Amazon
+GOOGL,US,equity,Communication,Alphabet
+META,US,equity,Communication,Meta Platforms
+BRK-B,US,equity,Financials,Berkshire Hathaway
+JPM,US,equity,Financials,JPMorgan Chase
+V,US,equity,Financials,Visa
+COST,US,equity,Consumer,Costco
+VOO,US,etf,Index,Vanguard S&P 500 ETF
+QQQ,US,etf,Index,Invesco QQQ
+HSBA.L,UK,equity,Financials,HSBC Holdings
+AZN.L,UK,equity,Healthcare,AstraZeneca
+7203.T,JP,equity,Auto,Toyota Motor
+6758.T,JP,equity,Technology,Sony Group
+BTC-USD,CRYPTO,crypto,Crypto,Bitcoin
+ETH-USD,CRYPTO,crypto,Crypto,Ethereum
+SOL-USD,CRYPTO,crypto,Crypto,Solana
+GC=F,METALS,commodity,Gold,Gold futures
+SI=F,METALS,commodity,Silver,Silver futures
+HG=F,METALS,commodity,Copper,Copper futures
