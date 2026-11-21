@@ -1,0 +1,104 @@
+﻿/** One data API for every page. Demo mode â†’ lib/mock; Live mode â†’ Supabase (empty where no table exists yet). */
+import * as mock from "./mock";
+import { getMode } from "./mode";
+import { createClient } from "./supabase/server";
+import type { Bar, Briefing, EquityPoint, IndexQuote, JobRun, Market, PaperPosition, Position, Signal, StockRow, Trade } from "./model";
+import { label, score } from "./scoring";
+
+const CUR: Record<string, string> = { IN: "INR", US: "USD", UK: "GBP", JP: "JPY", CRYPTO: "USD", METALS: "USD" };
+const BENCH_NAME: Record<string, string> = { IN: "NIFTY 50", US: "S&P 500", UK: "FTSE 100", JP: "NIKKEI 225", CRYPTO: "Bitcoin", METALS: "Gold" };
+
+type LiveRow = Record<string, unknown>;
+const n = (v: unknown) => (typeof v === "number" ? v : null);
+
+function fromLive(r: LiveRow): StockRow {
+  const base = {
+    ticker: String(r.ticker), name: String(r.name ?? r.ticker), market: (r.market === "US" ? "US" : "IN") as Market,
+    exchange: String(r.market ?? ""), sector: String(r.sector ?? "â€”"), industry: String(r.industry ?? "â€”"),
+    currency: String(r.currency ?? CUR[String(r.market)] ?? "INR"), price: n(r.close) ?? 0,
+    chg: (n(r.close) ?? 0) * (n(r.chg_1d_pct) ?? 0) / 100, chgPct: n(r.chg_1d_pct) ?? 0,
+    rsi: n(r.rsi), ret1w: n(r.chg_1w_pct), ret1m: n(r.chg_1m_pct), ret3m: null, ret1y: null,
+    pctFrom52wHigh: n(r.pct_from_52w_high), above200: (r.above_200dma as boolean | null) ?? null,
+    above50: (r.above_50ema as boolean | null) ?? null, volX: n(r.vol_x_avg), rsVsBench: n(r.rs_vs_bench_3m_pct),
+    mcap: n(r.market_cap), pe: n(r.pe_ttm), pb: n(r.pb), roe: n(r.roe), opm: n(r.operating_margin),
+    revGrowth: n(r.revenue_growth), epsGrowth: n(r.earnings_growth), de: n(r.debt_to_equity), divYield: n(r.dividend_yield), beta: n(r.beta),
+  };
+  const sc = score(base);
+  return { ...base, score: sc, signal: label(sc), setup: null };
+}
+
+export async function stocks(): Promise<StockRow[]> {
+  if ((await getMode()) === "demo") return mock.stocks();
+  const { data } = await (await createClient()).from("v_screener").select("*").limit(2000);
+  return (data ?? []).map(fromLive);
+}
+
+export async function stockDetail(ticker: string): Promise<{ row: StockRow | null; bars: Bar[]; summary: string | null }> {
+  if ((await getMode()) === "demo") {
+    const row = mock.stock(ticker);
+    return { row, bars: row ? mock.bars(ticker) : [], summary: row ? mock.businessSummary(row) : null };
+  }
+  const sb = await createClient();
+  const since = new Date(Date.now() - 440 * 864e5).toISOString().slice(0, 10);
+  const [s, b, f] = await Promise.all([
+    sb.from("v_screener").select("*").eq("ticker", ticker).maybeSingle(),
+    sb.from("prices_daily").select("d,open,high,low,close,volume").eq("ticker", ticker).gte("d", since).order("d").limit(1000),
+    sb.from("fundamentals").select("summary").eq("ticker", ticker).maybeSingle(),
+  ]);
+  return { row: s.data ? fromLive(s.data) : null, bars: (b.data ?? []) as Bar[], summary: (f.data?.summary as string) ?? null };
+}
+
+export async function indices(): Promise<IndexQuote[]> {
+  if ((await getMode()) === "demo") return mock.indices();
+  const { data } = await (await createClient()).from("v_regimes").select("*");
+  return (data ?? []).filter((r) => r.close !== null).map((r) => ({
+    name: BENCH_NAME[r.market] ?? r.market, market: (r.market === "US" ? "US" : "IN") as Market,
+    value: r.close, chgPct: r.chg_1d_pct ?? 0, chg: (r.close * (r.chg_1d_pct ?? 0)) / 100, spark: [],
+  }));
+}
+
+export async function indexBars(name: string): Promise<Bar[]> {
+  return (await getMode()) === "demo" ? mock.indexBars(name) : [];
+}
+
+export async function signals(): Promise<Signal[]> {
+  if ((await getMode()) === "demo") return mock.signals();
+  const { data } = await (await createClient()).from("v_setups").select("*");
+  return (data ?? []).map((s) => ({
+    id: `${s.ticker}-${s.setup}`, ticker: s.ticker, name: s.name ?? s.ticker, market: (s.market === "US" ? "US" : "IN") as Market,
+    horizon: "Swing" as const, side: "BUY" as const, strategy: s.setup === "breakout" ? "55-day breakout" : "Pullback to 20-day avg",
+    entry: s.trigger ?? s.close, stop: s.stop ?? 0, target: s.target ?? 0, rr: 2.5, confidence: s.status === "triggered" ? 70 : 55,
+    status: s.status === "triggered" ? "Pending" as const : "Expired" as const, createdAt: s.as_of, currency: CUR[s.market] ?? "INR",
+    rationale: [s.note ?? "Rule-based setup from the Desk engine"],
+  }));
+}
+
+export async function positions(): Promise<Position[]> { return (await getMode()) === "demo" ? mock.positions() : []; }
+export async function paperPositions(): Promise<PaperPosition[]> { return (await getMode()) === "demo" ? mock.paperPositions() : []; }
+export async function trades(): Promise<Trade[]> { return (await getMode()) === "demo" ? mock.trades() : []; }
+export async function equityCurve(days = 90): Promise<EquityPoint[]> { return (await getMode()) === "demo" ? mock.equityCurve(days) : []; }
+
+export async function jobs(): Promise<JobRun[]> {
+  if ((await getMode()) === "demo") return mock.jobs();
+  const { data } = await (await createClient()).from("job_runs").select("*").order("started_at", { ascending: false }).limit(30);
+  const seen = new Set<string>();
+  return (data ?? []).filter((j) => (seen.has(j.job) ? false : (seen.add(j.job), true))).map((j) => ({
+    job: j.job, startedAt: j.started_at, status: j.status,
+    seconds: j.finished_at ? (new Date(j.finished_at).getTime() - new Date(j.started_at).getTime()) / 1000 : null,
+    detail: Object.entries(j.detail ?? {}).filter(([k]) => k !== "missing" && k !== "failed").map(([k, v]) => `${k}: ${String(v)}`).join(" Â· "),
+  }));
+}
+
+export async function briefing(): Promise<Briefing | null> {
+  if ((await getMode()) === "demo") return mock.briefing();
+  const sb = await createClient();
+  const [reg, st] = await Promise.all([sb.from("v_regimes").select("*"), sb.from("v_setups").select("ticker,status")]);
+  if (!reg.data?.length) return null;
+  const trig = (st.data ?? []).filter((s) => s.status === "triggered").map((s) => s.ticker);
+  return {
+    date: new Date().toISOString().slice(0, 10),
+    regimes: reg.data.map((r) => ({ market: BENCH_NAME[r.market] ?? r.market, state: r.state === "risk-on" ? "Above 200-day avg" : "Below 200-day avg",
+      note: r.stale ? "Data stale" : `${(r.chg_1d_pct ?? 0).toFixed(2)}% last session` })),
+    sections: [{ title: "Setups", tone: "watch", lines: [trig.length ? `Triggered: ${trig.join(", ")}` : "No setups triggered at the last close."] }],
+  };
+}

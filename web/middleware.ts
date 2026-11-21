@@ -7,7 +7,8 @@ export async function middleware(request: NextRequest) {
   // TEMPORARY: AUTH_DISABLED=1 opens pages without sign-in. API routes stay closed.
   // Remove the env var to restore the owner gate (CLAUDE.md guardrail 3).
   if (process.env.AUTH_DISABLED?.trim() === "1") {
-    if (request.nextUrl.pathname.startsWith("/api/")) {
+    // The mock agent only reads market/demo data, so it stays reachable; other APIs stay closed.
+    if (request.nextUrl.pathname.startsWith("/api/") && !request.nextUrl.pathname.startsWith("/api/agent")) {
       return NextResponse.json({ error: "unavailable" }, { status: 503 });
     }
     return NextResponse.next({ request });

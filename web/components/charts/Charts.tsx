@@ -1,0 +1,75 @@
+"use client";
+
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { EquityPoint } from "@/lib/model";
+import { big, num } from "@/lib/format";
+
+const TT = { background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12 };
+export const PALETTE = ["var(--accent)", "var(--chart-slow)", "var(--chart-trend)", "var(--up)", "var(--down)", "#14b8a6", "#ec4899", "#64748b", "#84cc16", "#f97316"];
+
+export function EquityChart({ data, height = 260, bench = "Nifty 50" }: { data: EquityPoint[]; height?: number; bench?: string }) {
+  const tick = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  return (
+    <div style={{ height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 8, right: 6, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id="eqfill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.25} /><stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+          <XAxis dataKey="d" tickFormatter={tick} minTickGap={40} tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
+          <YAxis orientation="right" domain={["auto", "auto"]} width={70} tick={{ fontSize: 11, fill: "var(--muted)" }} tickFormatter={(v) => big(v)} axisLine={false} tickLine={false} />
+          <Tooltip contentStyle={TT} labelFormatter={(d) => new Date(String(d)).toLocaleDateString("en-IN")}
+            formatter={(v, n) => [`₹${num(Number(v), 0)}`, n === "equity" ? "Portfolio" : bench]} />
+          <Area dataKey="equity" stroke="var(--accent)" strokeWidth={1.8} fill="url(#eqfill)" isAnimationActive={false} />
+          <Line dataKey="bench" stroke="var(--chart-bench)" strokeDasharray="4 3" dot={false} strokeWidth={1.2} isAnimationActive={false} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function Donut({ data, height = 200, fmt = (v: number) => `${num(v, 1)}%` }: { data: { name: string; value: number }[]; height?: number; fmt?: (v: number) => string }) {
+  const total = data.reduce((a, d) => a + d.value, 0) || 1;
+  return (
+    <div className="flex items-center gap-4">
+      <div style={{ height, width: height }} className="shrink-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie data={data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="95%" paddingAngle={1.5} stroke="none" isAnimationActive={false}>
+              {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
+            </Pie>
+            <Tooltip contentStyle={TT} formatter={(v, n) => [fmt(Number(v) / total * 100), String(n)]} />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+      <ul className="min-w-0 flex-1 space-y-1 text-xs">
+        {data.map((d, i) => (
+          <li key={d.name} className="flex items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: PALETTE[i % PALETTE.length] }} />
+            <span className="truncate">{d.name}</span><span className="num ml-auto text-[var(--muted)]">{fmt(d.value / total * 100)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function BarsH({ data, height = 220, suffix = "%" }: { data: { name: string; value: number }[]; height?: number; suffix?: string }) {
+  return (
+    <div style={{ height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }}>
+          <XAxis type="number" hide />
+          <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
+          <Tooltip contentStyle={TT} formatter={(v) => [`${num(Number(v), 2)}${suffix}`, ""]} cursor={{ fill: "var(--chip)" }} />
+          <Bar dataKey="value" isAnimationActive={false} radius={[0, 3, 3, 0]}>
+            {data.map((d, i) => <Cell key={i} fill={d.value >= 0 ? "var(--up)" : "var(--down)"} />)}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

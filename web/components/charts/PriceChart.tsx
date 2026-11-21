@@ -1,0 +1,108 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Bar as RBar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { Bar } from "@/lib/model";
+import { num } from "@/lib/format";
+
+function ema(v: number[], n: number) { const k = 2 / (n + 1); let p: number | null = null; return v.map((x, i) => { if (i < n - 1) return null; p = p === null ? v.slice(0, n).reduce((a, b) => a + b, 0) / n : x * k + p * (1 - k); return p; }); }
+function sma(v: number[], n: number) { return v.map((_, i) => (i < n - 1 ? null : v.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n)); }
+function rsi(v: number[], n = 14) {
+  const out: (number | null)[] = [null]; let g = 0, l = 0;
+  for (let i = 1; i < v.length; i++) { const d = v[i] - v[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (i <= n) { g += up / n; l += dn / n; out.push(i === n ? (l === 0 ? 100 : 100 - 100 / (1 + g / l)) : null); continue; }
+    g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; out.push(l === 0 ? 100 : 100 - 100 / (1 + g / l)); }
+  return out;
+}
+
+type Pt = { d: string; open: number; high: number; low: number; close: number; volume: number; range: [number, number]; e20: number | null; e50: number | null; s200: number | null; rsi: number | null; up: boolean };
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function Candle(props: any) {
+  const { x, y, width, height, payload } = props as { x: number; y: number; width: number; height: number; payload: Pt };
+  const { open, close, high, low, up } = payload;
+  const span = high - low || 1;
+  const sc = height / span;
+  const top = y + (high - Math.max(open, close)) * sc;
+  const bh = Math.max(1, Math.abs(open - close) * sc);
+  const c = up ? "var(--up)" : "var(--down)";
+  const cx = x + width / 2, bw = Math.max(1, width * 0.7);
+  return (
+    <g>
+      <line x1={cx} x2={cx} y1={y} y2={y + height} stroke={c} strokeWidth={1} />
+      <rect x={cx - bw / 2} y={top} width={bw} height={bh} fill={up ? "var(--panel)" : c} stroke={c} strokeWidth={1} />
+    </g>
+  );
+}
+
+const RANGES = { "1M": 22, "3M": 63, "6M": 126, "1Y": 252, Max: 10000 } as const;
+
+export default function PriceChart({ bars, levels = [] }: { bars: Bar[]; levels?: { y: number; label: string; color: string }[] }) {
+  const [range, setRange] = useState<keyof typeof RANGES>("6M");
+  const [kind, setKind] = useState<"candles" | "line">("candles");
+  const [show, setShow] = useState({ e20: true, e50: true, s200: true, vol: true });
+  const all = useMemo<Pt[]>(() => {
+    const c = bars.map((b) => b.close);
+    const a = ema(c, 20), b5 = ema(c, 50), s = sma(c, 200), r = rsi(c);
+    return bars.map((b, i) => ({ ...b, range: [b.low, b.high] as [number, number], e20: a[i], e50: b5[i], s200: s[i], rsi: r[i], up: b.close >= b.open }));
+  }, [bars]);
+  const data = all.slice(-RANGES[range]);
+  const tick = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  const chip = (on: boolean) => `rounded px-2 py-0.5 text-[11px] ${on ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`;
+  const last = data.at(-1);
+  const tt = { background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12 };
+  if (!data.length) return <div className="grid h-80 place-items-center text-sm text-[var(--muted)]">No price history.</div>;
+
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center gap-1">
+        {(Object.keys(RANGES) as (keyof typeof RANGES)[]).map((k) => <button key={k} className={chip(range === k)} onClick={() => setRange(k)}>{k}</button>)}
+        <span className="mx-1.5 h-4 w-px bg-[var(--line)]" />
+        <button className={chip(kind === "candles")} onClick={() => setKind("candles")}>Candles</button>
+        <button className={chip(kind === "line")} onClick={() => setKind("line")}>Line</button>
+        <span className="mx-1.5 h-4 w-px bg-[var(--line)]" />
+        {([["e20", "20-day", "var(--chart-fast)"], ["e50", "50-day", "var(--chart-slow)"], ["s200", "200-day", "var(--chart-trend)"], ["vol", "Volume", "var(--muted)"]] as const).map(([k, l, c]) => (
+          <button key={k} className={chip(show[k])} onClick={() => setShow((s) => ({ ...s, [k]: !s[k] }))}><span style={{ color: c }}>●</span> {l}</button>
+        ))}
+        {last && <span className="num ml-auto text-[11px] text-[var(--muted)]">O {num(last.open)} H {num(last.high)} L {num(last.low)} C {num(last.close)}</span>}
+      </div>
+      <div className="h-[340px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={{ top: 6, right: 6, left: 0, bottom: 0 }} barCategoryGap={1}>
+            <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+            <XAxis dataKey="d" tickFormatter={tick} minTickGap={48} tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
+            <YAxis yAxisId="p" orientation="right" domain={["auto", "auto"]} tick={{ fontSize: 11, fill: "var(--muted)" }} width={64} tickFormatter={(v) => num(v, v > 1000 ? 0 : 2)} axisLine={false} tickLine={false} />
+            <YAxis yAxisId="v" hide domain={[0, (m: number) => m * 5]} />
+            <Tooltip contentStyle={tt} labelFormatter={(d) => new Date(String(d)).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })}
+              formatter={(v, n) => {
+                const names: Record<string, string> = { close: "Close", e20: "20-day avg", e50: "50-day avg", s200: "200-day avg", volume: "Volume", range: "Low – High" };
+                const val = Array.isArray(v) ? `${num(Number(v[0]))} – ${num(Number(v[1]))}` : num(Number(v), String(n) === "volume" ? 0 : 2);
+                return [val, names[String(n)] ?? String(n)];
+              }} />
+            {show.vol && <RBar yAxisId="v" dataKey="volume" fill="var(--chip)" isAnimationActive={false} />}
+            {kind === "candles"
+              ? <RBar yAxisId="p" dataKey="range" shape={<Candle />} isAnimationActive={false} />
+              : <Line yAxisId="p" dataKey="close" stroke="var(--chart-price)" dot={false} strokeWidth={1.6} isAnimationActive={false} />}
+            {show.e20 && <Line yAxisId="p" dataKey="e20" stroke="var(--chart-fast)" dot={false} strokeWidth={1.2} isAnimationActive={false} />}
+            {show.e50 && <Line yAxisId="p" dataKey="e50" stroke="var(--chart-slow)" dot={false} strokeWidth={1.2} isAnimationActive={false} />}
+            {show.s200 && <Line yAxisId="p" dataKey="s200" stroke="var(--chart-trend)" dot={false} strokeWidth={1.2} strokeDasharray="5 3" isAnimationActive={false} />}
+            {levels.map((l) => <ReferenceLine key={l.label} yAxisId="p" y={l.y} stroke={l.color} strokeDasharray="4 4" label={{ value: l.label, position: "insideTopLeft", fontSize: 10, fill: l.color }} />)}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--muted)]"><span>RSI (14)</span><span className="num">{num(last?.rsi ?? null, 1)}</span></div>
+      <div className="h-20">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={{ top: 2, right: 6, left: 0, bottom: 0 }}>
+            <XAxis dataKey="d" hide />
+            <YAxis orientation="right" domain={[0, 100]} ticks={[30, 70]} width={64} tick={{ fontSize: 10, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
+            <ReferenceLine y={70} stroke="var(--down)" strokeOpacity={0.4} strokeDasharray="3 3" />
+            <ReferenceLine y={30} stroke="var(--up)" strokeOpacity={0.4} strokeDasharray="3 3" />
+            <Tooltip contentStyle={tt} labelFormatter={(d) => new Date(String(d)).toLocaleDateString("en-IN")} formatter={(v) => [num(Number(v), 1), "RSI"]} />
+            <Line dataKey="rsi" stroke="var(--accent)" dot={false} strokeWidth={1.2} isAnimationActive={false} />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}

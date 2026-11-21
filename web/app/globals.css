@@ -1,34 +1,54 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f7f5;
-  --foreground: #171717;
+  --background: #f5f6f8;
+  --foreground: #12141a;
+  --fg2: #3a3f4b;
   --panel: #ffffff;
-  --line: #e5e5e2;
-  --muted: #6b6b66;
-  --accent: #1f6feb;
-  --accent-soft: #eef2f7;
-  --chart-price: #1f2937;
-  --chart-fast: #2f80ed;
-  --chart-slow: #e0a100;
-  --chart-trend: #9b51e0;
-  --chart-grid: #ececea;
+  --panel2: #fafbfc;
+  --line: #e3e6eb;
+  --chip: #eef0f4;
+  --muted: #6b7280;
+  --accent: #2563eb;
+  --accent-soft: #e8efff;
+  --up: #0f9d58;
+  --up-soft: #e3f5ec;
+  --down: #d93025;
+  --down-soft: #fdebea;
+  --warn: #a15c00;
+  --warn-soft: #fff4e0;
+  --chart-price: #12141a;
+  --chart-fast: #2563eb;
+  --chart-slow: #d08700;
+  --chart-trend: #8b5cf6;
+  --chart-grid: #eceef2;
+  --chart-bench: #9aa1ad;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0d0d0c;
-    --foreground: #ededea;
-    --panel: #161615;
-    --line: #2a2a28;
-    --muted: #9a9a94;
-    --accent: #58a6ff;
-    --accent-soft: #1f2328;
-    --chart-price: #e5e7eb;
-    --chart-fast: #58a6ff;
-    --chart-slow: #f2c94c;
-    --chart-trend: #bb86fc;
-    --chart-grid: #232321;
+    --background: #0b0d12;
+    --foreground: #e7e9ee;
+    --fg2: #c3c8d2;
+    --panel: #12151c;
+    --panel2: #0f1218;
+    --line: #232834;
+    --chip: #1b202a;
+    --muted: #8a92a3;
+    --accent: #5b8cff;
+    --accent-soft: #1a2440;
+    --up: #2ecc71;
+    --up-soft: #12301f;
+    --down: #ff5c5c;
+    --down-soft: #3a1717;
+    --warn: #f2b33d;
+    --warn-soft: #33270e;
+    --chart-price: #e7e9ee;
+    --chart-fast: #5b8cff;
+    --chart-slow: #f2b33d;
+    --chart-trend: #b18cff;
+    --chart-grid: #1c212b;
+    --chart-bench: #6b7385;
   }
 }
 
@@ -39,34 +59,40 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html, body { height: 100%; }
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
+  font-size: 14px;
 }
 
-.card {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-}
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.num { font-family: var(--font-geist-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.up { color: var(--up); }
+.down { color: var(--down); }
 
-.tbl th {
-  font-weight: 500;
-  color: var(--muted);
-  text-align: right;
-  white-space: nowrap;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--line);
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.tbl thead th {
+  position: sticky; top: 0; z-index: 1; background: var(--panel2);
+  font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--muted); text-align: right; white-space: nowrap; padding: .55rem .75rem; border-bottom: 1px solid var(--line);
 }
-.tbl td {
-  text-align: right;
-  white-space: nowrap;
-  padding: 0.45rem 0.75rem;
-  border-bottom: 1px solid var(--line);
+.tbl td { text-align: right; white-space: nowrap; padding: .5rem .75rem; border-bottom: 1px solid var(--line); }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl tbody tr:hover { background: var(--panel2); }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
+.tbl .l { text-align: left; }
+
+.input {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .6rem; font-size: 13px;
 }
-.tbl th:first-child,
-.tbl td:first-child {
-  text-align: left;
-}
+.input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.btn { border: 1px solid var(--line); border-radius: 6px; padding: .35rem .7rem; font-size: 12px; font-weight: 500; background: var(--panel); }
+.btn:hover { background: var(--chip); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { filter: brightness(1.08); background: var(--accent); }
+
+@keyframes pulse-dot { 0%, 100% { opacity: .3 } 50% { opacity: 1 } }
+.dot { animation: pulse-dot 1s infinite; }

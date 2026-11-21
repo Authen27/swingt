@@ -1,0 +1,33 @@
+import * as repo from "@/lib/repo";
+import { Empty, LIVE_EMPTY, PageHeader, Panel } from "@/components/kit";
+import StockTable from "@/components/StockTable";
+import AskButton from "@/components/AskButton";
+
+export default async function SwingLeadersPage() {
+  const rows = await repo.stocks();
+  const template = rows.filter((r) => r.above200 && r.above50 && (r.pctFrom52wHigh ?? -99) >= -25 && (r.rsVsBench ?? -1) > 0);
+  const breakouts = rows.filter((r) => r.setup === "Breakout");
+  const pullbacks = rows.filter((r) => r.setup === "Pullback");
+  return (
+    <>
+      <PageHeader title="Swing Leaders" sub="Trend-template leaders, 55-day breakouts and pullbacks in uptrends." asOf={null}
+        right={<AskButton prompt="Show breakouts" agent="swing" label="Ask the swing agent" />} />
+      {!rows.length ? <div className="card"><Empty>{LIVE_EMPTY}</Empty></div> : (
+        <div className="space-y-3">
+          <Panel title={`Trend-template leaders · ${template.length}`} pad={false}
+            right={<span className="text-[11px] text-[var(--muted)]">Above 50 & 200-day avg · within 25% of 52W high · beating index</span>}>
+            <StockTable rows={template} cols={["price", "chgPct", "ret1m", "ret3m", "rsVsBench", "pctFrom52wHigh", "rsi", "volX", "score", "signal"]} initialSort="rsVsBench" />
+          </Panel>
+          <div className="grid gap-3 xl:grid-cols-2">
+            <Panel title={`Breakouts · ${breakouts.length}`} pad={false}>
+              <StockTable rows={breakouts} cols={["price", "chgPct", "volX", "pctFrom52wHigh", "score", "signal"]} initialSort="volX" />
+            </Panel>
+            <Panel title={`Pullbacks in uptrend · ${pullbacks.length}`} pad={false}>
+              <StockTable rows={pullbacks} cols={["price", "chgPct", "rsi", "ret1m", "score", "signal"]} initialSort="score" />
+            </Panel>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

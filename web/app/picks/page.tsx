@@ -1,0 +1,52 @@
+import Link from "next/link";
+import * as repo from "@/lib/repo";
+import { stockDetail } from "@/lib/repo";
+import { big, money, num, pct, tone } from "@/lib/format";
+import { Empty, LIVE_EMPTY, PageHeader, ScoreBar, SignalBadge, Spark } from "@/components/kit";
+import AskButton from "@/components/AskButton";
+
+export default async function PicksPage() {
+  const [rows, sig] = await Promise.all([repo.stocks(), repo.signals()]);
+  const picks = rows.filter((r) => r.signal === "BUY").sort((a, b) => b.score - a.score).slice(0, 12);
+  const sparks = await Promise.all(picks.map(async (p) => (await stockDetail(p.ticker)).bars.slice(-60).map((b) => b.close)));
+  return (
+    <>
+      <PageHeader title="Picks" sub="Highest composite scores with a BUY label, India and US. Ranked daily." asOf={null}
+        right={<AskButton prompt="Show top picks" label="Explain the ranking" />} />
+      {picks.length ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {picks.map((p, i) => {
+            const s = sig.find((x) => x.ticker === p.ticker && x.side === "BUY");
+            return (
+              <article key={p.ticker} className="card flex flex-col p-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-[11px] text-[var(--muted)]">#{i + 1} · {p.market === "IN" ? "India" : "US"} · {p.sector}</p>
+                    <Link href={`/stock/${encodeURIComponent(p.ticker)}`} className="text-base font-semibold hover:text-[var(--accent)]">{p.ticker}</Link>
+                    <p className="text-xs text-[var(--muted)]">{p.name}</p>
+                  </div>
+                  <div className="text-right"><SignalBadge s="BUY" /><div className="mt-1"><ScoreBar v={p.score} /></div></div>
+                </div>
+                <div className="mt-2 flex items-end justify-between">
+                  <p className="num text-lg font-semibold">{money(p.price, p.currency)} <span className={`text-xs ${tone(p.chgPct)}`}>{pct(p.chgPct, 2)}</span></p>
+                  <Spark data={sparks[i]} className="h-10 w-28" />
+                </div>
+                <dl className="mt-3 grid grid-cols-4 gap-2 text-center text-[11px]">
+                  {[["1M", pct(p.ret1m)], ["RSI", num(p.rsi, 0)], ["P/E", num(p.pe, 1)], ["ROE", pct(p.roe, 0, false)]].map(([k, v]) => (
+                    <div key={k} className="rounded bg-[var(--panel2)] py-1"><dt className="text-[var(--muted)]">{k}</dt><dd className="num font-medium">{v}</dd></div>
+                  ))}
+                </dl>
+                {s && <p className="num mt-2 text-[11px] text-[var(--muted)]">Plan: entry {num(s.entry)} · stop <span className="down">{num(s.stop)}</span> · target <span className="up">{num(s.target)}</span></p>}
+                <div className="mt-auto flex gap-2 pt-3">
+                  <Link href={`/trade?ticker=${encodeURIComponent(p.ticker)}&entry=${p.price.toFixed(2)}${s ? `&stop=${s.stop.toFixed(2)}` : ""}`} className="btn">Size</Link>
+                  <AskButton prompt={`Analyze ${p.ticker}`} agent="swing" label="Why this pick?" />
+                  <span className="ml-auto self-center text-[10px] text-[var(--muted)]">{big(p.mcap, p.currency)}</span>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : <div className="card"><Empty>{rows.length ? "No BUY labels today." : LIVE_EMPTY}</Empty></div>}
+    </>
+  );
+}

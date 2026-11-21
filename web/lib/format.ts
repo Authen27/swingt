@@ -41,7 +41,7 @@ export function istDateTime(iso: string | null | undefined): string {
 
 export function tone(v: number | null | undefined): string {
   if (v === null || v === undefined || Number.isNaN(v) || v === 0) return "";
-  return v > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400";
+  return v > 0 ? "up" : "down";
 }
 
 export const CURRENCY_BY_MARKET: Record<string, string> = {

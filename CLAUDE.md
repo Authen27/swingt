@@ -98,7 +98,12 @@ Commit email: Vercel blocks deploys whose commit author isn't on the Vercel acco
 7. **No order placement, no derivatives, no leverage.** The app records trades the user placed manually; it never places them. The assistant gives decision support, not licensed advice, and never predicts prices.
 8. **Never store** PAN, Aadhaar, bank/demat/broker account numbers or broker credentials.
 9. **Plain-language UI labels.** No internal field names (`chg_1d_pct`) on screen; use `web/lib/labels.ts`.
-10. **Copy is factual and unemotional** ("No new longs. Manage exits only."). No hype, no predictions.
+10. **Copy is factual and unemotional** ("No new longs. Manage exits only."). No hype, no price predictions.
+    - Owner decision (2026-11-21): rule-based **BUY / HOLD / SELL labels**, confidence scores and an automatic **paper** loop are allowed, mirroring AlphaForge. They come from `web/lib/scoring.ts` and the worker rules, and the UI calls them decision support, not advice. The paper loop never sends real orders (guardrail 7 still holds).
+
+## Interface notes
+- **Data mode:** the header DEMO/LIVE switch sets the `swingt_mode` cookie. `web/lib/repo.ts` is the only data entry point for pages: demo → `web/lib/mock`, live → Supabase.
+- **Agent:** the docked right panel (`components/agent`) talks to `/api/agent` (NDJSON events: steps, text, outcome cards, follow-ups). `AGENT_PROVIDER` picks the backend; only `mock` exists today. The AWS AI provider will implement `AgentProvider` in `web/lib/agent/types.ts`. `/api/chat` (Claude) is legacy and unused by the UI.
 
 ## Conventions
 - **Times:** store UTC (`timestamptz`); display IST. Cron runs in UTC (IST = UTC + 5:30).

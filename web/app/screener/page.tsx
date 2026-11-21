@@ -1,15 +1,15 @@
-import { latestAsOf, screener } from "@/lib/data";
-import { Empty, NO_DATA, PageHeader } from "@/components/ui";
-import ScreenerTable from "./ScreenerTable";
-
-export const revalidate = 300;
+import * as repo from "@/lib/repo";
+import { Empty, LIVE_EMPTY, PageHeader } from "@/components/kit";
+import AskButton from "@/components/AskButton";
+import ScreenerClient from "./ScreenerClient";
 
 export default async function ScreenerPage() {
-  const [asOf, rows] = await Promise.all([latestAsOf(), screener()]);
+  const rows = await repo.stocks();
   return (
     <>
-      <PageHeader title="Screener" sub="Technical and fundamental metrics side by side. Click a column to sort, a name to open it." asOf={asOf} />
-      {rows.length ? <ScreenerTable rows={rows} /> : <Empty>{NO_DATA}</Empty>}
+      <PageHeader title="Screener" sub="Nifty leaders and US large caps — technical and fundamental metrics with a composite signal." asOf={null}
+        right={<AskButton prompt="Find quality stocks above the 200-day average" label="Ask for a screen" />} />
+      {rows.length ? <ScreenerClient rows={rows} /> : <div className="card"><Empty>{LIVE_EMPTY}</Empty></div>}
     </>
   );
 }

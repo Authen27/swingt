@@ -1,0 +1,153 @@
+"use client";
+
+import Link from "next/link";
+import type { AgentCard } from "@/lib/agent/types";
+import { big, money, num, pct, tone } from "@/lib/format";
+import { SignalBadge, Spark } from "@/components/kit";
+
+const Frame = ({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) => (
+  <div className="overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--panel)]">
+    <div className="flex items-center justify-between border-b border-[var(--line)] bg-[var(--panel2)] px-3 py-1.5">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">{title}</span>{action}
+    </div>
+    <div className="p-3">{children}</div>
+  </div>
+);
+const open = (t: string) => <Link href={`/stock/${encodeURIComponent(t)}`} className="text-[11px] text-[var(--accent)] hover:underline">Open ↗</Link>;
+
+export default function Card({ card }: { card: AgentCard }) {
+  switch (card.kind) {
+    case "stocks":
+      return (
+        <Frame title={card.title} action={<Link href="/screener" className="text-[11px] text-[var(--accent)] hover:underline">Screener ↗</Link>}>
+          {card.rows.length === 0 ? <p className="text-xs text-[var(--muted)]">No matches.</p> : (
+            <table className="w-full text-xs">
+              <tbody>
+                {card.rows.map((r) => (
+                  <tr key={r.ticker} className="border-b border-[var(--line)] last:border-0">
+                    <td className="py-1.5"><Link href={`/stock/${encodeURIComponent(r.ticker)}`} className="font-medium hover:underline">{r.ticker}</Link>
+                      <div className="max-w-[140px] truncate text-[10px] text-[var(--muted)]">{r.name}</div></td>
+                    <td className="num text-right">{money(r.price, r.currency)}</td>
+                    <td className={`num text-right ${tone(r.chgPct)}`}>{pct(r.chgPct)}</td>
+                    <td className="num text-right text-[var(--muted)]">{num(r.score, 0)}</td>
+                    <td className="pl-2 text-right"><SignalBadge s={r.signal} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Frame>
+      );
+    case "stock": {
+      const s = card.row;
+      return (
+        <Frame title={`${s.ticker} · snapshot`} action={open(s.ticker)}>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold">{s.name}</p>
+              <p className="num text-lg">{money(s.price, s.currency)} <span className={`text-xs ${tone(s.chgPct)}`}>{pct(s.chgPct)}</span></p>
+            </div>
+            <div className="text-right"><SignalBadge s={s.signal} /><p className="mt-1 text-[10px] text-[var(--muted)]">Score {s.score}/100</p></div>
+          </div>
+          <Spark data={card.spark} className="mt-2 h-14 w-full" />
+          <ul className="mt-2 grid grid-cols-1 gap-1 text-xs">
+            {card.checks.map((c) => (
+              <li key={c.label} className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5"><span className={c.ok == null ? "text-[var(--muted)]" : c.ok ? "up" : "down"}>{c.ok == null ? "○" : c.ok ? "✓" : "✕"}</span>{c.label}</span>
+                <span className="num text-[var(--muted)]">{c.value}</span>
+              </li>
+            ))}
+          </ul>
+        </Frame>
+      );
+    }
+    case "sizing":
+      return (
+        <Frame title="Position size" action={<Link href="/trade" className="text-[11px] text-[var(--accent)] hover:underline">Calculator ↗</Link>}>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div><p className="text-[10px] text-[var(--muted)]">Quantity</p><p className="num text-lg font-semibold">{num(card.qty, 0)}</p></div>
+            <div><p className="text-[10px] text-[var(--muted)]">Risk at stop</p><p className="num text-lg font-semibold down">{money(card.riskAmt, card.currency, 0)}</p></div>
+            <div><p className="text-[10px] text-[var(--muted)]">Position value</p><p className="num text-lg font-semibold">{money(card.value, card.currency, 0)}</p></div>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+            {[["Entry", money(card.entry, card.currency)], ["Stop", money(card.stop, card.currency)], ["Target (2.5R)", money(card.target, card.currency)],
+              ["Risk per trade", `${card.riskPct}% of ${money(card.capital, card.currency, 0)}`], ["Share of capital", `${num(card.pctOfCapital, 1)}%`], ["Reward : risk", `${card.rr} : 1`]]
+              .map(([k, v]) => <div key={k} className="flex justify-between"><span className="text-[var(--muted)]">{k}</span><span className="num">{v}</span></div>)}
+          </div>
+        </Frame>
+      );
+    case "portfolio":
+      return (
+        <Frame title="Portfolio risk" action={<Link href="/portfolio" className="text-[11px] text-[var(--accent)] hover:underline">Portfolio ↗</Link>}>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div><p className="text-[10px] text-[var(--muted)]">Value</p><p className="num font-semibold">{big(card.totalInr)}</p></div>
+            <div><p className="text-[10px] text-[var(--muted)]">Day P&L</p><p className={`num font-semibold ${tone(card.dayPnlInr)}`}>{money(card.dayPnlInr, "INR", 0)}</p></div>
+            <div><p className="text-[10px] text-[var(--muted)]">Heat</p><p className={`num font-semibold ${card.heatPct > 6 ? "down" : ""}`}>{num(card.heatPct, 1)}%</p></div>
+          </div>
+          <div className="mt-3 space-y-1">
+            {card.bySector.map((s) => (
+              <div key={s.name} className="text-xs">
+                <div className="flex justify-between"><span>{s.name}</span><span className="num text-[var(--muted)]">{num(s.pct, 1)}%</span></div>
+                <div className="h-1.5 rounded bg-[var(--chip)]"><div className="h-1.5 rounded bg-[var(--accent)]" style={{ width: `${s.pct}%` }} /></div>
+              </div>
+            ))}
+          </div>
+          <ul className="mt-3 list-disc space-y-0.5 pl-4 text-xs">{card.flags.map((f) => <li key={f}>{f}</li>)}</ul>
+        </Frame>
+      );
+    case "compare":
+      return (
+        <Frame title={`${card.a.ticker} vs ${card.b.ticker}`}>
+          <table className="w-full text-xs">
+            <thead><tr className="text-[10px] text-[var(--muted)]"><th className="text-left font-medium">Metric</th><th className="text-right font-medium">{card.a.ticker}</th><th className="text-right font-medium">{card.b.ticker}</th></tr></thead>
+            <tbody>
+              {card.rows.map((r) => (
+                <tr key={r.label} className="border-t border-[var(--line)]">
+                  <td className="py-1">{r.label}</td>
+                  <td className={`num text-right ${r.better === "a" ? "font-semibold up" : ""}`}>{r.a}</td>
+                  <td className={`num text-right ${r.better === "b" ? "font-semibold up" : ""}`}>{r.b}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Frame>
+      );
+    case "journal":
+      return (
+        <Frame title="Journal review" action={<Link href="/journal" className="text-[11px] text-[var(--accent)] hover:underline">Journal ↗</Link>}>
+          <div className="grid grid-cols-4 gap-2 text-center">
+            {[["Trades", num(card.trades, 0)], ["Win rate", `${num(card.winRate, 0)}%`], ["Profit factor", num(card.profitFactor, 2)], ["Avg R", num(card.avgR, 2)]]
+              .map(([k, v]) => <div key={k}><p className="text-[10px] text-[var(--muted)]">{k}</p><p className="num font-semibold">{v}</p></div>)}
+          </div>
+          <p className="mt-2 text-xs"><span className="text-[var(--muted)]">Best strategy:</span> {card.bestStrategy} · <span className="text-[var(--muted)]">Costliest tag:</span> {card.worstTag}</p>
+          <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs">{card.lessons.map((l) => <li key={l}>{l}</li>)}</ul>
+        </Frame>
+      );
+    case "market":
+      return (
+        <Frame title="Market brief" action={<Link href="/briefing" className="text-[11px] text-[var(--accent)] hover:underline">Briefing ↗</Link>}>
+          <div className="grid grid-cols-2 gap-2">
+            {card.items.map((i) => (
+              <div key={i.name} className="rounded-md bg-[var(--panel2)] px-2 py-1.5">
+                <p className="text-[10px] text-[var(--muted)]">{i.name}</p>
+                <p className="num text-sm font-semibold">{i.value} <span className={`text-xs ${tone(i.chg)}`}>{pct(i.chg, 2)}</span></p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex h-2 overflow-hidden rounded">
+            <div className="bg-[var(--up)]" style={{ width: `${card.breadth.buy / card.breadth.total * 100}%` }} />
+            <div className="bg-[var(--chip)]" style={{ width: `${card.breadth.hold / card.breadth.total * 100}%` }} />
+            <div className="bg-[var(--down)]" style={{ width: `${card.breadth.sell / card.breadth.total * 100}%` }} />
+          </div>
+          <p className="mt-1 text-[10px] text-[var(--muted)]">BUY {card.breadth.buy} · HOLD {card.breadth.hold} · SELL {card.breadth.sell}</p>
+          <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs">{card.notes.map((l) => <li key={l}>{l}</li>)}</ul>
+        </Frame>
+      );
+    case "plan":
+      return (
+        <Frame title={card.title}>
+          <ul className="space-y-1 text-xs">{card.steps.map((s) => <li key={s.text} className="flex gap-2"><span className="text-[var(--muted)]">☐</span>{s.text}</li>)}</ul>
+        </Frame>
+      );
+  }
+}

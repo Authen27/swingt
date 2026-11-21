@@ -1,0 +1,51 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import type { StockRow } from "@/lib/model";
+import { money, num, pct, tone } from "@/lib/format";
+import { Empty, ScoreBar, SignalBadge } from "@/components/kit";
+import AskButton from "@/components/AskButton";
+import { PageContext } from "@/components/shell/ShellContext";
+import { readWatch, writeWatch } from "./WatchButton";
+
+export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
+  const [list, setList] = useState<string[]>([]);
+  const [add, setAdd] = useState("");
+  useEffect(() => { const f = () => setList(readWatch()); f(); window.addEventListener("swingt-watch", f); return () => window.removeEventListener("swingt-watch", f); }, []);
+  const items = useMemo(() => list.map((t) => rows.find((r) => r.ticker === t)).filter(Boolean) as StockRow[], [list, rows]);
+  const options = rows.filter((r) => !list.includes(r.ticker));
+
+  return (
+    <>
+      <PageContext data={{ page: "watchlist", tickers: list }} />
+      <div className="card mb-3 flex flex-wrap items-center gap-2 p-3">
+        <input list="sym" value={add} onChange={(e) => setAdd(e.target.value.toUpperCase())} placeholder="Add symbol (e.g. INFY)" className="input w-56" />
+        <datalist id="sym">{options.map((o) => <option key={o.ticker} value={o.ticker}>{o.name}</option>)}</datalist>
+        <button className="btn btn-primary" disabled={!rows.some((r) => r.ticker === add) || list.includes(add)} onClick={() => { writeWatch([...list, add]); setAdd(""); }}>Add symbol</button>
+        <span className="ml-auto text-[11px] text-[var(--muted)]">Saved in this browser · {items.length} symbols</span>
+        <AskButton prompt={`Compare ${items[0]?.ticker ?? "TCS"} vs ${items[1]?.ticker ?? "INFY"}`} label="Compare top two" />
+      </div>
+      <div className="card overflow-x-auto">
+        {items.length ? (
+          <table className="tbl">
+            <thead><tr><th>Symbol</th><th className="l">Exchange</th><th>Price</th><th>Change</th><th>Change %</th><th>1M</th><th>RSI</th><th>Score</th><th>Signal</th><th>Actions</th></tr></thead>
+            <tbody>
+              {items.map((r) => (
+                <tr key={r.ticker}>
+                  <td><Link href={`/stock/${encodeURIComponent(r.ticker)}`} className="font-medium hover:text-[var(--accent)]">{r.ticker}</Link><div className="text-[11px] text-[var(--muted)]">{r.name}</div></td>
+                  <td className="l text-[var(--muted)]">{r.exchange}</td>
+                  <td className="num">{money(r.price, r.currency)}</td><td className={`num ${tone(r.chg)}`}>{num(r.chg)}</td>
+                  <td className={`num ${tone(r.chgPct)}`}>{pct(r.chgPct, 2)}</td><td className={`num ${tone(r.ret1m)}`}>{pct(r.ret1m)}</td>
+                  <td className="num">{num(r.rsi, 0)}</td><td><ScoreBar v={r.score} /></td><td><SignalBadge s={r.signal} /></td>
+                  <td><div className="flex justify-end gap-1"><AskButton compact prompt={`Analyze ${r.ticker}`} />
+                    <button className="rounded px-1.5 text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Remove ${r.ticker}`} onClick={() => writeWatch(list.filter((t) => t !== r.ticker))}>✕</button></div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <Empty>Your watchlist is empty. Add a symbol above.</Empty>}
+      </div>
+    </>
+  );
+}

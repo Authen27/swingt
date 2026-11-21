@@ -1,120 +1,100 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { bars as loadBars, latestAsOf, type ScreenRow, type SetupRow } from "@/lib/data";
-import { big, CURRENCY_BY_MARKET, money, num, pct, tone } from "@/lib/format";
-import { label, MARKET_NAMES, SETUP_NAMES } from "@/lib/labels";
-import { PageHeader, Stat } from "@/components/ui";
-import PriceChart from "./PriceChart";
+import * as repo from "@/lib/repo";
+import { big, money, num, pct, tone } from "@/lib/format";
+import { Kpi, Panel, ScoreBar, SignalBadge } from "@/components/kit";
+import PriceChart from "@/components/charts/PriceChart";
+import AskButton from "@/components/AskButton";
+import { PageContext } from "@/components/shell/ShellContext";
+import WatchButton from "@/app/watchlist/WatchButton";
 
-export const revalidate = 300;
-
-type Fund = Record<string, number | string | null>;
-
-function Row({ k, v }: { k: string; v: React.ReactNode }) {
-  return (
-    <div className="flex justify-between border-b border-[var(--line)] py-1.5 text-sm last:border-0">
-      <span className="text-[var(--muted)]">{label(k)}</span><span>{v}</span>
-    </div>
-  );
+function Row({ k, v, cls = "" }: { k: string; v: React.ReactNode; cls?: string }) {
+  return <div className="flex justify-between border-b border-[var(--line)] py-1.5 text-[13px] last:border-0"><span className="text-[var(--muted)]">{k}</span><span className={`num ${cls}`}>{v}</span></div>;
 }
 
 export default async function StockPage({ params }: { params: Promise<{ ticker: string }> }) {
   const ticker = decodeURIComponent((await params).ticker);
-  const sb = await createClient();
-  const [inst, snap, fund, st, bars, asOf] = await Promise.all([
-    sb.from("instruments").select("*").eq("ticker", ticker).maybeSingle(),
-    sb.from("v_screener").select("*").eq("ticker", ticker).maybeSingle(),
-    sb.from("fundamentals").select("*").eq("ticker", ticker).maybeSingle(),
-    sb.from("v_setups").select("*").eq("ticker", ticker),
-    loadBars(ticker),
-    latestAsOf(),
-  ]);
-  if (!inst.data) notFound();
-  const i = inst.data as { name: string | null; market: string; sector: string | null; asset_class: string };
-  const s = snap.data as ScreenRow | null;
-  const f = (fund.data ?? null) as Fund | null;
-  const cur = (f?.currency as string) || CURRENCY_BY_MARKET[i.market] || "INR";
-  const n = (k: string) => (f && typeof f[k] === "number" ? (f[k] as number) : null);
-  const setups = (st.data ?? []) as SetupRow[];
+  const [{ row: s, bars, summary }, sigs] = await Promise.all([repo.stockDetail(ticker), repo.signals()]);
+  if (!s) notFound();
+  const mine = sigs.filter((x) => x.ticker === ticker);
+  const c = s.currency;
+  const hi = bars.length ? Math.max(...bars.slice(-252).map((b) => b.high)) : null;
+  const lo = bars.length ? Math.min(...bars.slice(-252).map((b) => b.low)) : null;
+  const levels = mine[0] ? [{ y: mine[0].stop, label: "Stop", color: "var(--down)" }, { y: mine[0].target, label: "Target", color: "var(--up)" }] : [];
+  const checks: [string, boolean | null][] = [
+    ["Above 200-day avg", s.above200], ["Above 50-day avg", s.above50], ["Within 25% of 52W high", s.pctFrom52wHigh == null ? null : s.pctFrom52wHigh >= -25],
+    ["Outperforming index (3M)", s.rsVsBench == null ? null : s.rsVsBench > 0], ["ROE ≥ 15%", s.roe == null ? null : s.roe >= 15], ["Debt/equity ≤ 1×", s.de == null ? null : s.de <= 100],
+  ];
 
   return (
     <>
-      <p className="mb-2 text-sm"><Link href="/screener" className="text-[var(--muted)] hover:underline">← Screener</Link></p>
-      <PageHeader title={i.name ?? ticker}
-        sub={`${ticker} · ${MARKET_NAMES[i.market] ?? i.market} · ${i.sector ?? "—"}${f?.industry ? ` · ${f.industry}` : ""}`} asOf={asOf} />
+      <PageContext data={{ page: "stock", ticker: s.ticker, price: s.price, signal: s.signal, score: s.score }} />
+      <p className="mb-2 text-xs"><Link href="/screener" className="text-[var(--muted)] hover:text-[var(--accent)]">← Screener</Link></p>
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight">{s.name}</h1><SignalBadge s={s.signal} />
+            {s.setup && <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">{s.setup.toUpperCase()}</span>}
+          </div>
+          <p className="text-xs text-[var(--muted)]">{s.ticker} · {s.exchange} · {s.sector} · {s.industry}</p>
+          <p className="num mt-1 text-2xl font-semibold">{money(s.price, c)} <span className={`text-sm ${tone(s.chgPct)}`}>{s.chg >= 0 ? "+" : ""}{num(s.chg)} ({pct(s.chgPct, 2)})</span></p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <WatchButton ticker={s.ticker} />
+          <Link href={`/trade?ticker=${encodeURIComponent(s.ticker)}&entry=${s.price.toFixed(2)}`} className="btn">Size position</Link>
+          <AskButton prompt={`Analyze ${s.ticker}`} agent="swing" label="Technical view" />
+          <AskButton prompt={`Analyze ${s.ticker}`} agent="value" label="Fundamental view" />
+        </div>
+      </header>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Last close" value={money(s?.close ?? bars.at(-1)?.close, cur)}
-          sub={<span className={tone(s?.chg_1d_pct)}>{pct(s?.chg_1d_pct)} today</span>} />
-        <Stat label="From 52-week high" value={pct(s?.pct_from_52w_high)} cls={tone(s?.pct_from_52w_high)}
-          sub={s?.new_52w_high ? "New 52-week high" : s?.new_52w_low ? "New 52-week low" : undefined} />
-        <Stat label="RSI (14)" value={num(s?.rsi, 0)} sub={s?.rsi == null ? undefined : s.rsi >= 70 ? "Overbought zone" : s.rsi <= 30 ? "Oversold zone" : "Neutral range"} />
-        <Stat label="Trend" value={s?.above_200dma == null ? "—" : s.above_200dma ? "Above 200-day avg" : "Below 200-day avg"}
-          sub={s?.above_50ema == null ? undefined : s.above_50ema ? "Above 50-day avg" : "Below 50-day avg"} />
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Kpi label="Score" value={<ScoreBar v={s.score} />} sub="Trend · momentum · quality" />
+        <Kpi label="RSI (14)" value={num(s.rsi, 0)} sub={s.rsi == null ? "" : s.rsi >= 70 ? "Overbought" : s.rsi <= 30 ? "Oversold" : "Neutral"} />
+        <Kpi label="From 52W high" value={pct(s.pctFrom52wHigh)} cls={tone(s.pctFrom52wHigh)} sub={hi && lo ? `${num(lo, 0)} – ${num(hi, 0)}` : ""} />
+        <Kpi label="1Y return" value={pct(s.ret1y)} cls={tone(s.ret1y)} sub={`3M ${pct(s.ret3m)}`} />
+        <Kpi label="Market cap" value={big(s.mcap, c)} sub={`P/E ${num(s.pe, 1)} · P/B ${num(s.pb, 1)}`} />
       </section>
 
-      <section className="mt-4">
-        {bars.length ? <PriceChart bars={bars} /> : <div className="card p-6 text-sm text-[var(--muted)]">No price history stored for this symbol yet.</div>}
-      </section>
+      <div className="mt-3 grid gap-3 xl:grid-cols-4">
+        <Panel className="xl:col-span-3"><PriceChart bars={bars} levels={levels} /></Panel>
+        <Panel title="Checklist">
+          <ul className="space-y-1.5 text-[13px]">
+            {checks.map(([k, ok]) => (
+              <li key={k} className="flex items-center gap-2"><span className={ok == null ? "text-[var(--muted)]" : ok ? "up" : "down"}>{ok == null ? "○" : ok ? "✓" : "✕"}</span>{k}</li>
+            ))}
+          </ul>
+          <p className="mt-3 text-[11px] text-[var(--muted)]">{checks.filter(([, o]) => o).length} of {checks.length} pass.</p>
+          {mine.length > 0 && (
+            <div className="mt-4 space-y-2 border-t border-[var(--line)] pt-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Active signals</p>
+              {mine.map((m) => (
+                <div key={m.id} className="rounded-md bg-[var(--panel2)] p-2 text-xs">
+                  <div className="flex justify-between"><span>{m.horizon} · {m.strategy}</span><SignalBadge s={m.side} /></div>
+                  <p className="num mt-1 text-[var(--muted)]">Entry {num(m.entry)} · Stop {num(m.stop)} · Target {num(m.target)}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
 
-      {setups.length > 0 && (
-        <section className="card mt-4 p-4">
-          <h2 className="mb-2 font-medium">Rule-based setups</h2>
-          {setups.map((x) => (
-            <p key={x.setup} className="text-sm">
-              <span className="font-medium">{SETUP_NAMES[x.setup] ?? x.setup}</span> — {x.status === "triggered" ? "triggered at the last close" : `needs ${pct(x.needs_pct, 1, false)} to trigger at ${money(x.trigger, cur)}`}
-              {x.stop != null && <> · stop {money(x.stop, cur)} · target {money(x.target, cur)}</>}
-              {x.note && <span className="text-[var(--muted)]"> · {x.note}</span>}
-            </p>
-          ))}
-        </section>
-      )}
-
-      <section className="mt-4 grid gap-4 md:grid-cols-3">
-        <div className="card p-4">
-          <h2 className="mb-2 font-medium">Technical</h2>
-          <Row k="chg_1w_pct" v={<span className={tone(s?.chg_1w_pct)}>{pct(s?.chg_1w_pct)}</span>} />
-          <Row k="chg_1m_pct" v={<span className={tone(s?.chg_1m_pct)}>{pct(s?.chg_1m_pct)}</span>} />
-          <Row k="rs_vs_bench_3m_pct" v={<span className={tone(s?.rs_vs_bench_3m_pct)}>{pct(s?.rs_vs_bench_3m_pct)}</span>} />
-          <Row k="vol_x_avg" v={s?.vol_x_avg == null ? "—" : `${num(s.vol_x_avg, 1)}×`} />
-          <Row k="beta" v={num(n("beta"), 2)} />
-        </div>
-        <div className="card p-4">
-          <h2 className="mb-2 font-medium">Valuation</h2>
-          <Row k="market_cap" v={big(n("market_cap"), cur)} />
-          <Row k="pe_ttm" v={num(n("pe_ttm"), 1)} />
-          <Row k="pe_forward" v={num(n("pe_forward"), 1)} />
-          <Row k="pb" v={num(n("pb"), 2)} />
-          <Row k="ps_ttm" v={num(n("ps_ttm"), 2)} />
-          <Row k="ev_ebitda" v={num(n("ev_ebitda"), 1)} />
-          <Row k="dividend_yield" v={pct(n("dividend_yield"), 2, false)} />
-          <Row k="target_mean_price" v={money(n("target_mean_price"), cur)} />
-        </div>
-        <div className="card p-4">
-          <h2 className="mb-2 font-medium">Profitability and balance sheet</h2>
-          <Row k="roe" v={pct(n("roe"), 1, false)} />
-          <Row k="roa" v={pct(n("roa"), 1, false)} />
-          <Row k="operating_margin" v={pct(n("operating_margin"), 1, false)} />
-          <Row k="profit_margin" v={pct(n("profit_margin"), 1, false)} />
-          <Row k="revenue_growth" v={<span className={tone(n("revenue_growth"))}>{pct(n("revenue_growth"))}</span>} />
-          <Row k="earnings_growth" v={<span className={tone(n("earnings_growth"))}>{pct(n("earnings_growth"))}</span>} />
-          <Row k="debt_to_equity" v={n("debt_to_equity") == null ? "—" : `${num(n("debt_to_equity")! / 100, 2)}×`} />
-          <Row k="current_ratio" v={num(n("current_ratio"), 2)} />
-          <Row k="revenue" v={big(n("revenue"), cur)} />
-          <Row k="free_cash_flow" v={big(n("free_cash_flow"), cur)} />
-        </div>
-      </section>
-
-      {f?.summary && (
-        <section className="card mt-4 p-4">
-          <h2 className="mb-1 font-medium">Business</h2>
-          <p className="text-sm leading-relaxed text-[var(--muted)]">{String(f.summary)}</p>
-        </section>
-      )}
-      <p className="mt-3 text-xs text-[var(--muted)]">
-        {f?.updated_at ? `Fundamentals updated ${new Date(String(f.updated_at)).toLocaleDateString("en-IN")} from Yahoo Finance.` : "No fundamentals stored for this symbol yet."} Decision support only; you place all orders.
-      </p>
+      <div className="mt-3 grid gap-3 lg:grid-cols-3">
+        <Panel title="Technical">
+          <Row k="1 week" v={pct(s.ret1w)} cls={tone(s.ret1w)} /><Row k="1 month" v={pct(s.ret1m)} cls={tone(s.ret1m)} />
+          <Row k="3 months" v={pct(s.ret3m)} cls={tone(s.ret3m)} /><Row k="vs index, 3 months" v={pct(s.rsVsBench)} cls={tone(s.rsVsBench)} />
+          <Row k="Volume vs 20-day avg" v={s.volX == null ? "—" : `${num(s.volX, 1)}×`} /><Row k="Beta" v={num(s.beta, 2)} />
+        </Panel>
+        <Panel title="Valuation">
+          <Row k="P/E" v={num(s.pe, 1)} /><Row k="Price / book" v={num(s.pb, 1)} /><Row k="Dividend yield" v={pct(s.divYield, 2, false)} />
+          <Row k="Market cap" v={big(s.mcap, c)} />
+        </Panel>
+        <Panel title="Profitability & balance sheet">
+          <Row k="Return on equity" v={pct(s.roe, 1, false)} /><Row k="Operating margin" v={pct(s.opm, 1, false)} />
+          <Row k="Revenue growth (yoy)" v={pct(s.revGrowth)} cls={tone(s.revGrowth)} /><Row k="EPS growth (yoy)" v={pct(s.epsGrowth)} cls={tone(s.epsGrowth)} />
+          <Row k="Debt / equity" v={s.de == null ? "—" : `${num(s.de / 100, 2)}×`} />
+        </Panel>
+      </div>
+      {summary && <Panel title="Business" className="mt-3"><p className="text-[13px] leading-relaxed text-[var(--fg2)]">{summary}</p></Panel>}
     </>
   );
 }
