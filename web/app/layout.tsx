@@ -29,7 +29,8 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <ChatContextProvider>
           {children}
-          <AgentChat />
+          {/* Assistant is off until ASSISTANT_ENABLED=1 (provider to be decided). */}
+          {process.env.ASSISTANT_ENABLED === "1" && <AgentChat />}
         </ChatContextProvider>
       </body>
     </html>
