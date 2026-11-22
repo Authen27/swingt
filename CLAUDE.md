@@ -103,7 +103,12 @@ Commit email: Vercel blocks deploys whose commit author isn't on the Vercel acco
 
 ## Interface notes
 - **Data mode:** the header DEMO/LIVE switch sets the `swingt_mode` cookie. `web/lib/repo.ts` is the only data entry point for pages: demo → `web/lib/mock`, live → Supabase.
-- **Agent:** the docked right panel (`components/agent`) talks to `/api/agent` (NDJSON events: steps, text, outcome cards, follow-ups). `AGENT_PROVIDER` picks the backend; only `mock` exists today. The AWS AI provider will implement `AgentProvider` in `web/lib/agent/types.ts`. `/api/chat` (Claude) is legacy and unused by the UI.
+- **Agent:** the docked right panel (`components/agent`) talks to `/api/agent` (NDJSON events: steps, text, outcome cards, follow-ups). The pipeline is in `web/lib/agent/desk-provider.ts`, following the datathon2026 design (ideas only — that repo has no licence, so none of its code is copied):
+  - Orchestrator (`request.ts`): profile, intent and scope flags. `BEDROCK_MODEL_ID` set → Amazon Bedrock interprets the request, with a rules fallback; the model can't remove a rule-detected scope flag.
+  - Quant (`quant.ts`) and Strategy (`strategy.ts`: plain English → rules → backtest) write every number to the evidence ledger (`ledger.ts`).
+  - Governance (`governance.ts`): limits derived from `profile.ts` and the Desk rules → compliant / warning / blocked. It blocks only on an explicit rule.
+  - Explainability (`explain.ts`): statements built from the ledger only. The verifier removes any number without evidence and any new number in a synthesis.
+  - **The language model never computes a number.** `/api/chat` (Claude) is legacy and unused by the UI.
 
 ## Conventions
 - **Times:** store UTC (`timestamptz`); display IST. Cron runs in UTC (IST = UTC + 5:30).

@@ -143,6 +143,107 @@ export default function Card({ card }: { card: AgentCard }) {
           <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs">{card.notes.map((l) => <li key={l}>{l}</li>)}</ul>
         </Frame>
       );
+    case "verdict": {
+      const tone2 = card.status === "compliant" ? "bg-[var(--up-soft)] text-[var(--up)]" : card.status === "warning" ? "bg-[var(--warn-soft)] text-[var(--warn)]" : "bg-[var(--down-soft)] text-[var(--down)]";
+      const icon = (s: string) => (s === "pass" ? <span className="up">✓</span> : s === "warn" ? <span className="text-[var(--warn)]">!</span> : s === "block" ? <span className="down">✕</span> : <span className="text-[var(--muted)]">i</span>);
+      return (
+        <Frame title={`Governance · ${card.subject}`} action={<span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${tone2}`}>{card.status}</span>}>
+          <ul className="space-y-1 text-xs">
+            {card.checks.map((c, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <span className="w-3 shrink-0 text-center">{icon(c.status)}</span>
+                <span className="flex-1">{c.label}</span>
+                {c.measured && <span className="num whitespace-nowrap text-[var(--muted)]">{c.measured}{c.limit ? ` / ${c.limit}` : ""}</span>}
+              </li>
+            ))}
+          </ul>
+          {card.alternative && <p className="mt-2 rounded bg-[var(--panel2)] px-2 py-1 text-xs"><span className="text-[var(--muted)]">Alternative: </span>{card.alternative}</p>}
+          <p className="mt-2 text-[10px] text-[var(--muted)]">{card.policyNote}</p>
+        </Frame>
+      );
+    }
+    case "explanation": {
+      const chip: Record<string, string> = { fact: "bg-[var(--accent-soft)] text-[var(--accent)]", assumption: "bg-[var(--chip)] text-[var(--muted)]", synthesis: "bg-[var(--warn-soft)] text-[var(--warn)]", conclusion: "bg-[var(--up-soft)] text-[var(--up)]" };
+      return (
+        <Frame title="Verified explanation" action={<span className="text-[10px] text-[var(--muted)]">{card.statements.length} kept · {card.removed.length} removed</span>}>
+          <ul className="space-y-1.5 text-xs">
+            {card.statements.map((s, i) => (
+              <li key={i} className="flex gap-2"><span className={`h-fit shrink-0 rounded px-1 py-px text-[9px] font-semibold uppercase ${chip[s.label]}`}>{s.label}</span>
+                <span>{s.text}{s.evidence.length > 0 && <span className="num ml-1 text-[9px] text-[var(--muted)]">[{s.evidence.map((e) => e.slice(3, 7)).join(", ")}]</span>}</span></li>
+            ))}
+          </ul>
+          {card.removed.length > 0 && <details className="mt-2 text-[11px]"><summary className="cursor-pointer text-[var(--muted)]">Removed by the verifier</summary>
+            <ul className="mt-1 list-disc pl-4">{card.removed.map((r, i) => <li key={i}><s>{r.text}</s> <span className="text-[var(--down)]">— {r.reason}</span></li>)}</ul></details>}
+          <details className="mt-2 text-[11px]"><summary className="cursor-pointer text-[var(--muted)]">Limits and assumptions</summary>
+            <ul className="mt-1 list-disc pl-4">{card.limits.map((l) => <li key={l}>{l}</li>)}</ul></details>
+        </Frame>
+      );
+    }
+    case "evidence":
+      return (
+        <details className="rounded-lg border border-[var(--line)] bg-[var(--panel)] text-xs">
+          <summary className="cursor-pointer px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Evidence ledger · {card.entries.length} entries · run {card.runHash}</summary>
+          <div className="space-y-2 border-t border-[var(--line)] p-3">
+            <p className="text-[10px] text-[var(--muted)]">Request interpreted by: {card.parser}</p>
+            {card.entries.map((e) => (
+              <div key={e.id} className="rounded bg-[var(--panel2)] p-2">
+                <p className="flex justify-between"><span className="num font-medium">{e.id}</span><span className="text-[10px] text-[var(--muted)]">{e.agent} · {e.tool}</span></p>
+                <p className="text-[10px] text-[var(--muted)]">{e.subject} · {e.window} · {e.source}</p>
+                <p className="num mt-1 break-words text-[10px]">{Object.entries(e.values).map(([k, v]) => `${k}=${v}`).join("  ")}</p>
+                {e.notes.map((n) => <p key={n} className="text-[10px] text-[var(--warn)]">{n}</p>)}
+              </div>
+            ))}
+          </div>
+        </details>
+      );
+    case "stress":
+      return (
+        <Frame title={`Sensitivity to the period · ${card.ticker}`}>
+          <table className="w-full text-xs"><thead><tr className="text-[10px] text-[var(--muted)]"><th className="text-left font-medium">Window</th><th className="text-right font-medium">Return</th><th className="text-right font-medium">Volatility</th><th className="text-right font-medium">Max drawdown</th></tr></thead>
+            <tbody>{card.rows.map((r) => <tr key={r.window} className="border-t border-[var(--line)]"><td className="py-1">{r.window}</td><td className={`num text-right ${tone(r.returnPct)}`}>{pct(r.returnPct)}</td><td className="num text-right">{pct(r.volPct, 1, false)}</td><td className="num text-right down">{pct(r.ddPct)}</td></tr>)}</tbody></table>
+        </Frame>
+      );
+    case "scenario":
+      return (
+        <Frame title="Portfolio scenario · simulated">
+          <div className="flex flex-wrap gap-1.5">{card.weights.map((w) => <span key={w.ticker} className="rounded bg-[var(--chip)] px-2 py-0.5 text-xs">{w.ticker} <span className="num">{w.pct}%</span></span>)}</div>
+          <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
+            <div><p className="text-[10px] text-[var(--muted)]">1Y return</p><p className={`num font-semibold ${tone(card.returnPct)}`}>{pct(card.returnPct)}</p></div>
+            <div><p className="text-[10px] text-[var(--muted)]">Volatility</p><p className="num font-semibold">{pct(card.volPct, 1, false)}</p></div>
+            <div><p className="text-[10px] text-[var(--muted)]">Max drawdown</p><p className="num font-semibold down">{pct(card.ddPct)}</p></div>
+          </div>
+          <p className="mt-2 text-[10px] text-[var(--muted)]">Correlation (6M): {card.correlations.map((c) => `${c.pair.replace("~", "/")} ${num(c.value, 2)}`).join(" · ")}</p>
+        </Frame>
+      );
+    case "strategy":
+      return (
+        <Frame title={`Strategy · ${card.name}`}>
+          <ol className="list-decimal space-y-0.5 pl-4 text-xs">{card.rules.map((r) => <li key={r}>{r}</li>)}</ol>
+          <details className="mt-2 text-[11px]"><summary className="cursor-pointer text-[var(--muted)]">Test assumptions</summary><ul className="mt-1 list-disc pl-4">{card.assumptions.map((a) => <li key={a}>{a}</li>)}</ul></details>
+        </Frame>
+      );
+    case "backtest":
+      return (
+        <Frame title={`Backtest · ${card.name} · ${card.universe} symbols`}>
+          <div className="grid grid-cols-3 gap-2 text-center text-xs">
+            {[["Trades", num(card.trades, 0), ""], ["Win rate", pct(card.winRatePct, 1, false), ""], ["Profit factor", num(card.profitFactor, 2), ""],
+              ["Expectancy", `${num(card.expectancyR, 2)}R`, tone(card.expectancyR)], ["Equity", pct(card.equityReturnPct), tone(card.equityReturnPct)], ["Max DD", pct(card.maxDrawdownPct), "down"]]
+              .map(([k, v, c]) => <div key={k} className="rounded bg-[var(--panel2)] py-1"><p className="text-[10px] text-[var(--muted)]">{k}</p><p className={`num font-semibold ${c}`}>{v}</p></div>)}
+          </div>
+          <p className="mt-2 text-[10px] text-[var(--muted)]">Cumulative R</p>
+          <Spark data={card.curve.map((p) => p.r)} className="h-14 w-full" />
+          <table className="mt-2 w-full text-[11px]"><tbody>{card.sample.map((t, i) => (
+            <tr key={i} className="border-t border-[var(--line)]"><td className="py-0.5 font-medium">{t.ticker}</td><td className="num text-[var(--muted)]">{t.entryDate} → {t.exitDate}</td><td className="text-[var(--muted)]">{t.reason}</td><td className={`num text-right ${tone(t.r)}`}>{num(t.r, 2)}R</td></tr>))}</tbody></table>
+        </Frame>
+      );
+    case "ticket":
+      return (
+        <Frame title="Order ticket · enter it yourself">
+          <p className="num text-sm font-semibold"><span className={card.side === "BUY" ? "up" : "down"}>{card.side}</span> {num(card.qty, 0)} × {card.ticker} @ {money(card.entry, card.currency)}</p>
+          <p className="num text-xs text-[var(--muted)]">Stop-loss {money(card.stop, card.currency)} · Target {money(card.target, card.currency)}</p>
+          <p className="mt-1 text-[10px] text-[var(--muted)]">Place this with {card.broker}. swingT never sends orders; log the fill in the Journal.</p>
+        </Frame>
+      );
     case "plan":
       return (
         <Frame title={card.title}>

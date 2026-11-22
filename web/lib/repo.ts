@@ -1,4 +1,4 @@
-﻿/** One data API for every page. Demo mode â†’ lib/mock; Live mode â†’ Supabase (empty where no table exists yet). */
+/** One data API for every page. Demo mode → lib/mock; Live mode → Supabase (empty where no table exists yet). */
 import * as mock from "./mock";
 import { getMode } from "./mode";
 import { createClient } from "./supabase/server";
@@ -14,7 +14,7 @@ const n = (v: unknown) => (typeof v === "number" ? v : null);
 function fromLive(r: LiveRow): StockRow {
   const base = {
     ticker: String(r.ticker), name: String(r.name ?? r.ticker), market: (r.market === "US" ? "US" : "IN") as Market,
-    exchange: String(r.market ?? ""), sector: String(r.sector ?? "â€”"), industry: String(r.industry ?? "â€”"),
+    exchange: String(r.market ?? ""), sector: String(r.sector ?? "—"), industry: String(r.industry ?? "—"),
     currency: String(r.currency ?? CUR[String(r.market)] ?? "INR"), price: n(r.close) ?? 0,
     chg: (n(r.close) ?? 0) * (n(r.chg_1d_pct) ?? 0) / 100, chgPct: n(r.chg_1d_pct) ?? 0,
     rsi: n(r.rsi), ret1w: n(r.chg_1w_pct), ret1m: n(r.chg_1m_pct), ret3m: null, ret1y: null,
@@ -85,7 +85,7 @@ export async function jobs(): Promise<JobRun[]> {
   return (data ?? []).filter((j) => (seen.has(j.job) ? false : (seen.add(j.job), true))).map((j) => ({
     job: j.job, startedAt: j.started_at, status: j.status,
     seconds: j.finished_at ? (new Date(j.finished_at).getTime() - new Date(j.started_at).getTime()) / 1000 : null,
-    detail: Object.entries(j.detail ?? {}).filter(([k]) => k !== "missing" && k !== "failed").map(([k, v]) => `${k}: ${String(v)}`).join(" Â· "),
+    detail: Object.entries(j.detail ?? {}).filter(([k]) => k !== "missing" && k !== "failed").map(([k, v]) => `${k}: ${String(v)}`).join(" · "),
   }));
 }
 

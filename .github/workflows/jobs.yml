@@ -1,5 +1,5 @@
-﻿name: jobs
-# Schedules in UTC. IST = UTC + 5:30. See docs/PRD.md Â§7.3.
+name: jobs
+# Schedules in UTC. IST = UTC + 5:30. See docs/PRD.md §7.3.
 on:
   schedule:
     - cron: "0 2 * * 2-6"    # 07:30 IST Tue-Sat: global closes + crypto
@@ -73,4 +73,4 @@ jobs:
         run: |
           curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-            --data-urlencode "text=SwingT job FAILED: ${{ steps.plan.outputs.cmds }} â€” ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            --data-urlencode "text=SwingT job FAILED: ${{ steps.plan.outputs.cmds }} — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

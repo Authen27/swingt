@@ -8,7 +8,7 @@ import Icon from "@/components/shell/Icon";
 import { useShell } from "@/components/shell/ShellContext";
 import Card from "./Cards";
 
-type Step = { id: string; text: string; done: boolean; detail?: string };
+type Step = { id: string; text: string; done: boolean; detail?: string; agent?: string };
 type Turn = { id: number; role: "user" | "assistant"; text: string; agent: AgentId; steps: Step[]; cards: AgentCard[]; followups: string[]; intent?: string; done: boolean; error?: string };
 
 const STARTERS: Record<string, string[]> = {
@@ -64,7 +64,7 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
           const ev = JSON.parse(line) as AgentEvent;
           patch(rid, (t) => {
             switch (ev.type) {
-              case "step": return { ...t, steps: [...t.steps, { id: ev.id, text: ev.text, done: false }] };
+              case "step": return { ...t, steps: [...t.steps, { id: ev.id, text: ev.text, done: false, agent: ev.agent }] };
               case "step_done": return { ...t, steps: t.steps.map((s) => (s.id === ev.id ? { ...s, done: true, detail: ev.detail } : s)) };
               case "text": return { ...t, text: t.text + ev.text };
               case "card": return { ...t, cards: [...t.cards, ev.card] };
@@ -100,7 +100,7 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
         <Icon name="agent" className="h-4 w-4 text-[var(--accent)]" />
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold leading-tight">Agent desk</p>
-          <p className="truncate text-[10px] text-[var(--muted)]">Mock provider · {mode === "demo" ? "demo data" : "live data"} · context: {path}</p>
+          <p className="truncate text-[10px] text-[var(--muted)]">Desk agents · {mode === "demo" ? "demo data" : "live data"} · context: {path}</p>
         </div>
         {turns.length > 0 && <button className="btn" onClick={() => setTurns([])}>New</button>}
         <button onClick={onClose} className="rounded p-1 text-[var(--muted)] hover:bg-[var(--chip)]" aria-label="Close agent"><Icon name="close" /></button>
@@ -139,7 +139,7 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
                 {t.steps.map((s) => (
                   <p key={s.id} className="flex items-center gap-2 text-[11px] text-[var(--muted)]">
                     <span className={s.done ? "up" : "dot text-[var(--accent)]"}>{s.done ? "✓" : "●"}</span>
-                    <span className="flex-1">{s.text}</span>{s.detail && <span className="num text-[10px]">{s.detail}</span>}
+                    {s.agent && <span className="w-[74px] shrink-0 text-[9px] font-semibold uppercase tracking-wide text-[var(--accent)]">{s.agent}</span>}<span className="flex-1">{s.text}</span>{s.detail && <span className="num text-[10px]">{s.detail}</span>}
                   </p>
                 ))}
               </div>
@@ -170,7 +170,7 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
             <Icon name="send" className="h-3.5 w-3.5" />
           </button>
         </div>
-        <p className="mt-1.5 text-[10px] text-[var(--muted)]">Decision support, not licensed advice. You place all orders. AWS AI connection pending — responses are scripted.</p>
+        <p className="mt-1.5 text-[10px] text-[var(--muted)]">Decision support, not licensed advice. You place all orders. Every number comes from a tool and is verified; Amazon Bedrock interprets requests when configured.</p>
       </form>
     </div>
   );

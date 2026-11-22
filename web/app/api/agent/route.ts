@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { mockProvider } from "@/lib/agent/mock-provider";
+import { deskProvider } from "@/lib/agent/desk-provider";
 import type { AgentProvider } from "@/lib/agent/types";
 
 export const runtime = "nodejs";
@@ -12,10 +12,10 @@ const Body = z.object({
   messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) })).min(1).max(40),
 });
 
-/** AGENT_PROVIDER selects the backend. "mock" today; an AWS provider will implement AgentProvider. */
+/** The desk pipeline always runs; BEDROCK_MODEL_ID switches request interpretation to Amazon Bedrock (rules fallback). */
 function provider(): AgentProvider | null {
-  const p = process.env.AGENT_PROVIDER ?? "mock";
-  return p === "mock" ? mockProvider : null;
+  const p = process.env.AGENT_PROVIDER ?? "desk";
+  return p === "desk" ? deskProvider : null;
 }
 
 export async function POST(req: Request) {
