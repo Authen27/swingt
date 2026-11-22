@@ -25,9 +25,9 @@ const FLAG_RX: Record<ScopeFlag, RegExp> = {
 const INTENT_RX: [Intent, RegExp][] = [
   ["backtest", /\b(backtest|back-test|test (this|the|my) strategy|how would .* have performed|run (it|the strategy))\b/i],
   ["build_strategy", /\b(strategy|rules?:|entry rule|exit rule|when rsi|crossover|cross over|52-week high with|trailing stop)\b/i],
-  ["size", /\b(position size|how many shares|size (a|the|my)|sizing|quantity|risk per trade)\b/i],
+  ["size", /\b(position size|how many shares|size\b|sizing|quantity|risk per trade)/i],
   ["scenario", /\b(scenario|allocation|portfolio of|split|weights?)\b.*\d+\s*%|\d+\s*%\s*[A-Z]/i],
-  ["portfolio", /\b(portfolio|heat|exposure|rebalanc|holdings|my positions|weakest position)\b/i],
+  ["portfolio", /\b(portfolio|heat|exposure|rebalanc|holdings|my positions|(weakest|strongest|worst|best) (open )?position|position is (weakest|strongest|worst))/i],
   ["journal", /\b(journal|review my|win rate|mistake|lesson|avoid next week)\b/i],
   ["explain_risk", /\b(why (is|are) .* risk|explain (the )?risk|how risky|drawdown of|volatility of)\b/i],
   ["screen", /\b(screen|find|scan|list|show me|oversold|overbought|breakouts?|pullbacks?|quality|value stocks|cheap|momentum|leaders|top picks|picks|sell list|buy list)\b/i],

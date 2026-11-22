@@ -23,9 +23,9 @@ export function buildStrategy(text: string): StrategySpec {
   const q = text.toLowerCase();
   let entry: EntryRule;
   if (/52[- ]?week high|near (the )?high/.test(q)) entry = { kind: "near_high", withinPct: num(/within (\d+(?:\.\d+)?)\s*%/, q, 3) };
-  else if (/rsi/.test(q) && /(oversold|bounce|below)/.test(q)) entry = { kind: "rsi_bounce", below: num(/rsi (?:below|under|<)\s*(\d+)/, q, 30) };
+  else if (/rsi/.test(q) && /(oversold|bounce|below)/.test(q)) entry = { kind: "rsi_bounce", below: num(/rsi\b[^.]*?(?:below|under|<)\s*(\d+)/, q, 30) };
   else if (/cross/.test(q)) entry = { kind: "sma_cross", fast: num(/(\d+)\s*(?:-day)?\s*(?:sma|ema|dma)?\s*(?:crosses|cross)/, q, 20), slow: num(/(?:above|over)\s*(?:the\s*)?(\d+)/, q, 50) };
-  else if (/pullback|dip/.test(q)) entry = { kind: "pullback", rsiDip: num(/rsi (?:below|under|<)\s*(\d+)/, q, 40), ema: 20 };
+  else if (/pullback|dip/.test(q)) entry = { kind: "pullback", rsiDip: num(/rsi\b[^.]*?(?:below|under|<)\s*(\d+)/, q, 40), ema: 20 };
   else entry = { kind: "breakout", lookback: num(/(\d+)[- ]?day high/, q, 55), volMult: num(/(\d+(?:\.\d+)?)\s*x\s*(?:avg|average)?\s*volume/, q, 1.5) };
   const trendFilter = /no trend filter|ignore trend/.test(q) ? null : num(/above (?:the )?(\d+)[- ]?day/, q, 200);
   const spec: StrategySpec = {
