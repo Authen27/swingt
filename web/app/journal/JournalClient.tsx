@@ -5,25 +5,26 @@ import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 import type { Trade } from "@/lib/model";
 import { money, num, pct, tone } from "@/lib/format";
+import { addMonths, istToday, monthGrid, monthLabel } from "@/lib/dates";
 import { Empty, Kpi, Panel } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
 
 const NOTES = "swingt.journalNotes";
 const MINE = "swingt.myTrades";
-const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
   const [mine, setMine] = useState<Trade[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
-  const [day, setDay] = useState(ymd(new Date()));
+  // IST date strings so the UTC server and the IST browser render the same calendar (see lib/dates.ts).
+  const [month, setMonth] = useState(() => istToday().slice(0, 7));
+  const [day, setDay] = useState(() => istToday());
   const [strategy, setStrategy] = useState("All strategies");
   const [tag, setTag] = useState("All tags");
   const [draft, setDraft] = useState("");
   const [saved, setSaved] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ ticker: "", strategy: "55-day breakout", entry: "", exit: "", qty: "", stop: "", date: ymd(new Date()), tags: "", notes: "" });
+  const [form, setForm] = useState({ ticker: "", strategy: "55-day breakout", entry: "", exit: "", qty: "", stop: "", date: istToday(), tags: "", notes: "" });
 
   useEffect(() => { try { setNotes(JSON.parse(localStorage.getItem(NOTES) ?? "{}")); setMine(JSON.parse(localStorage.getItem(MINE) ?? "[]")); } catch {} }, []);
   useEffect(() => { setDraft(notes[day] ?? ""); setSaved(false); }, [day, notes]);
@@ -46,10 +47,7 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
   const curve = useMemo(() => { let c = 0; return [...shown].reverse().map((t) => ({ d: t.date, r: (c += t.r) })); }, [shown]);
   const byDay = useMemo(() => { const m = new Map<string, number>(); shown.forEach((t) => m.set(t.date, (m.get(t.date) ?? 0) + t.pnl)); return m; }, [shown]);
 
-  const cells = useMemo(() => {
-    const start = new Date(month); start.setDate(1 - start.getDay());
-    return Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
-  }, [month]);
+  const cells = useMemo(() => monthGrid(month), [month]);
   const maxAbs = Math.max(1, ...[...byDay.values()].map(Math.abs));
 
   const saveNote = () => { const n = { ...notes, [day]: draft }; setNotes(n); try { localStorage.setItem(NOTES, JSON.stringify(n)); } catch {} setSaved(true); };
@@ -78,21 +76,21 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
       </section>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-3">
-        <Panel title={month.toLocaleDateString("en-IN", { month: "long", year: "numeric" })} right={
+        <Panel title={monthLabel(month)} right={
           <div className="flex gap-1">
-            <button className="btn" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Previous month">‹</button>
-            <button className="btn" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Next month">›</button>
+            <button className="btn" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">‹</button>
+            <button className="btn" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">›</button>
           </div>}>
           <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-[var(--muted)]">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d}>{d}</div>)}</div>
           <div className="mt-1 grid grid-cols-7 gap-1">
-            {cells.map((d) => {
-              const k = ymd(d), v = byDay.get(k), inMonth = d.getMonth() === month.getMonth();
+            {cells.map((k) => {
+              const v = byDay.get(k), inMonth = k.startsWith(month);
               const a = v ? 15 + Math.min(1, Math.abs(v) / maxAbs) * 60 : 0;
               return (
                 <button key={k} onClick={() => setDay(k)} title={v ? `${k}: ${money(v, "INR", 0)}` : k}
                   style={v ? { background: `color-mix(in srgb, ${v > 0 ? "var(--up)" : "var(--down)"} ${a}%, var(--panel))` } : undefined}
                   className={`aspect-square rounded-md border p-0.5 text-left text-[10px] ${day === k ? "border-[var(--accent)] ring-1 ring-[var(--accent)]" : "border-[var(--line)]"} ${inMonth ? "" : "opacity-35"}`}>
-                  <span className="block">{d.getDate()}</span>
+                  <span className="block">{Number(k.slice(8))}</span>
                   {v != null && <span className="num block truncate text-[9px] font-semibold">{v > 0 ? "+" : ""}{num(v / 1000, 1)}k</span>}
                   {notes[k] && <span className="block text-[8px] text-[var(--accent)]">●</span>}
                 </button>

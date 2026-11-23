@@ -2,6 +2,9 @@ name: ci
 on:
   push: { branches: [main] }
   pull_request: {}
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true # a new push to a PR cancels the old run (saves Actions minutes)
 jobs:
   worker:
     runs-on: ubuntu-latest
@@ -13,16 +16,44 @@ jobs:
       - run: cd worker && python -m pytest -q
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+      OWNER_EMAIL: ci@example.com
+      # CI-only build used for the gate and e2e; Vercel builds production separately (guardrail 3 holds there).
+      AUTH_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: Release check (versions, changelog, feature registry)
+        run: cd web && node scripts/check-release.mjs
       - run: cd web && npm ci && npm run lint && npx tsc --noEmit && npm test && npm run build
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
-          OWNER_EMAIL: ci@example.com
       - name: Fail if a server secret leaked into the client bundle
         run: |
           if grep -rIlE "SUPABASE_SERVICE_ROLE_KEY|SUPABASE_DB_URL|ANTHROPIC_API_KEY|sk-ant-" web/.next/static 2>/dev/null; then
             echo "Server secret reference found in client bundle"; exit 1; fi
+
+      # Test lane: full e2e suite on PRs, in DEMO mode against the build above (no secrets, no Supabase).
+      - name: Cache Playwright browsers
+        if: github.event_name == 'pull_request'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - name: Install Chromium
+        if: github.event_name == 'pull_request'
+        run: cd web && npx playwright install --with-deps chromium
+      - name: E2E (feature, regression and guardrail lanes)
+        if: github.event_name == 'pull_request'
+        run: cd web && npx playwright test
+      - name: Upload Playwright report
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report
+            web/test-results
+          retention-days: 7

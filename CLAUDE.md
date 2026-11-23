@@ -9,7 +9,9 @@ Personal, single-user investing dashboard and rules engine. Free tier only: Verc
 - `web/` — Next.js App Router, TypeScript, Tailwind, shadcn/ui and Recharts. Reads from Supabase. The assistant chat is in `web/app/api/chat`, `web/components/chat` and `web/lib/agents.ts`.
 - `supabase/` — migrations (append-only, numbered `NNNN_name.sql`), seed and RLS tests.
 - `local/` — the offline Streamlit app and YAML config. Keep it working.
-- `.github/workflows/` — `ci.yml` (gate), `jobs.yml` (scheduled worker), `backup.yml`.
+- `web/e2e/` — Playwright test lane: `features.json` (feature registry), `fixtures.ts`, tagged specs. Config in `web/playwright.config.ts`; selection scripts in `web/scripts/`.
+- `.github/workflows/` — `ci.yml` (gate), `jobs.yml` (scheduled worker), `backup.yml`. `.github/pull_request_template.md` is the PR checklist.
+- `CHANGELOG.md` — release notes and feature rollouts; `.mcp.json` — project MCP servers (Playwright).
 
 ## Environments
 | | Where | Notes |
@@ -33,7 +35,13 @@ Commit email: Vercel blocks deploys whose commit author isn't on the Vercel acco
 
 ## Commands
 - Worker tests: `cd worker && python -m pytest -q`
-- Web gate: `cd web && npm run lint && npm run typecheck && npm run build`
+- Web gate: `cd web && npm run lint && npm run typecheck && npm test && npm run build`
+- Test lane (see "Test lane" below), from `web/`:
+  - affected tests and smoke: `npm run e2e:affected` (add `E2E_BASE_URL=http://localhost:3000` to use the running dev server)
+  - what would run, and why: `node scripts/affected-tests.mjs --list` (PowerShell drops `--` in `npm run x -- --list`)
+  - full suite: `npm run e2e` · smoke only: `npm run e2e:smoke` · last report: `npm run e2e:report`
+  - first time: `npx playwright install chromium`
+- Release check: `cd web && npm run check:release`
 - DB:
   - `supabase db push`
   - `supabase test db`
@@ -50,15 +58,74 @@ Commit email: Vercel blocks deploys whose commit author isn't on the Vercel acco
 3. **Test first where it matters.**
    - Worker logic and rules get a failing pytest before the fix.
    - New tables get RLS tests.
-   - The web needs typecheck and lint at least.
-4. **Verify locally.** Run the relevant gate commands above and read their output. "Should work" isn't verification.
-5. **PR.** The description covers what changed, why, how it was verified, the risk and the rollback. CI (`ci.yml`) must be green: worker tests, web gate, and the secret-leak grep on `.next/static`.
-6. **Review.** Self-review the diff for the guardrails below before asking for merge. Security-sensitive changes get a `/security-review` pass: auth, RLS, env, the API route.
-7. **Release.** Merging to `main` deploys. Then check the Vercel build log and smoke-test `/login` and one data page.
-8. **Rollback.** Vercel "Instant Rollback" to the previous deployment. DB changes are forward-only, so ship a new migration that reverts.
-9. **Close out.** Tick the plan checkbox. Note follow-ups in the plan, not in code comments.
+   - Web logic in `lib/` gets vitest.
+   - A user-visible bug gets a failing e2e regression test before the fix, named with the PR (`// Regression (PR #n): …`).
+   - A new feature gets a registry entry and at least one tagged spec (see "Test lane").
+4. **Verify during the change.** Keep the dev server running and drive the changed pages with the Playwright MCP (or the app's browser pane): click through the flow, read the console, and run `E2E_BASE_URL=http://localhost:3000 npm run e2e:affected` after each meaningful edit.
+5. **Verify before the PR.** Run the gate commands and `npm run e2e:affected` on a production build, and read their output. "Should work" isn't verification.
+6. **PR.** Fill in `.github/pull_request_template.md`: what and why, the feature tags touched, tests, the `CHANGELOG.md` entry, risk and rollback. CI (`ci.yml`) must be green:
+   - worker tests;
+   - web gate;
+   - secret-leak grep on `.next/static`;
+   - release check;
+   - full e2e suite.
+7. **Review.** Self-review the diff for the guardrails below before asking for merge. Security-sensitive changes get a `/security-review` pass: auth, RLS, env, the API route.
+8. **Release.** Merging to `main` deploys. Then:
+   - check the Vercel build log;
+   - run the smoke lane against production: `E2E_BASE_URL=<production URL> npm run e2e:smoke`;
+   - follow "Versioning and releases" when cutting a version.
+9. **Rollback.** Vercel "Instant Rollback" to the previous deployment. DB changes are forward-only, so ship a new migration that reverts. Record the rollback in `CHANGELOG.md`.
+10. **Close out.** Tick the plan checkbox. Note follow-ups in the plan, not in code comments.
 
-**Definition of done:** tests are added or updated and pass, the gates are green, migrations are in the repo and match the live DB, docs and plan are updated, there are no new Supabase security advisors (`get_advisors`), and the change is deployed and smoke-tested.
+**Definition of done:**
+- Unit and e2e tests are added or updated and pass, including a regression test for each bug fixed.
+- The gates and the release check are green.
+- Migrations are in the repo and match the live DB.
+- `CHANGELOG.md`, docs and the plan are updated.
+- There are no new Supabase security advisors (`get_advisors`).
+- The change is deployed and the smoke lane passes against production.
+
+## Test lane
+One Playwright suite in `web/e2e/`. It runs in DEMO mode only: generated data, no Supabase reads, no market calls, no secrets. It has three layers:
+
+- **Feature lane.** Every feature in `web/e2e/features.json` has:
+  - a tag (`@watchlist`, `@agent`, …);
+  - the source paths that affect it;
+  - the version it shipped in (`since`);
+  - its rollout status.
+
+  Specs carry those tags. `npm run check:release` fails if a feature has no tagged spec or a listed path no longer exists.
+- **Regression lane.** `npm run e2e:affected` maps changed files to their feature tags and always adds `@smoke`, which opens every page. A change to shared code runs the full suite: `lib/format.ts`, `lib/mock/`, the shell, `kit.tsx`, `repo.ts`, middleware or dependencies. CI runs the full suite on every PR.
+- **Guardrail lane.** `@guardrail` specs check on the rendered pages that there are:
+  - no internal field names (guardrail 9);
+  - no hype or price-prediction copy (guardrail 10);
+  - no wording that suggests the app places orders (guardrail 7).
+
+Rules:
+- The fixture fails any test whose page throws or logs a console error. Allow an expected message per test with `test.use({ allowConsole: [...] })`, never globally.
+- Select by role, label or visible text, not CSS classes, except for third-party chart markup.
+- No fixed sleeps. Use `expect.poll` or web-first assertions.
+- Each test sets up its own state. Browser storage is fresh per test.
+- A flaky test is a bug: fix it or quarantine it with `test.fixme` and a plan follow-up. Never raise retries to hide it.
+- Interactive checks during a change use the **Playwright MCP** server in `.mcp.json` (pinned `@playwright/mcp`, isolated profile, output in `.playwright-mcp/`, git-ignored). It needs the owner's approval the first time Claude Code loads the project. Point it at the dev server (`http://localhost:3000`). Only use it on production for read-only smoke checks, never for sign-in or forms.
+- Budget (guardrail 5): the e2e job is Chromium only, runs on PRs only, and caches the browser. Keep it under ~4 minutes per run.
+
+## Versioning and releases
+- **One product version** ([SemVer](https://semver.org/)) for the repo. `web/package.json` and `worker/pyproject.toml` always match; the release check enforces it. The System page shows it.
+  - **MAJOR:** a breaking change to stored data or how the owner works.
+  - **MINOR:** a new feature rolled out.
+  - **PATCH:** fixes only.
+- **`CHANGELOG.md`** ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)):
+  - Every PR adds a line under `[Unreleased]` in Added / Changed / Fixed / Security / Removed, with its PR number.
+  - Features that reach the owner go under **Rolled out**, with their registry tag and rollout status (live, demo-only, behind a flag).
+- **Cutting a release** (its own `chore/release-x.y.z` PR):
+  1. Bump both versions.
+  2. Rename `[Unreleased]` to `[x.y.z] - YYYY-MM-DD` and add a fresh `[Unreleased]`.
+  3. Set `since` in `features.json` for new features.
+  4. Merge, which deploys.
+  5. Smoke-test production.
+  6. Tag `vx.y.z` on the merge commit. Pushing a tag is outward: ask first.
+- **Migrations and the live DB:** note each applied migration in the release that ships it.
 
 ## Agent operating rules (agentic DLC)
 - **Read before you write.** Check the PRD/plan and the existing code first, then make the smallest change that meets the plan step.

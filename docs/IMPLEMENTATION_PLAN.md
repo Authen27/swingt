@@ -237,6 +237,23 @@ All writes go through Server Actions with zod validation, using the user-session
   - `as_of` on repo reads;
   - an always-on host for the bridge (free VM) once it proves useful.
 
+## Phase 9 — Engineering practice (one PR per step)
+
+- [x] **9.1 Demo walkthrough fixes** (PR #3): axis units, demo data consistency, live price on the stock page, broker and paper-loop copy, watchlist input.
+- [x] **9.2 Test lane and versioning** (PR #4):
+  - Playwright e2e suite in DEMO mode with a feature registry and tags, and an affected-tests selector with a smoke lane.
+  - A guardrail lane, and a Playwright MCP config for checks during a change.
+  - `CHANGELOG.md`, one product version, the release check, and a PR template.
+  - CI runs the full suite on PRs.
+  - Done when: CI shows `e2e` green on the PR, and `npm run check:release` passes.
+- [ ] **9.3 First tagged release `v0.5.0`** after PRs #3 and #4 merge: bump the versions, date the changelog, tag (owner approves the tag push), and run the smoke lane against production.
+- Follow-ups:
+  - `npm audit` reports existing advisories in `sharp` (via Next) and `tinypool` (via vitest): patch them in their own PR.
+  - Add LIVE-mode e2e once a Supabase branch or seed DB exists for tests.
+  - Overview equity curve starts at ₹10 lakh while the demo portfolio is ₹5.8 lakh; align the demo data.
+  - KPI values truncate at narrow widths ("₹5,8…").
+  - System page shows worker job names (`refresh_prices`), which is borderline for guardrail 9; map them to plain labels.
+
 ---
 
 ## Effort and order of risk

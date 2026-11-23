@@ -1,0 +1,133 @@
+import { test, expect, open, parseNum } from "./fixtures";
+import type { Page } from "@playwright/test";
+
+const kpi = (page: Page, label: string) =>
+  page.locator(".card", { has: page.getByText(label, { exact: true }) }).locator("p.num").first();
+
+test.describe("overview", { tag: "@overview" }, () => {
+  test("KPIs and index cards show values", async ({ page }) => {
+    await open(page, "/overview", "Overview");
+    for (const l of ["Today's P&L", "Portfolio value", "Open positions", "Pending signals"]) await expect(kpi(page, l)).not.toHaveText("—");
+    await expect(page.getByText("NIFTY 50", { exact: true })).toBeVisible();
+  });
+
+  // Regression (PR #3): the axis showed "₹0 Cr" for a ₹10 lakh curve.
+  test("equity curve axis uses lakh, never ₹0 Cr", async ({ page }) => {
+    await open(page, "/overview", "Overview");
+    const chart = page.locator("section", { has: page.getByRole("heading", { name: "Equity curve — last 30 days" }) });
+    const ticks = chart.locator(".recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value");
+    await expect(ticks.first()).toBeVisible();
+    const labels = await ticks.allTextContents();
+    expect(labels.length).toBeGreaterThan(2);
+    for (const l of labels) expect(l).toMatch(/^₹[\d.,]+ (L|Cr)$|^₹[\d,]+$/);
+    expect(labels).not.toContain("₹0 Cr");
+  });
+
+  // Regression (PR #3): US trades showed USD prices without a currency next to INR P&L.
+  test("recent trades show US prices in dollars and P&L in rupees", async ({ page }) => {
+    await open(page, "/overview", "Overview");
+    const rows = page.locator("table").first().locator("tbody tr");
+    await expect(rows.first()).toBeVisible();
+    for (const r of await rows.all()) {
+      const cells = await r.locator("td").allTextContents();
+      expect(cells[2]).toMatch(/^[₹$]/);
+      expect(cells[4]).toMatch(/^-?₹/);
+    }
+  });
+});
+
+// Regression (PR #3): Briefing hard-coded 4.1% heat while Portfolio computed 5.7%.
+test("briefing heat matches the portfolio page", { tag: ["@briefing", "@portfolio"] }, async ({ page }) => {
+  await open(page, "/portfolio", "Portfolio");
+  const heat = parseNum(await kpi(page, "Portfolio heat").innerText());
+  await open(page, "/briefing", "Morning briefing");
+  const line = await page.getByText(/^Portfolio heat [\d.]+% of equity/).innerText();
+  expect(parseNum(line)).toBeCloseTo(heat, 1);
+});
+
+test.describe("screener", { tag: "@screener" }, () => {
+  test("market and signal filters narrow the table", async ({ page }) => {
+    await open(page, "/screener", "Screener");
+    const rows = page.locator("table tbody tr");
+    const all = await rows.count();
+    expect(all).toBeGreaterThan(20);
+
+    await page.getByLabel("Market").selectOption("US");
+    await expect.poll(() => rows.count()).toBeLessThan(all);
+    for (const t of await rows.locator("td:nth-child(2)").allTextContents()) expect(t).toMatch(/^\$/);
+
+    await page.getByLabel("Signal").selectOption("BUY");
+    const sig = await rows.locator("td").filter({ hasText: /^(BUY|HOLD|SELL)$/ }).allTextContents();
+    expect(sig.length).toBeGreaterThan(0);
+    expect(new Set(sig)).toEqual(new Set(["BUY"]));
+  });
+
+  test("search finds a symbol and links to its page", { tag: "@stock" }, async ({ page }) => {
+    await open(page, "/screener", "Screener");
+    await page.getByPlaceholder("Search symbol, name, industry").fill("Tata Consultancy");
+    await page.getByRole("link", { name: /^TCS/ }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name: "Tata Consultancy Services" })).toBeVisible();
+  });
+});
+
+test.describe("watchlist", { tag: "@watchlist" }, () => {
+  // Regression (PR #3): Enter did not submit, duplicates concatenated, and "empty" flashed before load.
+  test("adds with Enter, rejects duplicates, removes", async ({ page }) => {
+    await open(page, "/watchlist", "Watchlist");
+    await expect(page.getByText(/· 8 symbols/)).toBeVisible();
+    const box = page.getByPlaceholder("Add symbol (e.g. INFY)");
+
+    await box.fill("TCS");
+    await box.press("Enter");
+    await expect(page.getByText("TCS is already on the list.")).toBeVisible();
+    await expect(box).toHaveValue("TCS");
+
+    await box.fill("INFY");
+    await box.press("Enter");
+    await expect(box).toHaveValue("");
+    await expect(page.getByText(/· 9 symbols/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "INFY", exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Remove INFY" }).click();
+    await expect(page.getByText(/· 8 symbols/)).toBeVisible();
+  });
+
+  test("list survives a reload", async ({ page }) => {
+    await open(page, "/watchlist", "Watchlist");
+    await page.getByRole("button", { name: "Remove AAPL" }).click();
+    await page.reload();
+    await expect(page.getByText(/· 7 symbols/)).toBeVisible();
+    await expect(page.getByText("Your watchlist is empty")).toBeHidden();
+  });
+
+  test("prices tick in DEMO", { tag: "@live" }, async ({ page }) => {
+    await open(page, "/watchlist", "Watchlist");
+    const cell = page.locator("tbody tr").first().locator("td").nth(2);
+    const first = await cell.innerText();
+    await expect.poll(() => cell.innerText(), { timeout: 15_000, intervals: [1000] }).not.toBe(first);
+  });
+});
+
+test.describe("stock page", { tag: "@stock" }, () => {
+  // Regression (PR #3): the header price was static while the watchlist ticked.
+  test("header price ticks in DEMO", { tag: "@live" }, async ({ page }) => {
+    await open(page, "/stock/TCS", "Tata Consultancy Services");
+    const price = page.locator("main p.text-2xl");
+    await expect(price).toContainText("₹");
+    const first = await price.innerText();
+    await expect.poll(() => price.innerText(), { timeout: 15_000, intervals: [1000] }).not.toBe(first);
+  });
+
+  test("chart and checklist render", async ({ page }) => {
+    await open(page, "/stock/TCS", "Tata Consultancy Services");
+    await expect(page.getByText("Checklist", { exact: true })).toBeVisible();
+    await expect(page.getByText(/of 6 pass/)).toBeVisible();
+    await expect(page.locator("canvas, svg").first()).toBeVisible();
+  });
+});
+
+test("research shows the heatmap and sector table", { tag: "@research" }, async ({ page }) => {
+  await open(page, "/research", "Research");
+  await expect(page.getByText("Heatmap — today's change")).toBeVisible();
+  await expect(page.locator("table tbody tr").first()).toBeVisible();
+});
