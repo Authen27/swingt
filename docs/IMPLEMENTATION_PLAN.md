@@ -246,7 +246,7 @@ All writes go through Server Actions with zod validation, using the user-session
   - `CHANGELOG.md`, one product version, the release check, and a PR template.
   - CI runs the full suite on PRs.
   - Done when: CI shows `e2e` green on the PR, and `npm run check:release` passes.
-- [ ] **9.3 First tagged release `v0.5.0`** after PRs #3 and #4 merge: bump the versions, date the changelog, tag (owner approves the tag push), and run the smoke lane against production.
+- [x] **9.3 First tagged release `v0.5.0`** (2026-11-23, owner approved): versions bumped, changelog dated, released through a release PR, smoke lane run against production, and `v0.5.0` tagged on the merge commit.
 - Follow-ups:
   - `npm audit` reports existing advisories in `sharp` (via Next) and `tinypool` (via vitest): patch them in their own PR.
   - Add LIVE-mode e2e once a Supabase branch or seed DB exists for tests.
