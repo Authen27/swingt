@@ -4,6 +4,7 @@ import "./globals.css";
 import { getMode } from "@/lib/mode";
 import { ShellProvider } from "@/components/shell/ShellContext";
 import AppShell from "@/components/shell/AppShell";
+import { LiveQuotesProvider } from "@/components/live/LiveQuotes";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -16,7 +17,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <ShellProvider mode={mode}>
-          <AppShell>{children}</AppShell>
+          <LiveQuotesProvider>
+            <AppShell>{children}</AppShell>
+          </LiveQuotesProvider>
         </ShellProvider>
       </body>
     </html>

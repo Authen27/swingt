@@ -214,6 +214,31 @@ All writes go through Server Actions with zod validation, using the user-session
 
 ---
 
+## Phase 8 — Agents and live data (approved plan, 2026-11-22; one PR per step)
+
+- [x] **8.1 Agent tests and intent bench.** vitest for `web/lib/agent/*`, and a 40-case bench (`npm run bench:intents`) scoring rules vs Bedrock.
+- [ ] **8.2 Quant tools in the worker, plus `agent_runs`.** Port `stress_window`, `correlation_matrix`, `portfolio_metrics` and `data_quality_check`. Persist ledgers (migration 0005, 30-day retention) and add a replay-hash check.
+- [ ] **8.3 Funds tools, intents and governance.** Tools: `rolling_returns`, `tri_compare`, `overlap`, `ter_drag`, `tax_on_redeem`. Intents: `evaluate_fund`, `compare_funds`, `sip_plan`, `rebalance_funds`, `tax_harvest`. Add a funds sub-profile.
+- [ ] **8.4 Live price bridge.**
+  - [x] `worker/swingt/live.py`:
+    - Upstox v3 LTP polling for India during NSE hours;
+    - Finnhub WebSocket for the US;
+    - Binance WebSocket for crypto;
+    - a throttle (changed price at most every 30 s, heartbeat every 120 s).
+  - [x] Migration `0004_quotes_live.sql`, with RLS, the Realtime publication and `supabase/tests/rls.test.sql`.
+  - [x] Web: `components/live/LiveQuotes.tsx` (Realtime subscription, live price cells, header feed pill).
+  - [ ] Apply 0004 to the live DB and run advisors. Needs owner approval.
+  - [ ] Owner sets `UPSTOX_ACCESS_TOKEN` / `FINNHUB_API_KEY` in a local `.env`, then runs the bridge during market hours to confirm prices update within 30 s.
+  - Done when: `quotes_live` row count equals the subscribed symbols, and the watchlist updates without a reload.
+- [ ] **8.5 Enrichment agent.** SEC EDGAR, NSE announcements and AMC factsheets, with source cards and A/B/C confidence.
+- Follow-ups:
+  - TradingView Lightweight Charts on the stock page, fed from `prices_daily` + `quotes_live`;
+  - move the profile to `settings`;
+  - `as_of` on repo reads;
+  - an always-on host for the bridge (free VM) once it proves useful.
+
+---
+
 ## Effort and order of risk
 
 | Phase | Sessions | Biggest risk | Kill-switch |

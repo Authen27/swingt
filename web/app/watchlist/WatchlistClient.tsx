@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { StockRow } from "@/lib/model";
-import { money, num, pct, tone } from "@/lib/format";
+import { num, pct, tone } from "@/lib/format";
 import { Empty, ScoreBar, SignalBadge } from "@/components/kit";
 import AskButton from "@/components/AskButton";
+import { LiveChange, LivePrice } from "@/components/live/LiveQuotes";
 import { PageContext } from "@/components/shell/ShellContext";
 import { readWatch, writeWatch } from "./WatchButton";
 
@@ -35,8 +36,9 @@ export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
                 <tr key={r.ticker}>
                   <td><Link href={`/stock/${encodeURIComponent(r.ticker)}`} className="font-medium hover:text-[var(--accent)]">{r.ticker}</Link><div className="text-[11px] text-[var(--muted)]">{r.name}</div></td>
                   <td className="l text-[var(--muted)]">{r.exchange}</td>
-                  <td className="num">{money(r.price, r.currency)}</td><td className={`num ${tone(r.chg)}`}>{num(r.chg)}</td>
-                  <td className={`num ${tone(r.chgPct)}`}>{pct(r.chgPct, 2)}</td><td className={`num ${tone(r.ret1m)}`}>{pct(r.ret1m)}</td>
+                  <td className="num"><LivePrice ticker={r.ticker} price={r.price} chgPct={r.chgPct} currency={r.currency} /></td>
+                  <td className="num"><LiveChange abs ticker={r.ticker} price={r.price} chgPct={r.chgPct} /></td>
+                  <td className="num"><LiveChange ticker={r.ticker} price={r.price} chgPct={r.chgPct} /></td><td className={`num ${tone(r.ret1m)}`}>{pct(r.ret1m)}</td>
                   <td className="num">{num(r.rsi, 0)}</td><td><ScoreBar v={r.score} /></td><td><SignalBadge s={r.signal} /></td>
                   <td><div className="flex justify-end gap-1"><AskButton compact prompt={`Analyze ${r.ticker}`} />
                     <button className="rounded px-1.5 text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Remove ${r.ticker}`} onClick={() => writeWatch(list.filter((t) => t !== r.ticker))}>✕</button></div></td>
