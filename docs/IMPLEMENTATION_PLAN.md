@@ -227,7 +227,7 @@ All writes go through Server Actions with zod validation, using the user-session
     - a throttle (changed price at most every 30 s, heartbeat every 120 s).
   - [x] Migration `0004_quotes_live.sql`, with RLS, the Realtime publication and `supabase/tests/rls.test.sql`.
   - [x] Web: `components/live/LiveQuotes.tsx` (Realtime subscription, live price cells, header feed pill).
-  - [ ] Apply 0004 to the live DB and run advisors. Needs owner approval.
+  - [x] Apply 0004 to the live DB and run advisors (applied 2026-11-23 with owner approval; no new advisor findings).
   - [ ] Owner sets `UPSTOX_ACCESS_TOKEN` / `FINNHUB_API_KEY` in a local `.env`, then runs the bridge during market hours to confirm prices update within 30 s.
   - Done when: `quotes_live` row count equals the subscribed symbols, and the watchlist updates without a reload.
 - [ ] **8.5 Enrichment agent.** SEC EDGAR, NSE announcements and AMC factsheets, with source cards and A/B/C confidence.
