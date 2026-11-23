@@ -2,9 +2,13 @@
 
 All notable changes to swingT, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/) (see "Versioning and releases" in `CLAUDE.md`).
 
-There is one product version for the whole repo: `web/package.json` and `worker/pyproject.toml` always carry the same number, and `npm run check:release` fails CI if they differ. Each entry names the PR, and any feature it rolls out is listed under **Rolled out** with its test-lane tag from `web/e2e/features.json`. Versions before 0.5.0 were reconstructed from the git history on 2026-11-23 and have no git tags.
+There is one product version for the whole repo: `web/package.json` and `worker/pyproject.toml` always carry the same number, and `npm run check:release` fails CI if they differ. Each entry names the PR, and any feature it rolls out is listed under **Rolled out** with its test-lane tag from `web/e2e/features.json`. From 0.5.0 on, each release is tagged `vX.Y.Z` on its merge commit. Versions before 0.5.0 were reconstructed from the git history on 2026-11-23 and have no git tags.
 
 ## [Unreleased]
+
+_Nothing yet._
+
+## [0.5.0] - 2026-11-23
 
 ### Added
 - **Test lane** (PR #4): Playwright end-to-end suite in DEMO mode (`npm run e2e`), with one tag per feature, a `@smoke` page check on every change, and `npm run e2e:affected` to run the tests for changed files plus smoke. The feature registry is `web/e2e/features.json`. CI runs the full suite on every PR.
@@ -22,7 +26,13 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ### Changed
 - Copy: broker is Upstox for NSE/BSE. The paper loop says "Simulated only: no orders are sent", in line with guardrail 7 (PR #3).
-- Web and worker versions aligned at 0.4.0, the version in production (PR #4).
+- Web and worker versions aligned at 0.4.0, the version in production (PR #4), then released as 0.5.0.
+
+### Rolled out
+- `@system` App version and changelog link on the System page.
+- `@journal` Calendar P&L on the correct IST day.
+- `@overview` `@briefing` `@portfolio` `@stock` `@watchlist` `@paper` `@trade` Fixes and copy changes listed above.
+- Engineering: test lane in CI on every PR; production smoke lane after each release (`E2E_BASE_URL=<production URL> npm run e2e:smoke`).
 
 ## [0.4.0] - 2026-11-23
 
