@@ -190,7 +190,7 @@ export const deskProvider: AgentProvider = {
         cards.push({ kind: "sizing", currency: row?.currency ?? "INR", capital, riskPct, entry: size.params.entry as number, stop: size.params.stop as number, target: sv("target"),
           qty: sv("qty"), riskAmt: sv("riskAmount"), value: sv("positionValue"), pctOfCapital: sv("pctOfCapital"), rr: 2.5 }, verdictCard(row?.ticker ?? "position", verdict));
         if (pr.scopeFlags.includes("asks_transaction") || /ticket|order/i.test(text))
-          cards.push({ kind: "ticket", ticker: row?.ticker ?? "—", side: "BUY", qty: sv("qty"), entry: size.params.entry as number, stop: size.params.stop as number, target: sv("target"), currency: row?.currency ?? "INR", broker: row?.market === "US" ? "Interactive Brokers / Alpaca" : "Zerodha" });
+          cards.push({ kind: "ticket", ticker: row?.ticker ?? "—", side: "BUY", qty: sv("qty"), entry: size.params.entry as number, stop: size.params.stop as number, target: sv("target"), currency: row?.currency ?? "INR", broker: row?.market === "US" ? "your US broker" : "Upstox" });
         followups = ["Check my portfolio heat", row ? `Analyze ${row.ticker}` : "Show top picks", "Size with 0.5% risk instead"];
         break;
       }

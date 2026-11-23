@@ -72,7 +72,7 @@ export default async function Overview() {
                   {tr.slice(0, 8).map((t) => (
                     <tr key={t.id}>
                       <td className="font-medium">{t.ticker}</td><td className="l text-[var(--muted)]">{t.strategy}</td>
-                      <td className="num">{num(t.entry)}</td><td className="num">{num(t.exit)}</td>
+                      <td className="num">{money(t.entry, t.currency)}</td><td className="num">{money(t.exit, t.currency)}</td>
                       <td className={`num ${tone(t.pnl)}`}>{money(t.pnl, "INR", 0)}</td><td className={`num ${tone(t.pnlPct)}`}>{pct(t.pnlPct)}</td>
                       <td className={`num ${tone(t.r)}`}>{num(t.r, 2)}R</td><td className="num text-[var(--muted)]">{t.date}</td>
                     </tr>

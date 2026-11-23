@@ -92,7 +92,7 @@ export function LiveChange({ ticker, price, chgPct, abs = false }: { ticker: str
   const l = useLivePrice(ticker, price, chgPct);
   if (!abs) return <span className={tone(l.chgPct)}>{pct(l.chgPct, 2)}</span>;
   const d = l.chgPct == null ? null : (l.price * l.chgPct) / (100 + l.chgPct);
-  return <span className={tone(d)}>{num(d)}</span>;
+  return <span className={tone(d)}>{d != null && d > 0 ? "+" : ""}{num(d)}</span>;
 }
 
 /** Header pill: how many symbols are streaming and how old the last update is. */

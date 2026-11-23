@@ -33,6 +33,7 @@ export type Position = {
 export type Trade = {
   id: string; date: string; ticker: string; name: string; market: Market; strategy: string; side: "LONG" | "SHORT";
   entry: number; exit: number; qty: number; pnl: number; pnlPct: number; r: number; holdDays: number;
+  /** Currency of entry/exit prices; pnl is always INR. */
   tags: string[]; notes: string; currency: string;
 };
 

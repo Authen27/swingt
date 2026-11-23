@@ -12,23 +12,30 @@ import { readWatch, writeWatch } from "./WatchButton";
 
 export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
   const [list, setList] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [add, setAdd] = useState("");
-  useEffect(() => { const f = () => setList(readWatch()); f(); window.addEventListener("swingt-watch", f); return () => window.removeEventListener("swingt-watch", f); }, []);
+  useEffect(() => { const f = () => { setList(readWatch()); setLoaded(true); }; f(); window.addEventListener("swingt-watch", f); return () => window.removeEventListener("swingt-watch", f); }, []);
   const items = useMemo(() => list.map((t) => rows.find((r) => r.ticker === t)).filter(Boolean) as StockRow[], [list, rows]);
   const options = rows.filter((r) => !list.includes(r.ticker));
+  const sym = add.trim();
+  const known = rows.some((r) => r.ticker === sym);
+  const dup = list.includes(sym);
+  const hint = !sym ? "" : dup ? `${sym} is already on the list.` : known ? "" : "Pick a symbol from the list.";
+  const submit = (e: React.FormEvent) => { e.preventDefault(); if (known && !dup) { writeWatch([...list, sym]); setAdd(""); } };
 
   return (
     <>
       <PageContext data={{ page: "watchlist", tickers: list }} />
-      <div className="card mb-3 flex flex-wrap items-center gap-2 p-3">
-        <input list="sym" value={add} onChange={(e) => setAdd(e.target.value.toUpperCase())} placeholder="Add symbol (e.g. INFY)" className="input w-56" />
+      <form onSubmit={submit} className="card mb-3 flex flex-wrap items-center gap-2 p-3">
+        <input list="sym" value={add} onChange={(e) => setAdd(e.target.value.toUpperCase())} placeholder="Add symbol (e.g. INFY)" className="input w-56" aria-describedby="sym-hint" />
         <datalist id="sym">{options.map((o) => <option key={o.ticker} value={o.ticker}>{o.name}</option>)}</datalist>
-        <button className="btn btn-primary" disabled={!rows.some((r) => r.ticker === add) || list.includes(add)} onClick={() => { writeWatch([...list, add]); setAdd(""); }}>Add symbol</button>
+        <button type="submit" className="btn btn-primary" disabled={!known || dup}>Add symbol</button>
+        <span id="sym-hint" className="text-[11px] text-[var(--muted)]" aria-live="polite">{hint}</span>
         <span className="ml-auto text-[11px] text-[var(--muted)]">Saved in this browser · {items.length} symbols</span>
         <AskButton prompt={`Compare ${items[0]?.ticker ?? "TCS"} vs ${items[1]?.ticker ?? "INFY"}`} label="Compare top two" />
-      </div>
+      </form>
       <div className="card overflow-x-auto">
-        {items.length ? (
+        {!loaded ? <Empty>Loading your watchlist…</Empty> : items.length ? (
           <table className="tbl">
             <thead><tr><th>Symbol</th><th className="l">Exchange</th><th>Price</th><th>Change</th><th>Change %</th><th>1M</th><th>RSI</th><th>Score</th><th>Signal</th><th>Actions</th></tr></thead>
             <tbody>

@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import * as repo from "@/lib/repo";
-import { big, money, num, pct, tone } from "@/lib/format";
+import { big, num, pct, tone } from "@/lib/format";
 import { Kpi, Panel, ScoreBar, SignalBadge } from "@/components/kit";
 import PriceChart from "@/components/charts/PriceChart";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
 import WatchButton from "@/app/watchlist/WatchButton";
+import { LiveChange, LivePrice } from "@/components/live/LiveQuotes";
 
 function Row({ k, v, cls = "" }: { k: string; v: React.ReactNode; cls?: string }) {
   return <div className="flex justify-between border-b border-[var(--line)] py-1.5 text-[13px] last:border-0"><span className="text-[var(--muted)]">{k}</span><span className={`num ${cls}`}>{v}</span></div>;
@@ -37,7 +38,10 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
             {s.setup && <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">{s.setup.toUpperCase()}</span>}
           </div>
           <p className="text-xs text-[var(--muted)]">{s.ticker} · {s.exchange} · {s.sector} · {s.industry}</p>
-          <p className="num mt-1 text-2xl font-semibold">{money(s.price, c)} <span className={`text-sm ${tone(s.chgPct)}`}>{s.chg >= 0 ? "+" : ""}{num(s.chg)} ({pct(s.chgPct, 2)})</span></p>
+          <p className="num mt-1 text-2xl font-semibold">
+            <LivePrice ticker={s.ticker} price={s.price} chgPct={s.chgPct} currency={c} />{" "}
+            <span className="text-sm"><LiveChange ticker={s.ticker} price={s.price} chgPct={s.chgPct} abs /> (<LiveChange ticker={s.ticker} price={s.price} chgPct={s.chgPct} />)</span>
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <WatchButton ticker={s.ticker} />
