@@ -59,6 +59,21 @@ test.describe("journal", { tag: "@journal" }, () => {
     await expect(page.locator("table tbody tr").first()).toBeVisible();
   });
 
+  // Regression (PR #4): the calendar keyed local-midnight dates with toISOString(), so in IST each
+  // trade's P&L sat one day early, and the UTC server rendered a different calendar (React #418).
+  test("calendar shows P&L on the trade's own date", async ({ page }) => {
+    await open(page, "/journal", "Trade Journal");
+    const thisMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()).slice(0, 7);
+    const dates = await page.locator("table tbody tr td:first-child").allTextContents();
+    const d = dates.find((x) => x.startsWith(thisMonth));
+    test.skip(!d, "no demo trade this month");
+    const cell = page.locator(`button[title^="${d}: "]`);
+    await expect(cell).toHaveCount(1);
+    await expect(cell.locator("span").first()).toHaveText(String(Number(d!.slice(8))));
+    await cell.click();
+    await expect(page.getByText(`Journal — ${d}`)).toBeVisible();
+  });
+
   test("notes are saved in the browser", async ({ page }) => {
     await open(page, "/journal", "Trade Journal");
     const note = page.getByLabel("Journal note");

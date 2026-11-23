@@ -26,7 +26,8 @@ export default defineConfig({
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   // A dev server compiles each page on first hit, so go easier on it than on a production build.
-  workers: ci || external ? 2 : undefined,
+  // Locally, cap at 4 so a busy laptop doesn't turn page loads into 30 s timeouts.
+  workers: ci || external ? 2 : 4,
   timeout: external ? 60_000 : 30_000,
   expect: { timeout: 8_000 },
   reporter: ci ? [["github"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
@@ -48,6 +49,9 @@ export default defineConfig({
     env: {
       ...Object.fromEntries(Object.entries(placeholders).filter(([k]) => !process.env[k])),
       AUTH_DISABLED: "1",
+      // Server in UTC (as on Vercel and CI), browser in IST (timezoneId above): catches hydration
+      // mismatches from local-time rendering on any developer machine.
+      TZ: "UTC",
     },
   },
 });

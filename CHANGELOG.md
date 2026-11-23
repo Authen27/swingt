@@ -13,6 +13,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 - System page shows the app version and links to this changelog.
 
 ### Fixed
+- Journal calendar: in IST each day's P&L showed one day early, and the UTC server rendered a different calendar from the browser (React hydration error #418). Calendar dates are now IST date strings (`web/lib/dates.ts`). The e2e server runs in UTC with an IST browser, so this class of bug fails locally too (PR #4, found by the new CI lane).
 - Overview equity-curve axis showed "₹0 Cr"; amounts now use lakh or crore by size (PR #3).
 - Briefing and Portfolio showed different portfolio heat in DEMO; both use one formula now (PR #3).
 - US trades showed dollar prices without a currency next to rupee P&L (PR #3).
