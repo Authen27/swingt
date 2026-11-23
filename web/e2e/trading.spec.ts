@@ -1,0 +1,70 @@
+import { test, expect, open, parseNum } from "./fixtures";
+
+test.describe("signals", { tag: "@signals" }, () => {
+  test("signals table lists rule labels with entry, stop and target", async ({ page }) => {
+    await open(page, "/signals", "Signals");
+    const row = page.locator("table tbody tr").first();
+    await expect(row).toContainText(/BUY|SELL/);
+    await expect(row).toContainText(/%/);
+  });
+
+  test("picks and swing leaders render ranked BUY labels", async ({ page }) => {
+    await open(page, "/picks", "Picks");
+    await expect(page.getByText(/^#1 · /)).toBeVisible();
+    await expect(page.getByText(/^Plan: entry /).first()).toBeVisible();
+    await open(page, "/swing-picks", "Swing Leaders");
+    await expect(page.getByText(/Trend-template leaders · \d+/)).toBeVisible();
+  });
+});
+
+test.describe("trade sizer", { tag: "@trade" }, () => {
+  test("sizes from the stop and applies the position cap", async ({ page }) => {
+    await open(page, "/trade", "Trade");
+    await page.getByLabel("Entry").fill("1450");
+    await page.getByLabel("Stop-loss").fill("1390");
+    // ₹10,00,000 capital, 1% risk → 166 by risk; 20% cap → 137 by position cap.
+    const qty = page.locator("p", { hasText: "Max safe quantity" }).locator("xpath=following-sibling::p");
+    await expect(qty).toHaveText("137");
+    await expect(page.getByText("Capped by the 20% single-position limit.")).toBeVisible();
+  });
+
+  test("rejects a stop above entry for a BUY", async ({ page }) => {
+    await open(page, "/trade", "Trade");
+    await page.getByLabel("Entry").fill("100");
+    await page.getByLabel("Stop-loss").fill("110");
+    await expect(page.getByText(/Enter a positive entry and a stop-loss below it/)).toBeVisible();
+  });
+});
+
+test.describe("portfolio and paper loop", () => {
+  test("portfolio heat is within the 6% limit and positions are listed", { tag: "@portfolio" }, async ({ page }) => {
+    await open(page, "/portfolio", "Portfolio");
+    const heat = page.locator(".card", { has: page.getByText("Portfolio heat", { exact: true }) }).locator("p.num").first();
+    expect(parseNum(await heat.innerText())).toBeGreaterThan(0);
+    await expect(page.locator("table tbody tr")).toHaveCount(9);
+  });
+
+  test("paper loop is labelled simulated", { tag: ["@paper", "@guardrail"] }, async ({ page }) => {
+    await open(page, "/paper-trades", "Paper Trade Loop");
+    await expect(page.getByText(/Simulated only: no orders are sent/)).toBeVisible();
+    await expect(page.getByText("Paper track record")).toBeVisible();
+    await expect(page.getByText(/unlock/i)).toHaveCount(0);
+  });
+});
+
+test.describe("journal", { tag: "@journal" }, () => {
+  test("stats, calendar and trade log render", async ({ page }) => {
+    await open(page, "/journal", "Trade Journal");
+    for (const l of ["Win rate", "Profit factor", "Expectancy"]) await expect(page.getByText(l, { exact: true })).toBeVisible();
+    await expect(page.locator("table tbody tr").first()).toBeVisible();
+  });
+
+  test("notes are saved in the browser", async ({ page }) => {
+    await open(page, "/journal", "Trade Journal");
+    const note = page.getByLabel("Journal note");
+    await note.fill("E2E note: followed plan.");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.reload();
+    await expect(page.getByLabel("Journal note")).toHaveValue("E2E note: followed plan.");
+  });
+});

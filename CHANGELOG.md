@@ -1,0 +1,65 @@
+# Changelog
+
+All notable changes to swingT, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/) (see "Versioning and releases" in `CLAUDE.md`).
+
+There is one product version for the whole repo: `web/package.json` and `worker/pyproject.toml` always carry the same number, and `npm run check:release` fails CI if they differ. Each entry names the PR, and any feature it rolls out is listed under **Rolled out** with its test-lane tag from `web/e2e/features.json`. Versions before 0.5.0 were reconstructed from the git history on 2026-11-23 and have no git tags.
+
+## [Unreleased]
+
+### Added
+- **Test lane** (PR #4): Playwright end-to-end suite in DEMO mode (`npm run e2e`), with one tag per feature, a `@smoke` page check on every change, and `npm run e2e:affected` to run the tests for changed files plus smoke. The feature registry is `web/e2e/features.json`. CI runs the full suite on every PR.
+- Playwright MCP server in `.mcp.json`, for driving the app from Claude Code while a change is being built.
+- `npm run check:release`: checks that web and worker versions match, that this changelog has the current version, and that every feature has an e2e tag.
+- System page shows the app version and links to this changelog.
+
+### Fixed
+- Overview equity-curve axis showed "₹0 Cr"; amounts now use lakh or crore by size (PR #3).
+- Briefing and Portfolio showed different portfolio heat in DEMO; both use one formula now (PR #3).
+- US trades showed dollar prices without a currency next to rupee P&L (PR #3).
+- Stock page price did not update with live or simulated ticks (PR #3).
+- Watchlist: Enter adds the symbol, duplicates show a hint, and the list no longer flashes "empty" while loading (PR #3).
+
+### Changed
+- Copy: broker is Upstox for NSE/BSE. The paper loop says "Simulated only: no orders are sent", in line with guardrail 7 (PR #3).
+- Web and worker versions aligned at 0.4.0, the version in production (PR #4).
+
+## [0.4.0] - 2026-11-23
+
+### Added
+- Live price bridge: `worker/swingt/live.py` streams Upstox (NSE), Finnhub (US) and Binance (crypto) prices into `quotes_live` (migration 0004), and the browser receives them over Supabase Realtime. Throttled to ≥ 30 s per changed price, with a 120 s heartbeat and 60 symbols per feed (PR #2).
+- Agent tests (vitest) and a 40-case intent bench, `npm run bench:intents` (PR #1).
+
+### Rolled out
+- `@live` Live prices on Watchlist, Screener and the header feed label. Simulated ticks in DEMO; LIVE waits for the owner's Upstox token.
+
+## [0.3.0] - 2026-11-22
+
+### Added
+- Pro interface: 13 pages, DEMO/LIVE data switch, docked agent panel.
+- Agent pipeline: orchestrator, quant, governance and explainability, with an evidence ledger and a claim verifier.
+
+### Rolled out
+- `@shell` `@overview` `@briefing` `@watchlist` `@research` `@signals` `@paper` `@portfolio` `@trade` `@journal` `@agent`
+
+## [0.2.0] - 2026-11-21
+
+### Added
+- Cloud worker jobs on GitHub Actions, fundamentals refresh, first dashboard pages.
+- Temporary `AUTH_DISABLED` flag; assistant hidden behind `ASSISTANT_ENABLED`.
+
+### Rolled out
+- `@screener` `@stock` `@system`
+
+## [0.1.0] - 2026-11-20
+
+### Added
+- Repo restructured into `worker/`, `local/` and `web/`; renamed swingT.
+- Assistant chat with specialist agents; owner-only email OTP sign-in.
+- Delivery workflow, agent rules and guardrails in `CLAUDE.md`.
+
+### Security
+- Next.js upgraded to 15.5.29 (security patch).
+- `search_path` set on the settings trigger; public `EXECUTE` revoked on owner helper functions.
+
+### Rolled out
+- `@guardrail` Single-user owner gate, no secrets in the browser, plain-language labels.

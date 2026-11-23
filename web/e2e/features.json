@@ -1,0 +1,42 @@
+{
+  "$comment": "Feature registry for the test lane. Each feature has an e2e tag, the source paths that affect it, the version it shipped in, and its rollout status. scripts/affected-tests.mjs maps changed files to tags; scripts/check-release.mjs checks every tag has a spec. Paths are prefixes relative to web/. A change under 'shared' runs the whole suite.",
+  "shared": [
+    "app/layout.tsx", "components/kit.tsx", "components/shell/", "components/AskButton.tsx",
+    "lib/format.ts", "lib/labels.ts", "lib/model.ts", "lib/mode.ts", "lib/repo.ts", "lib/mock/", "lib/scoring.ts",
+    "middleware.ts", "next.config.ts", "package.json", "package-lock.json", "playwright.config.ts", "e2e/fixtures.ts", "app/globals.css"
+  ],
+  "features": [
+    { "tag": "@shell", "name": "App shell: navigation, DEMO/LIVE switch, market clock, feed label", "since": "0.3.0", "status": "live",
+      "paths": ["components/shell/", "app/layout.tsx", "app/page.tsx"] },
+    { "tag": "@overview", "name": "Overview: KPIs, indices, equity curve, signals, trades, movers", "since": "0.3.0", "status": "live",
+      "paths": ["app/overview/", "components/charts/Charts.tsx"] },
+    { "tag": "@briefing", "name": "Morning briefing: regime, action, risk, compliance", "since": "0.3.0", "status": "live",
+      "paths": ["app/briefing/"] },
+    { "tag": "@screener", "name": "Screener: filters, presets, views, composite score", "since": "0.2.0", "status": "live",
+      "paths": ["app/screener/", "components/StockTable.tsx"] },
+    { "tag": "@watchlist", "name": "Watchlist: add/remove, saved in browser, live prices", "since": "0.3.0", "status": "live",
+      "paths": ["app/watchlist/"] },
+    { "tag": "@research", "name": "Research: sector view, heatmap, sector table", "since": "0.3.0", "status": "live",
+      "paths": ["app/research/"] },
+    { "tag": "@stock", "name": "Stock page: price chart, checklist, signals, fundamentals", "since": "0.2.0", "status": "live",
+      "paths": ["app/stock/", "components/charts/PriceChart.tsx"] },
+    { "tag": "@signals", "name": "Signals, Picks and Swing Leaders", "since": "0.3.0", "status": "live",
+      "paths": ["app/signals/", "app/picks/", "app/swing-picks/"] },
+    { "tag": "@paper", "name": "Paper loop: simulated scans and re-checks, never sends orders", "since": "0.3.0", "status": "demo-only",
+      "paths": ["app/paper-trades/"] },
+    { "tag": "@portfolio", "name": "Portfolio: positions, heat, allocation, equity vs benchmark", "since": "0.3.0", "status": "demo-only",
+      "paths": ["app/portfolio/"] },
+    { "tag": "@trade", "name": "Trade: position sizer from the stop, capital guardrails", "since": "0.3.0", "status": "live",
+      "paths": ["app/trade/"] },
+    { "tag": "@journal", "name": "Journal: calendar, stats, trade log, notes", "since": "0.3.0", "status": "demo-only",
+      "paths": ["app/journal/"] },
+    { "tag": "@system", "name": "System: data mode, job runs, agent provider, app version", "since": "0.2.0", "status": "live",
+      "paths": ["app/system/"] },
+    { "tag": "@live", "name": "Live prices: quotes_live via Supabase Realtime, simulated ticks in DEMO", "since": "0.4.0", "status": "live",
+      "paths": ["components/live/", "lib/live.ts"] },
+    { "tag": "@agent", "name": "Agent desk: orchestrator, quant, governance, verified explanation", "since": "0.3.0", "status": "live",
+      "paths": ["components/agent/", "lib/agent/", "app/api/agent/"] },
+    { "tag": "@guardrail", "name": "Guardrail copy: decision support only, no order placement, no internal field names", "since": "0.1.0", "status": "live",
+      "paths": ["lib/labels.ts", "app/paper-trades/", "app/trade/", "components/agent/"] }
+  ]
+}

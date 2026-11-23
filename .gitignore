@@ -21,3 +21,10 @@ web/out/
 *.zip
 /PRD.md
 /IMPLEMENTATION_PLAN.md
+
+# playwright
+web/test-results/
+web/playwright-report/
+web/blob-report/
+web/playwright/.cache/
+.playwright-mcp/
