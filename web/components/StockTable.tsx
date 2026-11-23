@@ -3,17 +3,18 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { StockRow } from "@/lib/model";
-import { big, money, num, pct, tone } from "@/lib/format";
+import { big, num, pct, tone } from "@/lib/format";
 import { label as L } from "@/lib/labels";
 import { ScoreBar, SignalBadge, Empty } from "@/components/kit";
 import AskButton from "@/components/AskButton";
+import { LiveChange, LivePrice } from "@/components/live/LiveQuotes";
 
 type Key = keyof StockRow;
 type Col = { k: Key; h: string; f: (r: StockRow) => React.ReactNode; c?: boolean };
 
 export const COLS: Record<string, Col> = {
-  price: { k: "price", h: "Price", f: (r) => money(r.price, r.currency) },
-  chgPct: { k: "chgPct", h: "Change %", f: (r) => pct(r.chgPct, 2), c: true },
+  price: { k: "price", h: "Price", f: (r) => <LivePrice ticker={r.ticker} price={r.price} chgPct={r.chgPct} currency={r.currency} /> },
+  chgPct: { k: "chgPct", h: "Change %", f: (r) => <LiveChange ticker={r.ticker} price={r.price} chgPct={r.chgPct} /> },
   ret1w: { k: "ret1w", h: "1W", f: (r) => pct(r.ret1w), c: true },
   ret1m: { k: "ret1m", h: "1M", f: (r) => pct(r.ret1m), c: true },
   ret3m: { k: "ret3m", h: "3M", f: (r) => pct(r.ret3m), c: true },

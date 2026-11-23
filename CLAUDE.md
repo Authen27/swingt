@@ -39,6 +39,9 @@ Commit email: Vercel blocks deploys whose commit author isn't on the Vercel acco
   - `supabase test db`
   - `supabase gen types typescript --linked > web/lib/types.ts`
 - Run a job locally: `cd worker && SUPABASE_DB_URL=... python -m swingt.jobs compute --dry-run`
+- Live bridge:
+  - install: `pip install -e "worker[live]"`
+  - smoke test (no keys, no writes): `python -m swingt.live --feeds binance --dry-run --max-ticks 10`
 - Deploy (normally automatic from `main`): `npx vercel@<pinned> deploy --prod`, run from the repo root.
 
 ## Delivery workflow (SDLC)
@@ -89,11 +92,16 @@ Commit email: Vercel blocks deploys whose commit author isn't on the Vercel acco
    - No market-data API calls from Vercel.
    - New analytics go in the worker and are persisted.
    - The chat route only reads persisted data.
+   - Live prices come from the **local bridge** (`worker/swingt/live.py`), which runs on the owner's machine (later a free VM), never on Vercel or Actions.
+     - It writes throttled last prices into `quotes_live`, one row per symbol.
+     - The browser receives them through Supabase Realtime.
+     - Broker tokens (`UPSTOX_ACCESS_TOKEN`, `FINNHUB_API_KEY`) live only in its local `.env`.
 5. **Free-tier budget is a requirement.**
    - Keep the database under 350 MB (retention in `public.prune`).
    - Keep Actions under ~600 min/month.
    - Vercel functions do short reads and writes only.
    - Keep chat `max_tokens` and history caps in place.
+   - Keep the bridge throttle (≥ 30 s per changed price, 120 s heartbeat) and the per-feed symbol cap (60). This keeps Realtime under its free 2M messages/month; don't lower the defaults.
 6. **Trading logic is frozen during platform work.** Changes to `strategy.py`, `risk.py`, `costs.py`, the `desk.py` rules or default parameters need an explicit request and must keep all existing tests passing.
 7. **No order placement, no derivatives, no leverage.** The app records trades the user placed manually; it never places them. The assistant gives decision support, not licensed advice, and never predicts prices.
 8. **Never store** PAN, Aadhaar, bank/demat/broker account numbers or broker credentials.

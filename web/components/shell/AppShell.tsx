@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import { useShell } from "./ShellContext";
 import AgentPanel from "@/components/agent/AgentPanel";
+import { FeedStatus } from "@/components/live/LiveQuotes";
 
 const NAV: { group: string; items: { href: string; label: string; icon: string }[] }[] = [
   { group: "Markets", items: [
@@ -119,6 +120,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
         <Clock />
         <div className="ml-auto flex items-center gap-2">
+          <FeedStatus />
           <span className="hidden rounded border border-[var(--line)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--muted)] sm:inline">PAPER</span>
           <AutoToggle />
           <ModeToggle />
