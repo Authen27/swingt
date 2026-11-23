@@ -70,7 +70,7 @@ export default function TradeClient({ init }: { init: { ticker?: string; entry?:
               </div>
             </div>
           ) : <p className="mt-4 text-[13px] text-[var(--muted)]">Enter a positive entry and a stop-loss {side === "BUY" ? "below" : "above"} it to see your maximum safe quantity.</p>}
-          <p className="mt-4 rounded-md border border-[var(--line)] p-2.5 text-[11px] text-[var(--muted)]">swingT does not place orders. Place them yourself with your broker (Zerodha for NSE/BSE; Interactive Brokers or Alpaca for US), then log the trade in the Journal.</p>
+          <p className="mt-4 rounded-md border border-[var(--line)] p-2.5 text-[11px] text-[var(--muted)]">swingT does not place orders. Place them yourself with your broker (Upstox for NSE/BSE; your US broker for US stocks), then log the trade in the Journal.</p>
         </Panel>
 
         <Panel title="Capital & guardrails" className="lg:col-span-2" right={<button className="btn" onClick={() => setEdit(!edit)}>{edit ? "Done" : "Edit"}</button>}>

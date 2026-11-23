@@ -20,10 +20,15 @@ export function money(v: number | null | undefined, currency = "INR", digits = 2
   }
 }
 
-/** Market cap / revenue: crore for INR, B/T otherwise. */
+/** Large amounts: crore / lakh for INR (so a ₹5.8 lakh axis isn't "₹0 Cr"), B/T otherwise. */
 export function big(v: number | null | undefined, currency = "INR"): string {
   if (v === null || v === undefined || Number.isNaN(v)) return "—";
-  if (currency === "INR") return `₹${num(v / 1e7, 0)} Cr`;
+  if (currency === "INR") {
+    const a = Math.abs(v), s = v < 0 ? "-" : "";
+    if (a >= 1e7) return `${s}₹${num(a / 1e7, 0)} Cr`;
+    if (a >= 1e5) return `${s}₹${num(a / 1e5, 2)} L`;
+    return `${s}₹${num(a, 0)}`;
+  }
   const a = Math.abs(v);
   const sym = currency === "USD" ? "$" : `${currency} `;
   if (a >= 1e12) return `${sym}${num(v / 1e12, 2)}T`;

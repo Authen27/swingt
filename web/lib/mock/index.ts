@@ -290,7 +290,7 @@ export function trades(): Trade[] {
       side: "LONG", entry, exit, qty, pnl: toInr((exit - entry) * qty, s.currency), pnlPct: (exit / entry - 1) * 100, r: rr,
       holdDays: strat.startsWith("Opening") ? 0 : 1 + Math.floor(r() * 18),
       tags: [tagPool[Math.floor(r() * tagPool.length)], ...(r() < 0.4 ? [tagPool[Math.floor(r() * tagPool.length)]] : [])].filter((v, k, a) => a.indexOf(v) === k),
-      notes: win ? "Entry per plan; scaled out near target." : "Stop hit after failed follow-through.", currency: "INR",
+      notes: win ? "Entry per plan; scaled out near target." : "Stop hit after failed follow-through.", currency: s.currency, // entry/exit currency; pnl is INR
     });
   }
   return out;
@@ -322,7 +322,15 @@ export function briefing(): Briefing {
   const st = stocks(), idx = indices();
   const buys = st.filter((s) => s.signal === "BUY").length, sells = st.filter((s) => s.signal === "SELL").length;
   const brk = st.filter((s) => s.setup === "Breakout").map((s) => s.ticker);
-  const hot = positions().filter((p) => p.ltp <= p.stop * 1.02).map((p) => p.ticker);
+  const pos = positions();
+  const hot = pos.filter((p) => p.ltp <= p.stop * 1.02).map((p) => p.ticker);
+  // Same formula as the Portfolio page, so the two pages agree.
+  const total = pos.reduce((a, p) => a + p.valueInr, 0);
+  const heat = total ? pos.reduce((a, p) => a + Math.max(0, toInr((p.ltp - p.stop) * p.qty, p.currency)), 0) / total * 100 : 0;
+  const sectorOf = new Map(st.map((s) => [s.ticker, s.sector]));
+  const bySector = new Map<string, number>();
+  for (const p of pos) { const k = sectorOf.get(p.ticker) ?? "Other"; bySector.set(k, (bySector.get(k) ?? 0) + 1); }
+  const [topSector, topCount] = [...bySector].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
   return {
     date: new Date().toISOString().slice(0, 10),
     regimes: idx.filter((i) => i.name === "NIFTY 50" || i.name === "S&P 500").map((i) => ({
@@ -334,7 +342,8 @@ export function briefing(): Briefing {
         hot.length ? `Review stops on ${hot.join(", ")} — within 2% of stop.` : "No position within 2% of its stop.",
         `${brk.length} breakout${brk.length === 1 ? "" : "s"} on the watchlist: ${brk.slice(0, 5).join(", ") || "none"}.`] },
       { title: "Signals", tone: "watch", lines: [`${buys} BUY and ${sells} SELL labels across ${st.length} symbols.`, "Top-ranked by score shown on Picks."] },
-      { title: "Risk", tone: "ok", lines: ["Portfolio heat 4.1% of equity (limit 6%).", "No sector above 2 open positions."] },
+      { title: "Risk", tone: heat > 6 ? "block" : "ok", lines: [`Portfolio heat ${heat.toFixed(1)}% of equity (limit 6%).`,
+        topCount > 2 ? `${topSector} has ${topCount} open positions (cap 2).` : "No sector above 2 open positions."] },
       { title: "Compliance", tone: "block", lines: ["LRS used this FY: ₹6.2 lakh of USD 250,000 limit.", "US-situs holdings below the estate-tax watch threshold."] },
     ],
   };
