@@ -50,6 +50,8 @@ Commit email: Vercel blocks deploys whose commit author isn't on the Vercel acco
 - Live bridge:
   - install: `pip install -e "worker[live]"`
   - smoke test (no keys, no writes): `python -m swingt.live --feeds binance --dry-run --max-ticks 10`
+  - keys: copy `worker/.env.example` to `worker/.env` (git-ignored); the bridge loads it and prints names only
+  - check the Upstox token any time: `python -m swingt.live --feeds upstox --dry-run --any-hours --max-ticks 3`
 - Deploy (normally automatic from `main`): `npx vercel@<pinned> deploy --prod`, run from the repo root.
 
 ## Delivery workflow (SDLC)
@@ -162,7 +164,7 @@ Rules:
    - Live prices come from the **local bridge** (`worker/swingt/live.py`), which runs on the owner's machine (later a free VM), never on Vercel or Actions.
      - It writes throttled last prices into `quotes_live`, one row per symbol.
      - The browser receives them through Supabase Realtime.
-     - Broker tokens (`UPSTOX_ACCESS_TOKEN`, `FINNHUB_API_KEY`) live only in its local `.env`.
+     - Broker tokens (`UPSTOX_ANALYTICS_TOKEN`, a read-only one-year token; `FINNHUB_API_KEY`) live only in its local `worker/.env`.
 5. **Free-tier budget is a requirement.**
    - Keep the database under 350 MB (retention in `public.prune`).
    - Keep Actions under ~600 min/month.

@@ -85,6 +85,39 @@ def test_india_session_hours():
     assert not live.india_session_open(dt.datetime(2026, 11, 22, 11, 0, tzinfo=ist))  # Sunday
 
 
+def test_load_env_sets_missing_names_only(tmp_path, monkeypatch):
+    f = tmp_path / ".env"
+    f.write_text('# comment\n\nA_ONE=1\nexport A_TWO="two words"\nA_THREE=\'x=y\'\nA_KEEP=from-file\nbroken line\n')
+    monkeypatch.delenv("A_ONE", raising=False)
+    monkeypatch.delenv("A_TWO", raising=False)
+    monkeypatch.delenv("A_THREE", raising=False)
+    monkeypatch.setenv("A_KEEP", "from-shell")
+    assert live.load_env(f) == ["A_ONE", "A_TWO", "A_THREE"]   # names only, never values
+    assert live.os.environ["A_TWO"] == "two words" and live.os.environ["A_THREE"] == "x=y"
+    assert live.os.environ["A_KEEP"] == "from-shell"
+    assert live.load_env(tmp_path / "missing.env") == []
+
+
+def test_load_env_skips_empty_values(tmp_path, monkeypatch):
+    # An empty KEY= (unfilled template line) must not be reported as loaded.
+    f = tmp_path / ".env"
+    f.write_text("B_EMPTY=\nB_QUOTED=''\nB_SET=x\n")
+    for k in ("B_EMPTY", "B_QUOTED", "B_SET"):
+        monkeypatch.delenv(k, raising=False)
+    assert live.load_env(f) == ["B_SET"]
+    assert "B_EMPTY" not in live.os.environ
+
+
+def test_upstox_token_prefers_read_only_analytics_token(monkeypatch):
+    monkeypatch.delenv("UPSTOX_ANALYTICS_TOKEN", raising=False)
+    monkeypatch.delenv("UPSTOX_ACCESS_TOKEN", raising=False)
+    assert live.upstox_token() is None
+    monkeypatch.setenv("UPSTOX_ACCESS_TOKEN", "daily")
+    assert live.upstox_token() == "daily"
+    monkeypatch.setenv("UPSTOX_ANALYTICS_TOKEN", "analytics")
+    assert live.upstox_token() == "analytics"
+
+
 def test_pick_tickers_per_feed_with_cap():
     u = pd.DataFrame({"ticker": ["TCS.NS", "INFY.NS", "AAPL", "BTC-USD"], "market": ["IN", "IN", "US", "CRYPTO"]})
     got = live.pick_tickers(u, ["upstox", "binance"], None, cap=2)
