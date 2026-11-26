@@ -6,7 +6,12 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
-_Nothing yet._
+### Added
+- Live bridge reads Upstox's read-only **Analytics Token** (`UPSTOX_ANALYTICS_TOKEN`, valid one year, cannot place orders) in place of the daily OAuth token, which stays as a fallback. The bridge loads `worker/.env` itself, printing only the variable names, never values. `--any-hours` polls outside NSE hours to check a token. `worker/.env.example` lists the names (PR #6).
+
+### Fixed
+- LIVE mode in production never read `quotes_live`: the public Supabase URL and key in Vercel started with a hidden byte-order mark (`﻿`), so every browser read failed silently. Both variables were re-set without it and production was redeployed on 2026-11-26 (config only, no code change) (PR #6).
+- The bridge reported an empty `KEY=` line in `.env` as loaded, which hid a missing service key (PR #6).
 
 ## [0.5.0] - 2026-11-23
 

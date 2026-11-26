@@ -228,7 +228,14 @@ All writes go through Server Actions with zod validation, using the user-session
   - [x] Migration `0004_quotes_live.sql`, with RLS, the Realtime publication and `supabase/tests/rls.test.sql`.
   - [x] Web: `components/live/LiveQuotes.tsx` (Realtime subscription, live price cells, header feed pill).
   - [x] Apply 0004 to the live DB and run advisors (applied 2026-11-23 with owner approval; no new advisor findings).
-  - [ ] Owner sets `UPSTOX_ACCESS_TOKEN` / `FINNHUB_API_KEY` in a local `.env`, then runs the bridge during market hours to confirm prices update within 30 s.
+  - [x] Upstox read-only Analytics Token (`UPSTOX_ANALYTICS_TOKEN`, 1 year) instead of the daily OAuth token; the bridge loads `worker/.env` (names only in logs).
+  - [x] Owner set the token and service key in `worker/.env` (2026-11-26). Dry run: 51/52 India symbols mapped and priced. One write round: 51 rows in `quotes_live`, read by production in LIVE mode (header pill shows 51 symbols).
+  - [ ] Run the bridge during NSE hours and confirm prices update within 30 s without a reload.
+  - Follow-ups:
+    - `TATAMOTORS.NS` has no Upstox match (the company split into two listings); update the universe.
+    - The LIVE watchlist and other pages stay empty until the worker jobs load daily data, which needs the `SUPABASE_SERVICE_ROLE_KEY` Actions secret.
+    - Binance (crypto) is blocked on the corporate network; run crypto from a home network or a VM.
+    - Set Vercel variables from Bash `printf` (or by hand), never PowerShell `Set-Content`, which adds a BOM.
   - Done when: `quotes_live` row count equals the subscribed symbols, and the watchlist updates without a reload.
 - [ ] **8.5 Enrichment agent.** SEC EDGAR, NSE announcements and AMC factsheets, with source cards and A/B/C confidence.
 - Follow-ups:

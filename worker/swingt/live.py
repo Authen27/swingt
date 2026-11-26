@@ -4,14 +4,17 @@ Runs on your own machine (or a free always-on VM), never on Vercel or GitHub Act
 
   python -m swingt.live --feeds binance --dry-run --max-ticks 10     # smoke test, no keys, no writes
   python -m swingt.live --feeds upstox,finnhub,binance               # real run, writes quotes_live
+  python -m swingt.live --feeds upstox --dry-run --any-hours --max-ticks 3   # check the Upstox token after hours
 
-Env (uncommitted local .env only):
+Env: worker/.env (uncommitted; see worker/.env.example), or the shell. Shell values win over the file.
   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY   writes to quotes_live (not needed with --dry-run)
-  UPSTOX_ACCESS_TOKEN                        India (NSE). Expires daily, so log in each morning.
+  UPSTOX_ANALYTICS_TOKEN                     India (NSE). Read-only Analytics Token from the Upstox Developer
+                                             Apps page: valid 1 year, cannot place orders, no static IP needed.
+  UPSTOX_ACCESS_TOKEN                        Fallback: a daily OAuth token (expires 03:30 IST).
   FINNHUB_API_KEY                            US trades (free WebSocket)
   Binance (crypto) needs no key.
 
-The token is read from the environment and never written anywhere (guardrail 8). Writes are throttled so the
+Tokens are read from the environment and never logged or written anywhere (guardrail 8). Writes are throttled so the
 table stays one row per symbol and Realtime messages stay inside the free tier (guardrail 5).
 Requires the optional extra: pip install -e "worker[live]".
 """
@@ -216,12 +219,41 @@ def finnhub_feed(tickers: list[str], emit: Emit, stop: threading.Event, log=prin
             _backoff(stop, attempt)
 
 
-def upstox_feed(tickers: list[str], emit: Emit, stop: threading.Event, log=print, interval: float = 5) -> None:
-    """Polls the v3 LTP endpoint (JSON, up to 500 keys per call) during NSE hours. The throttle decides what is written."""
+def load_env(path) -> list[str]:
+    """Load KEY=VALUE lines into os.environ without overriding what the shell already set.
+    Returns the names loaded (never the values, which may be secrets)."""
+    try:
+        text = open(path, encoding="utf-8").read()
+    except FileNotFoundError:
+        return []
+    loaded = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.removeprefix("export ").split("=", 1)
+        k, v = k.strip(), v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
+            v = v[1:-1]
+        if k and v and k not in os.environ:  # empty KEY= lines are unfilled, not loaded
+            os.environ[k] = v
+            loaded.append(k)
+    return loaded
+
+
+def upstox_token() -> str | None:
+    """The read-only Analytics Token if set, else a daily OAuth access token."""
+    return os.environ.get("UPSTOX_ANALYTICS_TOKEN") or os.environ.get("UPSTOX_ACCESS_TOKEN") or None
+
+
+def upstox_feed(tickers: list[str], emit: Emit, stop: threading.Event, log=print, interval: float = 5,
+                any_hours: bool = False) -> None:
+    """Polls the v3 LTP endpoint (JSON, up to 500 keys per call) during NSE hours, or always with any_hours.
+    The throttle decides what is written."""
     import httpx
-    token = os.environ.get("UPSTOX_ACCESS_TOKEN")
+    token = upstox_token()
     if not token:
-        log("upstox: UPSTOX_ACCESS_TOKEN not set; India feed off")
+        log("upstox: UPSTOX_ANALYTICS_TOKEN not set; India feed off")
         return
     with httpx.Client(timeout=20) as http:
         r = http.get(UPSTOX_INSTRUMENTS)
@@ -232,14 +264,15 @@ def upstox_feed(tickers: list[str], emit: Emit, stop: threading.Event, log=print
         batches = [list(keys)[i:i + 500] for i in range(0, len(keys), 500)]
         attempt = 0
         while not stop.is_set():
-            if not india_session_open():
+            if not any_hours and not india_session_open():
                 stop.wait(60)
                 continue
             try:
                 for b in batches:
                     resp = http.get(UPSTOX_LTP, params={"instrument_key": ",".join(b)}, headers=headers)
-                    if resp.status_code == 401:
-                        log("upstox: token expired or invalid; log in again and restart the bridge")
+                    if resp.status_code in (401, 403):
+                        log(f"upstox: HTTP {resp.status_code}, token invalid, expired or revoked; "
+                            "generate a new one on the Upstox Developer Apps page and restart the bridge")
                         return
                     resp.raise_for_status()
                     for tk in parse_upstox_ltp(resp.json(), keys):
@@ -279,7 +312,13 @@ def run(argv=None) -> int:
     ap.add_argument("--heartbeat", type=float, default=120, help="seconds between writes of an unchanged price")
     ap.add_argument("--dry-run", action="store_true", help="print rows instead of writing")
     ap.add_argument("--max-ticks", type=int, default=0, help="stop after this many written rows (0 = run until Ctrl+C)")
+    ap.add_argument("--any-hours", action="store_true", help="poll Upstox outside NSE hours (to check the token)")
+    ap.add_argument("--env-file", default=os.path.join(os.path.dirname(__file__), "..", ".env"),
+                    help="KEY=VALUE file loaded first; shell values win (default: worker/.env)")
     a = ap.parse_args(argv)
+    names = load_env(a.env_file)
+    if names:
+        print(f"loaded from {os.path.basename(a.env_file)}: {', '.join(sorted(names))}", flush=True)
 
     feeds = [f.strip() for f in a.feeds.split(",") if f.strip()]
     if bad := [f for f in feeds if f not in FEEDS]:
@@ -303,7 +342,9 @@ def run(argv=None) -> int:
         except queue.Full:
             pass  # the throttle only needs the latest price; dropping is safe
 
-    threads = [threading.Thread(target=FEEDS[f], args=(per_feed[f], emit, stop, log), daemon=True, name=f) for f in feeds]
+    extra = {"upstox": {"any_hours": a.any_hours}}
+    threads = [threading.Thread(target=FEEDS[f], args=(per_feed[f], emit, stop, log), kwargs=extra.get(f, {}),
+                                daemon=True, name=f) for f in feeds]
     for th in threads:
         th.start()
 
