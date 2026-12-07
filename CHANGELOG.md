@@ -6,6 +6,10 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.6.0] - 2026-12-07
+
 ### Added
 - **Assistant watchlist check** (`@watchcheck`, PR #8). Ask "What changed on my watchlist?" (today, this week or this month). For each saved symbol the assistant shows:
   - its move against its home index over the same sessions;
@@ -17,12 +21,17 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ### Fixed
 - LIVE mode: the assistant's market-regime step had no index history (`repo.indexBars` returned nothing). It now reads Nifty, S&P 500, FTSE and Nikkei closes from `prices_daily` (PR #8).
-- LIVE mode in production never read `quotes_live`: the public Supabase URL and key in Vercel started with a hidden byte-order mark (`﻿`), so every browser read failed silently. Both variables were re-set without it and production was redeployed on 2026-11-26 (config only, no code change) (PR #6).
+- LIVE mode in production never read `quotes_live`: the public Supabase URL and key in Vercel started with a hidden byte-order mark (U+FEFF), so every browser read failed silently. Both variables were re-set without it and production was redeployed on 2026-11-26 (config only, no code change) (PR #6).
 - The bridge reported an empty `KEY=` line in `.env` as loaded, which hid a missing service key (PR #6).
 - Watchlist: Indian symbols saved in one data mode vanished in the other, because DEMO uses `RELIANCE` and live data uses `RELIANCE.NS`. Saved symbols now match with or without the `.NS`/`.BO` suffix, on the watchlist and the stock page's Watch button (`web/lib/symbols.ts`) (PR #7).
 
 ### Rolled out
 - `@watchcheck`: assistant watchlist check, live (PR #8).
+- `@live`: real India prices from the Upstox bridge, checked in NSE hours on 2026-12-07 (PR #6).
+
+### Operations
+- No database migrations in this release.
+- Actions secrets fixed (`SUPABASE_URL` re-set without a byte-order mark, `SUPABASE_SERVICE_ROLE_KEY` added). Supabase was restored from a free-tier pause, and the first `seed`, `backfill` and `compute` run loaded live data on 2026-12-07.
 
 ## [0.5.0] - 2026-11-23
 
