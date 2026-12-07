@@ -7,12 +7,22 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **Assistant watchlist check** (`@watchcheck`, PR #8). Ask "What changed on my watchlist?" (today, this week or this month). For each saved symbol the assistant shows:
+  - its move against its home index over the same sessions;
+  - that move compared with the name's usual move over the last 60 sessions;
+  - whether it crossed its 200-day average, or its RSI crossed 70 or 30.
+
+  Flagged names come first. Every figure is in the evidence ledger; there are no BUY/SELL labels and no view on any name. The agent panel now sends the browser watchlist with each question (at most 25 symbols). The method is inspired by the Bigdata.com watchlist skill; no text or code was copied.
 - Live bridge reads Upstox's read-only **Analytics Token** (`UPSTOX_ANALYTICS_TOKEN`, valid one year, cannot place orders) in place of the daily OAuth token, which stays as a fallback. The bridge loads `worker/.env` itself, printing only the variable names, never values. `--any-hours` polls outside NSE hours to check a token. `worker/.env.example` lists the names (PR #6).
 
 ### Fixed
+- LIVE mode: the assistant's market-regime step had no index history (`repo.indexBars` returned nothing). It now reads Nifty, S&P 500, FTSE and Nikkei closes from `prices_daily` (PR #8).
 - LIVE mode in production never read `quotes_live`: the public Supabase URL and key in Vercel started with a hidden byte-order mark (`﻿`), so every browser read failed silently. Both variables were re-set without it and production was redeployed on 2026-11-26 (config only, no code change) (PR #6).
 - The bridge reported an empty `KEY=` line in `.env` as loaded, which hid a missing service key (PR #6).
 - Watchlist: Indian symbols saved in one data mode vanished in the other, because DEMO uses `RELIANCE` and live data uses `RELIANCE.NS`. Saved symbols now match with or without the `.NS`/`.BO` suffix, on the watchlist and the stock page's Watch button (`web/lib/symbols.ts`) (PR #7).
+
+### Rolled out
+- `@watchcheck`: assistant watchlist check, live (PR #8).
 
 ## [0.5.0] - 2026-11-23
 

@@ -36,6 +36,8 @@
       "paths": ["components/live/", "lib/live.ts"] },
     { "tag": "@agent", "name": "Agent desk: orchestrator, quant, governance, verified explanation", "since": "0.3.0", "status": "live",
       "paths": ["components/agent/", "lib/agent/", "app/api/agent/"] },
+    { "tag": "@watchcheck", "name": "Assistant watchlist check: moves against the home index and each name's usual range", "since": "Unreleased", "status": "live",
+      "paths": ["lib/agent/watchlist.ts", "lib/agent/desk-provider.ts", "components/agent/Cards.tsx", "lib/repo.ts"] },
     { "tag": "@guardrail", "name": "Guardrail copy: decision support only, no order placement, no internal field names", "since": "0.1.0", "status": "live",
       "paths": ["lib/labels.ts", "app/paper-trades/", "app/trade/", "components/agent/"] }
   ]

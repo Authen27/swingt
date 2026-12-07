@@ -7,12 +7,14 @@ import type { AgentCard, AgentEvent } from "@/lib/agent/types";
 import Icon from "@/components/shell/Icon";
 import { useShell } from "@/components/shell/ShellContext";
 import Card from "./Cards";
+import { readWatch } from "@/app/watchlist/WatchButton";
 
 type Step = { id: string; text: string; done: boolean; detail?: string; agent?: string };
 type Turn = { id: number; role: "user" | "assistant"; text: string; agent: AgentId; steps: Step[]; cards: AgentCard[]; followups: string[]; intent?: string; done: boolean; error?: string };
 
 const STARTERS: Record<string, string[]> = {
-  "/overview": ["Summarize today's market", "Which signals matter most today?"],
+  "/overview": ["Summarize today's market", "What changed on my watchlist?"],
+  "/watchlist": ["What changed on my watchlist?", "What changed on my watchlist this week?"],
   "/screener": ["Find quality stocks above the 200-day average", "Show oversold stocks in India"],
   "/portfolio": ["Check my portfolio heat", "Which position is weakest?"],
   "/journal": ["Review my journal", "What should I avoid next week?"],
@@ -51,7 +53,8 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
     setInput(""); setBusy(true);
     try {
       const res = await fetch("/api/agent", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ agent: who, page: path, pageContext, messages: history }) });
+        // The watchlist lives in this browser; send it so any page can ask about it.
+        body: JSON.stringify({ agent: who, page: path, pageContext: { ...pageContext, watchlist: readWatch().slice(0, 25) }, messages: history }) });
       if (!res.ok || !res.body) throw new Error(String(res.status));
       const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
       for (;;) {

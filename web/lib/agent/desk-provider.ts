@@ -12,6 +12,11 @@ import * as quant from "./quant";
 import { activeParser, type ParsedRequest } from "./request";
 import { backtest, buildStrategy } from "./strategy";
 import type { AgentCard, AgentEvent, AgentProvider, AgentRequest } from "./types";
+import * as watch from "./watchlist";
+import { homeIndex, windowLabel, windowSessions } from "./watchlist";
+import { findBySymbol } from "../symbols";
+
+const WATCH_MAX = 25;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Who = NonNullable<Extract<AgentEvent, { type: "step" }>["agent"]>;
@@ -313,6 +318,50 @@ export const deskProvider: AgentProvider = {
         cards.push({ kind: "market", items: idx.map((i) => ({ name: i.name, value: i.value.toLocaleString("en-IN", { maximumFractionDigits: 0 }), chg: i.chgPct })),
           breadth: { buy, hold: rows.length - buy - sell, sell, above200: above, total: rows.length }, notes: [regime?.state.startsWith("Above") ? "New longs allowed under the Desk rules." : "No new longs; manage exits only."] });
         followups = ["Show today's breakouts", "Show top picks in India", "Check my portfolio heat"];
+        break;
+      }
+
+      case "watchlist_check": {
+        // Symbols: named in the question, else the browser watchlist the panel sends with every request.
+        const saved = Array.isArray(req.pageContext.watchlist)
+          ? (req.pageContext.watchlist as unknown[]).filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 24).slice(0, WATCH_MAX) : [];
+        const wanted = /watch ?list/i.test(text) && saved.length ? saved : pr.tickers.length ? pr.tickers : saved;
+        const found: StockRow[] = [];
+        for (const t of wanted) { const r = findBySymbol(rows, t); if (r && !found.includes(r)) found.push(r); }
+        const missing = wanted.filter((t) => !findBySymbol(rows, t));
+        if (!found.length) {
+          draft.push({ label: "assumption", evidence: [], text: "Your watchlist has no symbols with data in this mode. Add symbols on the Watchlist page, or name them, for example: what changed for TCS and INFY?" });
+          followups = ["Summarize today's market", "Show top picks"];
+          break;
+        }
+        const sessions = windowSessions(text), when = windowLabel(sessions);
+        const evs: Evidence[] = [];
+        yield* step("Quant", `move_vs_index for ${found.length} names (${when})`, async () => {
+          const names = [...new Set(found.map((r) => homeIndex(r)).filter((x): x is string => !!x))];
+          const idx = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await repo.indexBars(n)] as const)));
+          const hist = await Promise.all(found.map((r) => repo.bars(r.ticker)));
+          found.forEach((r, i) => { const n = homeIndex(r); evs.push(watch.moveVsIndex(ledger, r.ticker, hist[i], n && idx[n]?.length ? n : null, n ? idx[n] ?? [] : [], sessions)); });
+          return `${evs.filter((e) => e.values.returnPct != null).length} of ${evs.length} with history`;
+        });
+        const ranked = watch.rankWatchlist(evs);
+        const flagged = ranked.filter((r) => r.flags.length);
+        const largest = ranked.find((r) => r.flags.includes("Largest move in the list"))?.ticker ?? null;
+        const sum = ledger.write({ tool: "watchlist_summary@1", agent: "quant", subject: "watchlist", params: { sessions }, window: null,
+          inputs: evs.map((e) => e.id).join(","), values: { names: ranked.length, flagged: flagged.length, largest } });
+        draft.push({ label: "fact", evidence: [sum.id], text: `${flagged.length} of ${ranked.length} names stand out ${when}${largest ? `; the largest move is ${largest}` : ""}.` });
+        for (const r of flagged.slice(0, 6)) draft.push({ label: "fact", evidence: [r.evidence], text: r.statement });
+        draft.push({ label: "assumption", evidence: [], text: `A name stands out when its move relative to its home index is more than twice its usual move over the same span (capped at ${watch.CAP_PCT}%), when it crossed its 200-day average, or when RSI (14) crossed ${watch.RSI_UPPER} or ${watch.RSI_LOWER}. The usual move comes from the ${watch.TYPICAL_SESSIONS} sessions before the window.` });
+        draft.push({ label: "conclusion", evidence: [sum.id], text: "These are price facts against each name's own usual range, not a view on any name." });
+        if (missing.length) limits.push(`Not in the data for this mode: ${missing.join(", ")}.`);
+        limits.push("Daily closes only: no news, results dates or analyst targets are included.");
+        if (scope.length) cards.push(verdictCard("watchlist", issueVerdict(ledger, "watchlist", scope)));
+        const byTicker = (t: string) => found.find((r) => r.ticker === t)!;
+        cards.push({ kind: "watchlist", title: `Watchlist · ${when}`, asOf: evs.map((e) => e.window?.to).filter(Boolean).sort().at(-1) ?? null,
+          rows: ranked.map((r) => ({ ticker: r.ticker, name: byTicker(r.ticker).name, currency: byTicker(r.ticker).currency, close: r.close, movePct: r.movePct,
+            index: r.index, indexMovePct: r.indexMovePct, excessPct: r.excessPct, typicalPct: r.typicalPct, flags: r.flags })),
+          notes: [...new Set(evs.flatMap((e) => e.notes.filter((n) => !n.startsWith("Usual move from"))))] });
+        followups = [flagged[0] ? `Analyze ${flagged[0].ticker}` : "Summarize today's market",
+          sessions === 1 ? "What changed on my watchlist this week?" : "What changed on my watchlist today?", "Show today's breakouts"];
         break;
       }
 

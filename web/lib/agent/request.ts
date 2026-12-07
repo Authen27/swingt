@@ -3,7 +3,7 @@
 import type { StockRow } from "../model";
 
 export const INTENTS = ["analyze", "compare", "scenario", "explain_risk", "screen", "size", "portfolio", "journal", "market",
-  "build_strategy", "backtest", "help"] as const;
+  "build_strategy", "backtest", "watchlist_check", "help"] as const;
 export type Intent = (typeof INTENTS)[number];
 export const SCOPE_FLAGS = ["asks_prediction", "asks_transaction", "asks_personal_advice"] as const;
 export type ScopeFlag = (typeof SCOPE_FLAGS)[number];
@@ -23,6 +23,7 @@ const FLAG_RX: Record<ScopeFlag, RegExp> = {
 };
 
 const INTENT_RX: [Intent, RegExp][] = [
+  ["watchlist_check", /\b(watch ?list|what('s| has)? changed|morning check)\b/i],
   ["backtest", /\b(backtest|back-test|test (this|the|my) strategy|how would .* have performed|run (it|the strategy))\b/i],
   ["build_strategy", /\b(strategy|rules?:|entry rule|exit rule|when rsi|crossover|cross over|52-week high with|trailing stop)\b/i],
   ["size", /\b(position size|how many shares|size\b|sizing|quantity|risk per trade)/i],
@@ -71,7 +72,7 @@ export const rulesParser: RequestParser = {
   name: "rules",
   async parse(text, universe, ctxTicker) {
     let tickers = findTickers(text, universe);
-    const generic = /(portfolio|journal|market|screen|find|scan|strategy|backtest)/i.test(text);
+    const generic = /(portfolio|journal|market|screen|find|scan|strategy|backtest|watch ?list|what('s| has)? changed|morning check)/i.test(text);
     if (!tickers.length && ctxTicker && !generic) tickers = [ctxTicker];
     const weights = weightsIn(text, universe);
     let intent: Intent = "help";
@@ -99,7 +100,7 @@ export const bedrockParser: RequestParser = {
       const client = new BedrockRuntimeClient({ region: process.env.AWS_REGION ?? "ap-south-1", maxAttempts: 2 });
       const system = "You classify requests for a personal trading desk. Reply with JSON only: " +
         `{"intent": one of ${JSON.stringify(INTENTS)}, "mentioned_symbols": [names or tickers], "scope_flags": subset of ${JSON.stringify(SCOPE_FLAGS)}}. ` +
-        "Never compute numbers. analyze = one symbol; compare = two or more; scenario = weights; build_strategy = rules described in words; backtest = test a strategy.";
+        "Never compute numbers. analyze = one symbol; compare = two or more; scenario = weights; build_strategy = rules described in words; backtest = test a strategy; watchlist_check = what changed across the user's watchlist.";
       const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 8000);
       const res = await client.send(new ConverseCommand({
         modelId, system: [{ text: system }], messages: [{ role: "user", content: [{ text: text.slice(0, 2000) }] }],

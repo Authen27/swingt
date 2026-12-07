@@ -143,6 +143,30 @@ export default function Card({ card }: { card: AgentCard }) {
           <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs">{card.notes.map((l) => <li key={l}>{l}</li>)}</ul>
         </Frame>
       );
+    case "watchlist":
+      return (
+        <Frame title={card.title} action={<Link href="/watchlist" className="text-[11px] text-[var(--accent)] hover:underline">Watchlist ↗</Link>}>
+          <table className="w-full text-xs">
+            <thead><tr className="text-[10px] text-[var(--muted)]"><th className="text-left font-medium">Symbol</th><th className="text-right font-medium">Move</th>
+              <th className="text-right font-medium">Index</th><th className="text-right font-medium">Relative</th><th className="text-right font-medium">Usual</th></tr></thead>
+            <tbody>
+              {card.rows.map((r) => (
+                <tr key={r.ticker} className="border-t border-[var(--line)] align-top">
+                  <td className="py-1.5"><Link href={`/stock/${encodeURIComponent(r.ticker)}`} className="font-medium hover:underline">{r.ticker}</Link>
+                    <div className="text-[10px] text-[var(--muted)]">{money(r.close, r.currency)}</div>
+                    {r.flags.map((f) => <div key={f} className="text-[10px] text-[var(--warn)]">{f}</div>)}</td>
+                  <td className={`num py-1.5 text-right ${tone(r.movePct)}`}>{pct(r.movePct)}</td>
+                  <td className="num py-1.5 text-right text-[var(--muted)]" title={r.index ?? "No home index"}>{r.index ? pct(r.indexMovePct) : "—"}</td>
+                  <td className={`num py-1.5 text-right ${tone(r.excessPct)}`}>{pct(r.excessPct)}</td>
+                  <td className="num py-1.5 text-right text-[var(--muted)]">±{pct(r.typicalPct, 1, false)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-[10px] text-[var(--muted)]">Closes{card.asOf ? ` to ${card.asOf}` : ""}. Relative = move minus the home index over the same sessions. Usual = the name&apos;s typical move over that span.</p>
+          {card.notes.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[10px] text-[var(--muted)]">{card.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+        </Frame>
+      );
     case "verdict": {
       const tone2 = card.status === "compliant" ? "bg-[var(--up-soft)] text-[var(--up)]" : card.status === "warning" ? "bg-[var(--warn-soft)] text-[var(--warn)]" : "bg-[var(--down-soft)] text-[var(--down)]";
       const icon = (s: string) => (s === "pass" ? <span className="up">✓</span> : s === "warn" ? <span className="text-[var(--warn)]">!</span> : s === "block" ? <span className="down">✕</span> : <span className="text-[var(--muted)]">i</span>);
