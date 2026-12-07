@@ -8,6 +8,7 @@ import { Empty, ScoreBar, SignalBadge } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { LiveChange, LivePrice } from "@/components/live/LiveQuotes";
 import { PageContext } from "@/components/shell/ShellContext";
+import { findBySymbol, sameSymbol } from "@/lib/symbols";
 import { readWatch, writeWatch } from "./WatchButton";
 
 export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
@@ -15,13 +16,18 @@ export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
   const [loaded, setLoaded] = useState(false);
   const [add, setAdd] = useState("");
   useEffect(() => { const f = () => { setList(readWatch()); setLoaded(true); }; f(); window.addEventListener("swingt-watch", f); return () => window.removeEventListener("swingt-watch", f); }, []);
-  const items = useMemo(() => list.map((t) => rows.find((r) => r.ticker === t)).filter(Boolean) as StockRow[], [list, rows]);
-  const options = rows.filter((r) => !list.includes(r.ticker));
+  // Saved symbols match with or without the exchange suffix, so a list saved in one data mode shows in the other.
+  const items = useMemo(() => {
+    const found = list.map((t) => findBySymbol(rows, t)).filter(Boolean) as StockRow[];
+    return found.filter((r, i) => found.findIndex((x) => x.ticker === r.ticker) === i);
+  }, [list, rows]);
+  const options = rows.filter((r) => !list.some((t) => sameSymbol(t, r.ticker)));
   const sym = add.trim();
-  const known = rows.some((r) => r.ticker === sym);
-  const dup = list.includes(sym);
+  const match = sym ? findBySymbol(rows, sym) : undefined;
+  const known = !!match;
+  const dup = !!sym && list.some((t) => sameSymbol(t, sym));
   const hint = !sym ? "" : dup ? `${sym} is already on the list.` : known ? "" : "Pick a symbol from the list.";
-  const submit = (e: React.FormEvent) => { e.preventDefault(); if (known && !dup) { writeWatch([...list, sym]); setAdd(""); } };
+  const submit = (e: React.FormEvent) => { e.preventDefault(); if (match && !dup) { writeWatch([...list, match.ticker]); setAdd(""); } };
 
   return (
     <>
@@ -48,7 +54,7 @@ export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
                   <td className="num"><LiveChange ticker={r.ticker} price={r.price} chgPct={r.chgPct} /></td><td className={`num ${tone(r.ret1m)}`}>{pct(r.ret1m)}</td>
                   <td className="num">{num(r.rsi, 0)}</td><td><ScoreBar v={r.score} /></td><td><SignalBadge s={r.signal} /></td>
                   <td><div className="flex justify-end gap-1"><AskButton compact prompt={`Analyze ${r.ticker}`} />
-                    <button className="rounded px-1.5 text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Remove ${r.ticker}`} onClick={() => writeWatch(list.filter((t) => t !== r.ticker))}>✕</button></div></td>
+                    <button className="rounded px-1.5 text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Remove ${r.ticker}`} onClick={() => writeWatch(list.filter((t) => !sameSymbol(t, r.ticker)))}>✕</button></div></td>
                 </tr>
               ))}
             </tbody>

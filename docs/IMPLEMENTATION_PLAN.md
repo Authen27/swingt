@@ -233,7 +233,9 @@ All writes go through Server Actions with zod validation, using the user-session
   - [ ] Run the bridge during NSE hours and confirm prices update within 30 s without a reload.
   - Follow-ups:
     - `TATAMOTORS.NS` has no Upstox match (the company split into two listings); update the universe.
-    - The LIVE watchlist and other pages stay empty until the worker jobs load daily data, which needs the `SUPABASE_SERVICE_ROLE_KEY` Actions secret.
+    - [x] Daily data loaded (2026-12-07): `SUPABASE_SERVICE_ROLE_KEY` added as an Actions secret, `SUPABASE_URL` re-set without a BOM, Supabase restored from a free-tier pause. First run of seed, backfill and compute: 79 instruments, 23,846 daily prices, 74 snapshots. LIVE pages show real data.
+    - [x] Watchlist matches `RELIANCE` and `RELIANCE.NS` as one symbol (PR #7).
+    - Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` Actions secrets so job failures alert (they failed silently while the secrets were broken, and Supabase paused).
     - Binance (crypto) is blocked on the corporate network; run crypto from a home network or a VM.
     - Set Vercel variables from Bash `printf` (or by hand), never PowerShell `Set-Content`, which adds a BOM.
   - Done when: `quotes_live` row count equals the subscribed symbols, and the watchlist updates without a reload.
