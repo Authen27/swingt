@@ -92,6 +92,26 @@ test.describe("watchlist", { tag: "@watchlist" }, () => {
     await expect(page.getByText(/· 8 symbols/)).toBeVisible();
   });
 
+  // Regression (PR #7): symbols saved in LIVE (RELIANCE.NS) vanished in DEMO (RELIANCE), and the reverse.
+  test("matches saved symbols with or without the exchange suffix", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("swingt.watchlist")) localStorage.setItem("swingt.watchlist", JSON.stringify(["RELIANCE.NS", "TCS.NS", "AAPL"]));
+    });
+    await open(page, "/watchlist", "Watchlist");
+    await expect(page.getByText(/· 3 symbols/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "RELIANCE", exact: true })).toBeVisible();
+
+    const box = page.getByPlaceholder("Add symbol (e.g. INFY)");
+    await box.fill("TCS");
+    await box.press("Enter");
+    await expect(page.getByText("TCS is already on the list.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Remove RELIANCE" }).click();
+    await expect(page.getByText(/· 2 symbols/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/· 2 symbols/)).toBeVisible();
+  });
+
   test("list survives a reload", async ({ page }) => {
     await open(page, "/watchlist", "Watchlist");
     await page.getByRole("button", { name: "Remove AAPL" }).click();

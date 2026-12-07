@@ -12,6 +12,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ### Fixed
 - LIVE mode in production never read `quotes_live`: the public Supabase URL and key in Vercel started with a hidden byte-order mark (`﻿`), so every browser read failed silently. Both variables were re-set without it and production was redeployed on 2026-11-26 (config only, no code change) (PR #6).
 - The bridge reported an empty `KEY=` line in `.env` as loaded, which hid a missing service key (PR #6).
+- Watchlist: Indian symbols saved in one data mode vanished in the other, because DEMO uses `RELIANCE` and live data uses `RELIANCE.NS`. Saved symbols now match with or without the `.NS`/`.BO` suffix, on the watchlist and the stock page's Watch button (`web/lib/symbols.ts`) (PR #7).
 
 ## [0.5.0] - 2026-11-23
 

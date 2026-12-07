@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { sameSymbol } from "@/lib/symbols";
 
 const KEY = "swingt.watchlist";
 export const DEFAULT_WATCH = ["RELIANCE", "HDFCBANK", "TCS", "BEL", "TRENT", "NVDA", "MSFT", "AAPL"];
@@ -14,9 +15,9 @@ export function writeWatch(list: string[]) {
 
 export default function WatchButton({ ticker }: { ticker: string }) {
   const [on, setOn] = useState(false);
-  useEffect(() => { const f = () => setOn(readWatch().includes(ticker)); f(); window.addEventListener("swingt-watch", f); return () => window.removeEventListener("swingt-watch", f); }, [ticker]);
+  useEffect(() => { const f = () => setOn(readWatch().some((t) => sameSymbol(t, ticker))); f(); window.addEventListener("swingt-watch", f); return () => window.removeEventListener("swingt-watch", f); }, [ticker]);
   return (
-    <button className={`btn ${on ? "text-[var(--warn)]" : ""}`} onClick={() => { const l = readWatch(); writeWatch(on ? l.filter((t) => t !== ticker) : [...l, ticker]); }}>
+    <button className={`btn ${on ? "text-[var(--warn)]" : ""}`} onClick={() => { const l = readWatch(); writeWatch(on ? l.filter((t) => !sameSymbol(t, ticker)) : [...l, ticker]); }}>
       {on ? "★ Watching" : "☆ Watch"}
     </button>
   );
