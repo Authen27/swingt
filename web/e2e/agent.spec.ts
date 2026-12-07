@@ -18,3 +18,27 @@ test.describe("agent desk", { tag: "@agent" }, () => {
     await expect(panel.getByText(/Decision support, not licensed advice/)).toBeVisible();
   });
 });
+
+test.describe("watchlist check", { tag: ["@agent", "@watchcheck"] }, () => {
+  test("answers what changed on the saved watchlist, verified and without a view", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("swingt.watchlist")) localStorage.setItem("swingt.watchlist", JSON.stringify(["TCS.NS", "RELIANCE", "AAPL"]));
+    });
+    await open(page, "/watchlist", "Watchlist");
+    await page.getByRole("button", { name: /Ask agent/ }).click();
+    const panel = page.locator("aside", { hasText: "Agent desk" });
+    await panel.getByRole("button", { name: "What changed on my watchlist?" }).click();
+
+    await expect(panel.getByText("Watchlist · today", { exact: true })).toBeVisible({ timeout: 30_000 });
+    const card = panel.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Relative" }) });
+    // one row per saved symbol, matched with or without the exchange suffix
+    for (const t of ["TCS", "RELIANCE", "AAPL"]) await expect(card.getByRole("link", { name: t, exact: true })).toBeVisible();
+    await expect(card.locator("tbody tr")).toHaveCount(3);
+    await expect(card).not.toContainText(/\b(BUY|SELL|HOLD)\b/);
+
+    await expect(panel.getByText("Verified explanation")).toBeVisible();
+    await expect(panel.getByText(/\d+ of 3 names stand out today/)).toBeVisible();
+    await expect(panel.getByText(/not a view on any name/).first()).toBeVisible();
+    await expect(panel.getByText(/Evidence ledger · \d+ entries/i)).toBeVisible();
+  });
+});

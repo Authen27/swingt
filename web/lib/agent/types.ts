@@ -17,6 +17,7 @@ export type AgentCard =
   | { kind: "scenario"; weights: { ticker: string; pct: number }[]; returnPct: number | null; volPct: number | null; ddPct: number | null; correlations: { pair: string; value: number | null }[] }
   | { kind: "strategy"; name: string; rules: string[]; assumptions: string[]; prompt: string }
   | { kind: "backtest"; name: string; universe: number; trades: number; winRatePct: number | null; profitFactor: number | null; expectancyR: number | null; totalR: number | null; equityReturnPct: number | null; maxDrawdownPct: number | null; curve: { d: string; r: number }[]; sample: { ticker: string; entryDate: string; exitDate: string; r: number; reason: string }[] }
+  | { kind: "watchlist"; title: string; asOf: string | null; rows: { ticker: string; name: string; currency: string; close: number | null; movePct: number | null; index: string | null; indexMovePct: number | null; excessPct: number | null; typicalPct: number | null; flags: string[] }[]; notes: string[] }
   | { kind: "ticket"; ticker: string; side: "BUY" | "SELL"; qty: number; entry: number; stop: number; target: number; currency: string; broker: string };
 
 export type AgentEvent =

@@ -57,8 +57,23 @@ export async function indices(): Promise<IndexQuote[]> {
   }));
 }
 
+const SINCE_DAYS = 440;
+const since = () => new Date(Date.now() - SINCE_DAYS * 864e5).toISOString().slice(0, 10);
+
+/** Daily bars for one symbol (about 300 sessions), oldest first. */
+export async function bars(ticker: string): Promise<Bar[]> {
+  if ((await getMode()) === "demo") return mock.stock(ticker) ? mock.bars(ticker) : [];
+  const { data } = await (await createClient()).from("prices_daily").select("d,open,high,low,close,volume")
+    .eq("ticker", ticker).gte("d", since()).order("d").limit(1000);
+  return (data ?? []) as Bar[];
+}
+
+const INDEX_TICKER: Record<string, string> = { "NIFTY 50": "^NSEI", "S&P 500": "^GSPC", "FTSE 100": "^FTSE", "NIKKEI 225": "^N225" };
+
 export async function indexBars(name: string): Promise<Bar[]> {
-  return (await getMode()) === "demo" ? mock.indexBars(name) : [];
+  if ((await getMode()) === "demo") return mock.indices().some((i) => i.name === name) ? mock.indexBars(name) : [];
+  const t = INDEX_TICKER[name];
+  return t ? bars(t) : [];
 }
 
 export async function signals(): Promise<Signal[]> {

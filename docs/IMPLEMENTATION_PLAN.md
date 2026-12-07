@@ -230,7 +230,7 @@ All writes go through Server Actions with zod validation, using the user-session
   - [x] Apply 0004 to the live DB and run advisors (applied 2026-11-23 with owner approval; no new advisor findings).
   - [x] Upstox read-only Analytics Token (`UPSTOX_ANALYTICS_TOKEN`, 1 year) instead of the daily OAuth token; the bridge loads `worker/.env` (names only in logs).
   - [x] Owner set the token and service key in `worker/.env` (2026-11-26). Dry run: 51/52 India symbols mapped and priced. One write round: 51 rows in `quotes_live`, read by production in LIVE mode (header pill shows 51 symbols).
-  - [ ] Run the bridge during NSE hours and confirm prices update within 30 s without a reload.
+  - [x] Run the bridge during NSE hours and confirm prices update within 30 s without a reload (2026-12-07 14:12 IST: 250 rows, production showed 51 live symbols and BEL.NS changed on screen without a reload).
   - Follow-ups:
     - `TATAMOTORS.NS` has no Upstox match (the company split into two listings); update the universe.
     - [x] Daily data loaded (2026-12-07): `SUPABASE_SERVICE_ROLE_KEY` added as an Actions secret, `SUPABASE_URL` re-set without a BOM, Supabase restored from a free-tier pause. First run of seed, backfill and compute: 79 instruments, 23,846 daily prices, 74 snapshots. LIVE pages show real data.
@@ -240,6 +240,47 @@ All writes go through Server Actions with zod validation, using the user-session
     - Set Vercel variables from Bash `printf` (or by hand), never PowerShell `Set-Content`, which adds a BOM.
   - Done when: `quotes_live` row count equals the subscribed symbols, and the watchlist updates without a reload.
 - [ ] **8.5 Enrichment agent.** SEC EDGAR, NSE announcements and AMC factsheets, with source cards and A/B/C confidence.
+- [x] **8.6 Watchlist check in the assistant ("what changed").** Owner asked 2026-12-07. The idea comes from the Bigdata.com `bigdata-watchlist` skill; that plugin is proprietary, so no text or code is copied, only the method, rebuilt here. It uses persisted swingT data only: no news, targets or sentiment, and no market calls.
+  - Ask: "What changed on my watchlist?", "check my watchlist this week". New intent `watchlist_check` in the rules parser and the Bedrock prompt.
+  - Which symbols:
+    - the browser watchlist, which the agent panel now sends with every request (`pageContext.watchlist`, zod-validated, at most 25);
+    - else tickers named in the message;
+    - else a prompt to add symbols.
+
+    Symbols resolve through `lib/symbols.ts`, so `RELIANCE` and `RELIANCE.NS` both work.
+  - Window: today, meaning the last two sessions (default); "this week" = 5 sessions; "this month" = 21. The same dates are used for the stock and its home index.
+  - Home index: IN `^NSEI`, US `^GSPC`, UK `^FTSE`, JP `^N225`. Crypto and metals have no index; their raw move is shown and the card says so.
+  - New quant tool `move_vs_index@1` (in `quant.ts`), one evidence entry per name. It computes:
+    - the name's return and the index return over the window, on common dates;
+    - excess return, meaning the name's return minus the index return;
+    - typical move: the standard deviation of daily excess returns over the last 60 common sessions, scaled by the square root of the window length;
+    - threshold: twice the typical move or 10%, whichever is smaller.
+  - Flags, each with its evidence:
+    - excess move beyond its own threshold;
+    - the largest move in the list (either direction);
+    - crossed its 200-day average in the window;
+    - RSI(14) crossed 70 or 30 in the window.
+
+    Quiet names share one line.
+  - Output:
+    - a `watchlist` card, flagged names first, with these columns: symbol, move, index move, excess, typical move, flags;
+    - one fact per flagged name, built from the ledger;
+    - one synthesis line ("3 of 8 flagged; largest move TCS.NS");
+    - follow-ups such as "Analyze <flagged name>".
+
+    No BUY/SELL labels, no stance words and no predictions in this intent (guardrails 7 and 10). Governance runs only the scope checks; there is no profile verdict.
+  - Data:
+    - new `repo.history(tickers, days)`: one batched `prices_daily` read with an `in` filter, so a short Vercel read (guardrail 5);
+    - `repo.indexBars` reads `prices_daily` in LIVE (today it returns nothing, so the assistant's market-regime step is empty in LIVE; this fixes that too);
+    - DEMO uses the mock bars.
+  - Guardrail 4: computed on request from persisted prices, like the existing `compute_metrics`. Moving it to the worker belongs to 8.2.
+  - Tests:
+    - vitest for `move_vs_index` (date alignment, threshold, flags, no-index markets) and for intent parsing;
+    - an e2e spec tagged `@watchcheck` (DEMO) that asks the question and expects the card, flagged rows first and no stance words;
+    - a `features.json` entry.
+  - Out of scope: news, earnings dates and analyst targets (no licensed source); intraday live quotes (later: use `quotes_live` when fresher than the last close); saving the watchlist on the server.
+  - Built as planned with one change: history is read per symbol in parallel (up to 25 short reads), because Supabase returns at most 1,000 rows per request.
+  - Done when the assistant answers "What changed on my watchlist?" in DEMO and LIVE with one row per saved symbol, every figure is in the evidence card, and the gates and e2e pass.
 - Follow-ups:
   - TradingView Lightweight Charts on the stock page, fed from `prices_daily` + `quotes_live`;
   - move the profile to `settings`;
