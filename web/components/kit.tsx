@@ -1,6 +1,7 @@
 /** Small presentational pieces shared by server and client components (no hooks). */
 import Link from "next/link";
 import type { SignalSide } from "@/lib/model";
+import { term, type Term } from "@/lib/glossary";
 import { istDateTime } from "@/lib/format";
 
 export function SignalBadge({ s }: { s: SignalSide | "Pending" | "Executed" | "Expired" | string }) {
@@ -39,11 +40,12 @@ export function PageHeader({ title, sub, right, asOf }: { title: string; sub?: s
   );
 }
 
-export function Kpi({ label, value, sub, cls = "", spark }: { label: string; value: React.ReactNode; sub?: React.ReactNode; cls?: string; spark?: number[] }) {
+export function Kpi({ label, value, sub, cls = "", spark, hint }: { label: string; value: React.ReactNode; sub?: React.ReactNode; cls?: string; spark?: number[]; hint?: Term }) {
+  const h = hint ? term(hint) : null;
   return (
     <div className="card flex items-end justify-between gap-2 p-3.5">
       <div className="min-w-0">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">{label}</p>
+        <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]"><span title={h?.title} className={h?.className}>{label}</span></p>
         <p className={`num mt-1 truncate text-xl font-semibold ${cls}`}>{value}</p>
         {sub && <p className="mt-0.5 text-[11px] text-[var(--muted)]">{sub}</p>}
       </div>

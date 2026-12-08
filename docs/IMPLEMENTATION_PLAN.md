@@ -374,7 +374,7 @@ Patterns found in `web/` (these decide how each step is built):
     - after a result, **Log this trade** (Journal) and **Copy order details** (clipboard: symbol, side, qty, entry, stop, target), with the existing note that swingT places no orders.
   - Tests: e2e regression under `@trade` for the wrong-side error and the renamed result. The guardrail lane still passes, with no order wording.
 
-- [ ] **10.5 Trading terms explained where they appear** (audit F7, severity 2).
+- [x] **10.5 Trading terms explained where they appear** (PR #14) (audit F7, severity 2).
   - Seen: R, R:R, R-multiple, LTP, BTST, RSI (14), 52W, Vol × avg, RS vs index, trend template, heat, "conf.", "Longterm", and the header chips "PAPER" and "AUTO: OFF" appear without explanation.
   - Build:
     - add `lib/glossary.ts` with one plain definition per term, next to `labels.ts`;

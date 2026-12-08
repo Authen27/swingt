@@ -2,6 +2,7 @@ import * as repo from "@/lib/repo";
 import { Empty, LIVE_EMPTY, PageHeader, Panel } from "@/components/kit";
 import StockTable from "@/components/StockTable";
 import AskButton from "@/components/AskButton";
+import { term } from "@/lib/glossary";
 
 export default async function SwingLeadersPage() {
   const rows = await repo.stocks();
@@ -14,7 +15,7 @@ export default async function SwingLeadersPage() {
         right={<AskButton prompt="Show breakouts" agent="swing" label="Ask the swing agent" />} />
       {!rows.length ? <div className="card"><Empty>{LIVE_EMPTY}</Empty></div> : (
         <div className="space-y-3">
-          <Panel title={`Trend-template leaders · ${template.length}`} pad={false}
+          <Panel title={<><span title={term("trendTemplate").title} className={term("trendTemplate").className}>Trend-template leaders</span> · {template.length}</>} pad={false}
             right={<span className="text-[11px] text-[var(--muted)]">Above 50 & 200-day avg · within 25% of 52W high · beating index</span>}>
             <StockTable rows={template} cols={["price", "chgPct", "ret1m", "ret3m", "rsVsBench", "pctFrom52wHigh", "rsi", "volX", "score", "signal"]} initialSort="rsVsBench" />
           </Panel>

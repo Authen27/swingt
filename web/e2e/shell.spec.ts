@@ -4,8 +4,10 @@ test.describe("app shell", { tag: "@shell" }, () => {
   test("DEMO is selected and the feed is simulated", { tag: "@live" }, async ({ page }) => {
     await open(page, "/overview", "Overview");
     await expect(page.getByRole("button", { name: "DEMO" })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByText("FEED: SIMULATED")).toBeVisible();
-    await expect(page.getByText("PAPER", { exact: true })).toBeVisible();
+    // Regression (PR #14): header chips read as codes ("FEED: SIMULATED", "PAPER", "AUTO: OFF").
+    await expect(page.getByText("Prices: simulated")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Paper loop: off" })).toBeVisible();
+    await expect(page.getByText(/^(FEED|AUTO):/)).toHaveCount(0);
   });
 
   test("sidebar navigates between pages", async ({ page }) => {

@@ -61,7 +61,7 @@ function AutoToggle() {
   return (
     <button onClick={flip} title="Automatic paper loop: scans open and re-check simulated positions on schedule. Never places real orders."
       className={`hidden rounded border px-1.5 py-0.5 text-[11px] font-semibold sm:inline ${auto ? "border-[var(--accent)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--muted)]"}`}>
-      AUTO: {auto ? "ON" : "OFF"}
+      Paper loop: {auto ? "on" : "off"}
     </button>
   );
 }
@@ -100,7 +100,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <Clock />
         <div className="ml-auto flex items-center gap-2">
           <FeedStatus />
-          <span className="hidden rounded border border-[var(--line)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--muted)] sm:inline">PAPER</span>
           <AutoToggle />
           <ModeToggle />
           <button onClick={() => setAgentOpen(!agentOpen)} aria-pressed={agentOpen}

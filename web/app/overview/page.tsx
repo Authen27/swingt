@@ -5,6 +5,7 @@ import { Kpi, PageHeader, Panel, SignalBadge, Spark, Empty, LIVE_EMPTY } from "@
 import { EquityChart } from "@/components/charts/Charts";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
+import { term } from "@/lib/glossary";
 
 export default async function Overview() {
   const [idx, pos, sig, tr, eq, st] = await Promise.all([repo.indices(), repo.positions(), repo.signals(), repo.trades(), repo.equityCurve(30), repo.stocks()]);
@@ -61,7 +62,7 @@ export default async function Overview() {
                     <Link href={`/stock/${encodeURIComponent(s.ticker)}`} className="text-[13px] font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
                     <p className="truncate text-[11px] text-[var(--muted)]">{s.horizon} · {s.strategy}</p>
                   </div>
-                  <div className="text-right"><SignalBadge s={s.side} /><p className="num text-[11px] text-[var(--muted)]">{s.confidence}% conf.</p></div>
+                  <div className="text-right"><SignalBadge s={s.side} /><p className="num text-[11px] text-[var(--muted)]">{s.confidence}% confidence</p></div>
                 </li>
               ))}
             </ul>
@@ -74,7 +75,7 @@ export default async function Overview() {
           {tr.length ? (
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th>Symbol</th><th className="l">Strategy</th><th>Entry</th><th>Exit</th><th>P&L</th><th>P&L %</th><th>R</th><th>Date</th></tr></thead>
+                <thead><tr><th>Symbol</th><th className="l">Strategy</th><th>Entry</th><th>Exit</th><th>P&L</th><th>P&L %</th><th><span title={term("r").title} className={term("r").className}>R</span></th><th>Date</th></tr></thead>
                 <tbody>
                   {tr.slice(0, 8).map((t) => (
                     <tr key={t.id}>

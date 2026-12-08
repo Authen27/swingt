@@ -26,7 +26,7 @@ export default async function PortfolioPage() {
           <Kpi label="Total value" value={money(total, "INR", 0)} spark={eq.map((e) => e.equity)} />
           <Kpi label="Day P&L" value={money(day, "INR", 0)} cls={tone(day)} sub={pct(day / total * 100, 2)} />
           <Kpi label="Overall P&L" value={money(total - cost, "INR", 0)} cls={tone(total - cost)} sub={pct((total / cost - 1) * 100, 2)} />
-          <Kpi label="Portfolio heat" value={`${num(heat, 1)}%`} cls={heat > 6 ? "down" : ""} sub="Open risk to stops · limit 6%" />
+          <Kpi label="Portfolio heat" hint="heat" value={`${num(heat, 1)}%`} cls={heat > 6 ? "down" : ""} sub="Open risk to stops · limit 6%" />
         </section>
 
         <Panel title="Open positions" className="mt-3" pad={false}>

@@ -5,11 +5,14 @@ import { useMemo, useState } from "react";
 import type { StockRow } from "@/lib/model";
 import { big, num, pct, tone } from "@/lib/format";
 import { label as L } from "@/lib/labels";
+import { term, type Term } from "@/lib/glossary";
 import { ScoreBar, SignalBadge, Empty } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { LiveChange, LivePrice } from "@/components/live/LiveQuotes";
 
 type Key = keyof StockRow;
+/** Columns whose headers are trading terms: hover shows the glossary definition. */
+const COL_TERM: Partial<Record<Key, Term>> = { rsi: "rsi", pctFrom52wHigh: "high52w", rsVsBench: "rsVsIndex", volX: "volX", score: "score" };
 type Col = { k: Key; h: string; f: (r: StockRow) => React.ReactNode; c?: boolean };
 
 export const COLS: Record<string, Col> = {
@@ -64,9 +67,9 @@ export default function StockTable({ rows, view = "Overview", cols, initialSort 
             <tr>
               <th>Symbol</th>
               {columns.map((c) => (
-                <th key={c.k} className="cursor-pointer select-none hover:text-[var(--foreground)]" title={L(String(c.k))}
+                <th key={c.k} className="cursor-pointer select-none hover:text-[var(--foreground)]" title={COL_TERM[c.k] ? term(COL_TERM[c.k]!).title : L(String(c.k))}
                   onClick={() => setSort((s) => ({ k: c.k, dir: s.k === c.k ? (s.dir === 1 ? -1 : 1) : -1 }))}>
-                  {c.h}{sort.k === c.k ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
+                  <span className={COL_TERM[c.k] ? term(COL_TERM[c.k]!).className : ""}>{c.h}</span>{sort.k === c.k ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
                 </th>
               ))}
               {ask && <th />}

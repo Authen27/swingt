@@ -52,9 +52,9 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
       </header>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Kpi label="Score" value={<ScoreBar v={s.score} />} sub="Trend · momentum · quality" />
-        <Kpi label="RSI (14)" value={num(s.rsi, 0)} sub={s.rsi == null ? "" : s.rsi >= 70 ? "Overbought" : s.rsi <= 30 ? "Oversold" : "Neutral"} />
-        <Kpi label="From 52W high" value={pct(s.pctFrom52wHigh)} cls={tone(s.pctFrom52wHigh)} sub={hi && lo ? `${num(lo, 0)} – ${num(hi, 0)}` : ""} />
+        <Kpi label="Score" hint="score" value={<ScoreBar v={s.score} />} sub="Trend · momentum · quality" />
+        <Kpi label="RSI (14)" hint="rsi" value={num(s.rsi, 0)} sub={s.rsi == null ? "" : s.rsi >= 70 ? "Overbought" : s.rsi <= 30 ? "Oversold" : "Neutral"} />
+        <Kpi label="From 52-week high" hint="high52w" value={pct(s.pctFrom52wHigh)} cls={tone(s.pctFrom52wHigh)} sub={hi && lo ? `${num(lo, 0)} – ${num(hi, 0)}` : ""} />
         <Kpi label="1Y return" value={pct(s.ret1y)} cls={tone(s.ret1y)} sub={`3M ${pct(s.ret3m)}`} />
         <Kpi label="Market cap" value={big(s.mcap, c)} sub={`P/E ${num(s.pe, 1)} · P/B ${num(s.pb, 1)}`} />
       </section>
