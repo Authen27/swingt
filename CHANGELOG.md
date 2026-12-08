@@ -6,6 +6,8 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
 ### Added
 - **Trading terms explained where they appear** (UX audit F7, plan step 10.5, PR #14):
   - `lib/glossary.ts` gives plain definitions for 14 terms, among them R, R:R, expectancy, last price, BTST, RSI (14), 52-week high, volume vs average, relative strength vs index, trend template, portfolio heat, confidence, score and held. Confidence is described as coming from the rules, not a probability of profit.
@@ -37,6 +39,10 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - Trade's capital is labelled "Planning capital", separate from the portfolio value.
   - Demo trade dates no longer move by a day between pages: they are whole IST days (`istDaysAgo` in `lib/dates.ts`) instead of the current time minus fractional days, cut in UTC.
 - Phones: 8 of 13 pages had no route, because the bottom bar held 5 pages and there was no menu. The bar is now Overview, Watchlist, Signals, Portfolio and **More**. More opens `/more`, which lists every page in the sidebar's groups, and is the current tab on any page without a tab of its own. The sidebar, bottom bar and More page share one page list (`components/shell/nav.ts`). UX audit finding F1, plan step 10.1 (PR #10).
+
+### Rolled out
+- `@shell`: the `/more` page and the More tab on phones, live (PR #10).
+- Plain-language definitions for trading terms, under the existing `@signals`, `@overview`, `@journal`, `@portfolio`, `@stock` and `@screener` tags, live (PR #14).
 
 ## [0.6.0] - 2026-12-07
 
