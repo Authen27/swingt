@@ -6,6 +6,7 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianG
 import type { Trade } from "@/lib/model";
 import { money, num, pct, tone } from "@/lib/format";
 import { addMonths, istToday, monthGrid, monthLabel } from "@/lib/dates";
+import { tradeStats } from "@/lib/stats";
 import { Empty, Kpi, Panel } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
@@ -34,15 +35,9 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
   const tags = ["All tags", ...new Set(trades.flatMap((t) => t.tags))];
   const shown = trades.filter((t) => (strategy === "All strategies" || t.strategy === strategy) && (tag === "All tags" || t.tags.includes(tag)));
 
-  const stats = useMemo(() => {
-    const w = shown.filter((t) => t.pnl > 0), l = shown.filter((t) => t.pnl <= 0);
-    const gw = w.reduce((a, t) => a + t.pnl, 0), gl = Math.abs(l.reduce((a, t) => a + t.pnl, 0));
-    let streak = 0; const first = shown[0] ? shown[0].pnl > 0 : null;
-    for (const t of shown) { if ((t.pnl > 0) === first) streak++; else break; }
-    return { n: shown.length, win: shown.length ? w.length / shown.length * 100 : 0, avgW: w.length ? gw / w.length : 0, avgL: l.length ? -gl / l.length : 0,
-      pf: gl ? gw / gl : 0, best: shown.reduce((m, t) => Math.max(m, t.pnl), 0), worst: shown.reduce((m, t) => Math.min(m, t.pnl), 0),
-      exp: shown.length ? shown.reduce((a, t) => a + t.r, 0) / shown.length : 0, streak, streakWin: first, net: gw - gl };
-  }, [shown]);
+  const stats = useMemo(() => tradeStats(shown), [shown]);
+  const inr = (v: number | null | undefined) => (v == null ? "—" : money(v, "INR", 0));
+  const none = "No closed trades yet";
 
   const curve = useMemo(() => { let c = 0; return [...shown].reverse().map((t) => ({ d: t.date, r: (c += t.r) })); }, [shown]);
   const byDay = useMemo(() => { const m = new Map<string, number>(); shown.forEach((t) => m.set(t.date, (m.get(t.date) ?? 0) + t.pnl)); return m; }, [shown]);
@@ -63,16 +58,18 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
 
   return (
     <>
-      <PageContext data={{ page: "journal", trades: stats.n, winRate: Math.round(stats.win), profitFactor: Number(stats.pf.toFixed(2)) }} />
+      <PageContext data={{ page: "journal", trades: stats?.n ?? 0, winRate: stats ? Math.round(stats.winPct) : null, profitFactor: stats?.profitFactor == null ? null : Number(stats.profitFactor.toFixed(2)) }} />
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-        <Kpi label="Win rate" value={`${num(stats.win, 1)}%`} sub={`all ${stats.n} closed trades`} />
-        <Kpi label="Avg win" value={money(stats.avgW, "INR", 0)} cls="up" />
-        <Kpi label="Avg loss" value={money(stats.avgL, "INR", 0)} cls="down" />
-        <Kpi label="Profit factor" value={num(stats.pf, 2)} cls={stats.pf >= 1 ? "up" : "down"} />
-        <Kpi label="Expectancy" value={`${num(stats.exp, 2)}R`} cls={tone(stats.exp)} />
-        <Kpi label="Best trade" value={money(stats.best, "INR", 0)} cls="up" />
-        <Kpi label="Worst trade" value={money(stats.worst, "INR", 0)} cls="down" />
-        <Kpi label="Current streak" value={`${stats.streak} ${stats.streakWin == null ? "—" : stats.streakWin ? "W" : "L"}`} cls={stats.streakWin ? "up" : "down"} sub={`Net ${money(stats.net, "INR", 0)}`} />
+        <Kpi label="Win rate" value={stats ? `${num(stats.winPct, 1)}%` : "—"} sub={stats ? `all ${stats.n} closed trades` : none} />
+        <Kpi label="Avg win" value={inr(stats?.avgWin)} cls={stats?.avgWin != null ? "up" : ""} />
+        <Kpi label="Avg loss" value={inr(stats?.avgLoss)} cls={stats?.avgLoss != null ? "down" : ""} />
+        <Kpi label="Profit factor" value={stats?.profitFactor == null ? "—" : num(stats.profitFactor, 2)} cls={stats?.profitFactor == null ? "" : stats.profitFactor >= 1 ? "up" : "down"}
+          sub={stats && stats.profitFactor == null ? "No losing trades yet" : undefined} />
+        <Kpi label="Expectancy" value={stats ? `${num(stats.expectancyR, 2)}R` : "—"} cls={stats ? tone(stats.expectancyR) : ""} />
+        <Kpi label="Best trade" value={inr(stats?.best)} cls={stats?.best != null ? "up" : ""} />
+        <Kpi label="Worst trade" value={inr(stats?.worst)} cls={stats?.worst != null ? "down" : ""} />
+        <Kpi label="Current streak" value={stats ? `${stats.streak.count} ${stats.streak.win ? "W" : "L"}` : "—"} cls={stats ? (stats.streak.win ? "up" : "down") : ""}
+          sub={stats ? `Net ${money(stats.net, "INR", 0)}` : none} />
       </section>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-3">
@@ -122,7 +119,7 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
                 </AreaChart>
               </ResponsiveContainer>
             </div>
-          ) : <Empty>No trades.</Empty>}
+          ) : <Empty>No closed trades to chart yet.</Empty>}
         </Panel>
       </div>
 
@@ -159,7 +156,7 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
               </tbody>
             </table>
           </div>
-        ) : <Empty>No closed trades found.</Empty>}
+        ) : <Empty>{trades.length ? "No closed trades match these filters." : "No closed trades yet. Use Log trade to record a trade you placed; it is saved in this browser and starts your statistics."}</Empty>}
       </Panel>
     </>
   );

@@ -346,7 +346,7 @@ Patterns found in `web/` (these decide how each step is built):
     - e2e regression: the date of the first trade on Overview's Recent trades matches the Journal log, and Overview's pending count matches the Signals Pending card.
     - This touches `lib/mock/`, so the full suite runs.
 
-- [ ] **10.3 Empty states instead of zeros in LIVE** (audit F4, severity 3).
+- [x] **10.3 Empty states instead of zeros in LIVE** (PR #12; Portfolio's copy changed from the plan because logged trades don't create positions in LIVE: it says tracking isn't connected and links to the Journal; Paper Loop's hard-coded "Day 18 / 30" also removed) (audit F4, severity 3).
   - Seen: with no trades, LIVE Overview shows "₹0 · 0 holdings" and Journal shows "Win rate 0.0% · Profit factor 0.00". Portfolio shows the generic `LIVE_EMPTY` text, which tells the owner to "run the worker jobs".
   - Build:
     - `Kpi` shows "—" with a short reason when its value is unknown, never 0.

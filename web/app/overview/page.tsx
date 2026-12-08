@@ -21,9 +21,16 @@ export default async function Overview() {
         right={<AskButton prompt="Summarize today's market" label="Brief me" />} />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Today's P&L" value={money(day, "INR", 0)} cls={tone(day)} sub={value ? pct(day / value * 100, 2) : "—"} />
-        <Kpi label="Portfolio value" value={money(value, "INR", 0)} sub={`${pos.length} holdings`} spark={eq.map((e) => e.equity)} />
-        <Kpi label="Open positions" value={num(pos.length, 0)} sub={`${pos.filter((p) => p.pnl > 0).length} in profit`} />
+        {pos.length ? (<>
+          <Kpi label="Today's P&L" value={money(day, "INR", 0)} cls={tone(day)} sub={pct(day / value * 100, 2)} />
+          <Kpi label="Portfolio value" value={money(value, "INR", 0)} sub={`${pos.length} holdings`} spark={eq.map((e) => e.equity)} />
+          <Kpi label="Open positions" value={num(pos.length, 0)} sub={`${pos.filter((p) => p.pnl > 0).length} in profit`} />
+        </>) : (<>
+          {/* No positions recorded: show unknown, not a ₹0 that reads as a result. */}
+          <Kpi label="Today's P&L" value="—" sub="No positions recorded" />
+          <Kpi label="Portfolio value" value="—" sub="No positions recorded" />
+          <Kpi label="Open positions" value="—" sub="Not tracked in LIVE yet" />
+        </>)}
         <Kpi label="Pending signals" value={num(pending.length, 0)} sub={`${pending.filter((s) => s.side === "BUY").length} BUY · ${pending.filter((s) => s.side === "SELL").length} SELL`} />
       </section>
 
@@ -43,7 +50,7 @@ export default async function Overview() {
       <div className="mt-3 grid gap-3 xl:grid-cols-3">
         <Panel title="Equity curve — last 30 days" className="xl:col-span-2"
           right={eqChg != null && <span className={`num text-xs ${tone(eqChg)}`}>{pct(eqChg, 2)} vs start</span>}>
-          {eq.length ? <EquityChart data={eq} /> : <Empty>{LIVE_EMPTY}</Empty>}
+          {eq.length ? <EquityChart data={eq} /> : <Empty>No portfolio history yet. It starts once positions are recorded.</Empty>}
         </Panel>
         <Panel title="Latest signals" right={<Link href="/signals" className="text-xs text-[var(--accent)]">All signals →</Link>} pad={false}>
           {pending.length ? (
