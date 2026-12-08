@@ -306,6 +306,102 @@ All writes go through Server Actions with zod validation, using the user-session
 
 ---
 
+## Phase 10 — UX audit fixes (planned 2026-12-08; one PR per step)
+
+Source: the UX audit of production v0.6.0 on 2026-12-08 (private artifact "swingT UX Audit"). It used Nielsen heuristics, a layout pass and a UX-writing pass, and has 16 findings. This phase covers the top five; findings 6, 8–16 are follow-ups at the end. Steps 10.4 and 10.5 change wording near guardrails 7 and 10, so the owner approved this plan before work started (2026-12-08).
+
+Patterns found in `web/` (these decide how each step is built):
+- Explanations use the native `title` attribute: 66 uses in 20 files. There is no tooltip component and no `<abbr>`.
+- No dialog or sheet exists. The only overlay is the agent panel, full screen below `lg`.
+- Empty states use the shared `Empty` (14 files) and the generic `LIVE_EMPTY` text (9 files).
+- Metric cards use the shared `Kpi` (7 pages).
+- Colours come only from the CSS variables in `globals.css`. Text sizes in use are 10, 11, 12 and 13 px, with no type scale. There is no DESIGN.md, so any new value is provisional.
+
+- [x] **10.1 Phones reach every page** (PR #10) (audit F1, severity 4).
+  - Seen: at 375 px the bottom bar shows 5 pages (`MOBILE` in `AppShell.tsx`) and there is no menu. Briefing, Watchlist, Research, Picks, Swing Leaders, Paper Loop, Trade and System cannot be reached.
+  - Build:
+    - the bottom bar keeps Overview, Watchlist, Signals and Portfolio, plus a fifth item, **More**;
+    - More opens a `/more` page that lists every `NAV` item in its three groups, written with the existing `Panel` and nav-link styles;
+    - `NAV` moves to one exported list, so the sidebar, bottom bar and `/more` can't drift.
+
+    A slide-up sheet would need a new dialog component, so it is not the default (question Q2).
+  - Tests: a new e2e spec tagged `@shell` at 375 × 812 opens `/more` and follows every `NAV` link (`// Regression (PR #n)`). The smoke lane still opens every page.
+  - Done when every page is two taps or fewer from any page on a phone.
+
+- [ ] **10.2 One meaning per number** (audit F2 and F3, severity 3).
+  - Seen:
+    - The pending-signal counts differ by page. Overview shows 26 pending. Signals shows "Signals today 3 · 38 active" and a list of 26. Briefing shows "22 BUY and 16 SELL labels".
+    - Win rate appears three times, over three different sets of trades: all closed trades in the Journal, closed trades over 30 days on Signals, and closed paper trades in Paper Loop.
+    - In DEMO, the equity curves start at ₹10 lakh (`mock.equityCurve(start = 1_000_000)`) while the portfolio is worth ₹5.83 lakh.
+    - One trade date differs by a day between Overview and Journal. Mock trade dates are built with `toISOString().slice(0, 10)`, which is UTC.
+  - Build:
+    - Signals cards become **Pending** (the same count and filter as Overview), **New today** and **All signals**.
+    - Briefing says "score labels" and links to Picks, so labels are not confused with signals.
+    - Every win rate names what it counts, for example "31% · your closed trades, last 30 days".
+    - The demo equity curve ends at the portfolio's value.
+    - Trade's default capital shows as "Planning capital".
+    - Mock dates use the IST helpers in `lib/dates.ts`.
+  - Tests:
+    - vitest: mock trade dates are IST dates, and the demo equity curve ends at the portfolio total;
+    - e2e regression: the date of the first trade on Overview's Recent trades matches the Journal log, and Overview's pending count matches the Signals Pending card.
+    - This touches `lib/mock/`, so the full suite runs.
+
+- [ ] **10.3 Empty states instead of zeros in LIVE** (audit F4, severity 3).
+  - Seen: with no trades, LIVE Overview shows "₹0 · 0 holdings" and Journal shows "Win rate 0.0% · Profit factor 0.00". Portfolio shows the generic `LIVE_EMPTY` text, which tells the owner to "run the worker jobs".
+  - Build:
+    - `Kpi` shows "—" with a short reason when its value is unknown, never 0.
+    - `Empty` gains an optional action link.
+    - Each page gets its own sentence and one action in place of `LIVE_EMPTY`:
+      - Portfolio: "No open positions yet. Log a trade you placed to track it here." with **Log trade**;
+      - Journal: "No closed trades yet. Statistics start with your first logged trade.";
+      - Signals: "No signals yet. They appear after the evening data run.";
+      - Paper Loop and Picks: the same pattern.
+    - `LIVE_EMPTY` stays only where no page-specific text fits.
+  - Tests: vitest for the "no data versus zero" helper. e2e can't cover LIVE yet (the LIVE-mode e2e follow-up in 8.4 still stands), so the copy is checked by reading the page.
+
+- [ ] **10.4 The position sizer reads as a calculator** (audit F5, severity 3; guardrails 7 and 10).
+  - Seen:
+    - a full-width green BUY and red SELL toggle that looks like order buttons;
+    - the result is labelled "Max safe quantity";
+    - a stop on the wrong side only repeats the general hint;
+    - the placeholders 1450.00 and 1390.00 look like entered values;
+    - there is no next step after a result.
+  - Build:
+    - a neutral **Long / Short** segmented control, written like the DEMO/LIVE toggle, with `aria-pressed`;
+    - **"Max quantity at your limits"** in place of the old label;
+    - an inline error under Stop-loss: "For a long trade, the stop must be below the entry (1,450)." and its Short mirror;
+    - placeholders become "e.g. 1450";
+    - after a result, **Log this trade** (Journal) and **Copy order details** (clipboard: symbol, side, qty, entry, stop, target), with the existing note that swingT places no orders.
+  - Tests: e2e regression under `@trade` for the wrong-side error and the renamed result. The guardrail lane still passes, with no order wording.
+
+- [ ] **10.5 Trading terms explained where they appear** (audit F7, severity 2).
+  - Seen: R, R:R, R-multiple, LTP, BTST, RSI (14), 52W, Vol × avg, RS vs index, trend template, heat, "conf.", "Longterm", and the header chips "PAPER" and "AUTO: OFF" appear without explanation.
+  - Build:
+    - add `lib/glossary.ts` with one plain definition per term, next to `labels.ts`;
+    - show each definition at the term with the project's existing `title` pattern, marked with a dotted underline, through one small helper so every page reads the same text;
+    - spell out "confidence", "Long-term" and "Last price";
+    - the header chips become **Paper loop: off** and **Prices: simulated**.
+
+    Native `title` does not open on touch or keyboard focus (question Q3).
+  - Tests: vitest that every glossary key has a definition and is used. The guardrail lane checks that no internal field names are on screen.
+
+Owner decisions (2026-12-08):
+- Q1: plan approved as written, including the 10.4 wording near guardrails 7 and 10.
+- Q2: phones get a `/more` page; no slide-up sheet and no new dialog component.
+- Q3: glossary terms use the existing native `title` pattern, hover only. A Term component that opens on tap is a possible later follow-up.
+
+Follow-ups from the audit, not in this phase:
+- F6: say how Screener, Signals, Picks and Swing Leaders differ; match page titles to nav labels; a back link that returns to the previous page.
+- F8: visible labels on Screener filters; name the Signals filter groups; aria-labels for icon buttons (12 on Research).
+- F9: raise the text floor from 10–11 px to 12 px (needs a type scale or DESIGN.md first).
+- F10: values on sector bars; a colour-blind-safe option for the heatmap.
+- F11: one date format and one money format.
+- F12: tables on the page scroll; paper positions at full width.
+- F13: chart legends and axis titles.
+- F14: a helpful 404 and per-page tab titles.
+- F15: phone KPI truncation (already listed in 9.x follow-ups).
+- F16: small copy slips (acronym casing, parallel titles, System job names).
+
 ## Effort and order of risk
 
 | Phase | Sessions | Biggest risk | Kill-switch |

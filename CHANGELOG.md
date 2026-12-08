@@ -6,7 +6,8 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
-_Nothing yet._
+### Fixed
+- Phones: 8 of 13 pages had no route, because the bottom bar held 5 pages and there was no menu. The bar is now Overview, Watchlist, Signals, Portfolio and **More**. More opens `/more`, which lists every page in the sidebar's groups, and is the current tab on any page without a tab of its own. The sidebar, bottom bar and More page share one page list (`components/shell/nav.ts`). UX audit finding F1, plan step 10.1 (PR #10).
 
 ## [0.6.0] - 2026-12-07
 

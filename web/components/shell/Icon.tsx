@@ -16,6 +16,7 @@ const P: Record<string, string> = {
   close: "M6 6l12 12M18 6L6 18",
   collapse: "M15 6l-6 6 6 6",
   send: "M3 20l18-8L3 4v6l12 2-12 2v6z",
+  more: "M5 10a2 2 0 100 4 2 2 0 000-4zm7 0a2 2 0 100 4 2 2 0 000-4zm7 0a2 2 0 100 4 2 2 0 000-4z",
 };
 
 export default function Icon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
