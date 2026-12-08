@@ -8,28 +8,7 @@ import { useShell } from "./ShellContext";
 import AgentPanel from "@/components/agent/AgentPanel";
 import { FeedStatus } from "@/components/live/LiveQuotes";
 
-const NAV: { group: string; items: { href: string; label: string; icon: string }[] }[] = [
-  { group: "Markets", items: [
-    { href: "/overview", label: "Overview", icon: "overview" },
-    { href: "/briefing", label: "Briefing", icon: "briefing" },
-    { href: "/screener", label: "Screener", icon: "screener" },
-    { href: "/watchlist", label: "Watchlist", icon: "watchlist" },
-    { href: "/research", label: "Research", icon: "research" },
-  ] },
-  { group: "Signals", items: [
-    { href: "/signals", label: "Signals", icon: "signals" },
-    { href: "/picks", label: "Picks", icon: "picks" },
-    { href: "/swing-picks", label: "Swing Leaders", icon: "swing" },
-  ] },
-  { group: "Trading", items: [
-    { href: "/paper-trades", label: "Paper Loop", icon: "paper" },
-    { href: "/portfolio", label: "Portfolio", icon: "portfolio" },
-    { href: "/trade", label: "Trade", icon: "trade" },
-    { href: "/journal", label: "Journal", icon: "journal" },
-  ] },
-  { group: "", items: [{ href: "/system", label: "System", icon: "system" }] },
-];
-const MOBILE = ["/overview", "/screener", "/signals", "/portfolio", "/journal"];
+import { MOBILE_TABS, MORE, NAV } from "./nav";
 
 function marketState(tz: string, open: [number, number], close: [number, number]) {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
@@ -169,12 +148,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[var(--line)] bg-[var(--panel)] md:hidden">
-        {NAV.flatMap((g) => g.items).filter((i) => MOBILE.includes(i.href)).map((i) => (
-          <Link key={i.href} href={i.href} className={`flex flex-col items-center gap-0.5 py-2 text-[10px] ${active(i.href) ? "text-[var(--accent)]" : "text-[var(--muted)]"}`}>
-            <Icon name={i.icon} />{i.label}
-          </Link>
-        ))}
+      <nav aria-label="Pages" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[var(--line)] bg-[var(--panel)] md:hidden">
+        {[...NAV.flatMap((g) => g.items).filter((i) => MOBILE_TABS.includes(i.href)), MORE].map((i) => {
+          // More is the current tab on /more and on any page the bar has no tab for.
+          const on = i === MORE ? path === MORE.href || !MOBILE_TABS.some(active) : active(i.href);
+          return (
+            <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined}
+              className={`flex flex-col items-center gap-0.5 py-2 text-[10px] ${on ? "text-[var(--accent)]" : "text-[var(--muted)]"}`}>
+              <Icon name={i.icon} />{i.label}
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );

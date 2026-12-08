@@ -5,7 +5,7 @@ const ROUTES: [string, string][] = [
   ["/overview", "Overview"], ["/briefing", "Morning briefing"], ["/screener", "Screener"], ["/watchlist", "Watchlist"],
   ["/research", "Research"], ["/signals", "Signals"], ["/picks", "Picks"], ["/swing-picks", "Swing Leaders"],
   ["/paper-trades", "Paper Trade Loop"], ["/portfolio", "Portfolio"], ["/trade", "Trade"], ["/journal", "Trade Journal"],
-  ["/system", "System"],
+  ["/system", "System"], ["/more", "More"],
 ];
 
 for (const [path, heading] of ROUTES) {
