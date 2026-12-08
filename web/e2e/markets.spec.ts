@@ -4,6 +4,33 @@ import type { Page } from "@playwright/test";
 const kpi = (page: Page, label: string) =>
   page.locator(".card", { has: page.getByText(label, { exact: true }) }).locator("p.num").first();
 
+// Regression (PR #11): the same measure showed different numbers on different pages, and one trade's date moved by a day.
+test.describe("one meaning per number", { tag: ["@overview", "@signals", "@journal", "@paper"] }, () => {
+  test("pending signals and trade dates agree across pages", async ({ page }) => {
+    await open(page, "/overview", "Overview");
+    const pending = await kpi(page, "Pending signals").innerText();
+    const recent = page.locator("section", { has: page.getByRole("heading", { name: "Recent trades" }) }).locator("tbody tr").first();
+    const [sym, date] = [await recent.locator("td").first().innerText(), await recent.locator("td").last().innerText()];
+
+    await open(page, "/signals", "Signals");
+    await expect(kpi(page, "Pending signals")).toHaveText(pending);
+
+    await open(page, "/journal", "Trade Journal");
+    const first = page.locator("table tbody tr").first();
+    await expect(first.locator("td").first()).toHaveText(date);
+    await expect(first.locator("td").nth(1)).toHaveText(sym);
+  });
+
+  test("every win rate says what it counts", async ({ page }) => {
+    await open(page, "/signals", "Signals");
+    await expect(page.getByText(/^\d+ of your closed trades, last 30 days$/)).toBeVisible();
+    await open(page, "/journal", "Trade Journal");
+    await expect(page.getByText(/^all \d+ closed trades$/)).toBeVisible();
+    await open(page, "/paper-trades", "Paper Trade Loop");
+    await expect(page.getByText(/^\d+ closed paper trades$/)).toBeVisible();
+  });
+});
+
 test.describe("overview", { tag: "@overview" }, () => {
   test("KPIs and index cards show values", async ({ page }) => {
     await open(page, "/overview", "Overview");
