@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 import type { Signal } from "@/lib/model";
 import { istDateTime, money, num } from "@/lib/format";
+import { HORIZON_LABEL, term } from "@/lib/glossary";
 import { Empty, SignalBadge } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
@@ -25,7 +26,7 @@ export default function SignalsClient({ signals }: { signals: Signal[] }) {
     <>
       <PageContext data={{ page: "signals", tab, market, status, shown: rows.length }} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        {seg(tab, setTab, ["All", "Intraday", "Swing", "Longterm"])}
+        {seg(tab, setTab, ["All", "Intraday", "Swing", "Longterm"], HORIZON_LABEL)}
         {seg(market, setMarket, ["All", "IN", "US"], { IN: "India", US: "US" })}
         {seg(status, setStatus, ["Pending", "Executed", "Expired", "All"])}
         <span className="ml-auto text-[11px] text-[var(--muted)]">{rows.length} signals</span>
@@ -33,14 +34,14 @@ export default function SignalsClient({ signals }: { signals: Signal[] }) {
       <div className="card overflow-x-auto">
         {rows.length ? (
           <table className="tbl">
-            <thead><tr><th>Symbol</th><th className="l">Horizon</th><th className="l">Strategy</th><th>Side</th><th>Entry</th><th>Stop</th><th>Target</th><th>R:R</th><th>Confidence</th><th className="l">Status</th><th>Created</th><th /></tr></thead>
+            <thead><tr><th>Symbol</th><th className="l">Horizon</th><th className="l">Strategy</th><th>Side</th><th>Entry</th><th>Stop</th><th>Target</th><th title={term("rr").title}><span className={term("rr").className}>R:R</span></th><th title={term("confidence").title}><span className={term("confidence").className}>Confidence</span></th><th className="l">Status</th><th>Created</th><th /></tr></thead>
             <tbody>
               {rows.map((s) => (
                 <Fragment key={s.id}>
                   <tr className="cursor-pointer" onClick={() => setOpen(open === s.id ? null : s.id)}>
                     <td><Link href={`/stock/${encodeURIComponent(s.ticker)}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
                       <div className="max-w-[160px] truncate text-[11px] text-[var(--muted)]">{s.name}</div></td>
-                    <td className="l">{s.horizon}</td><td className="l text-[var(--muted)]">{s.strategy}</td><td><SignalBadge s={s.side} /></td>
+                    <td className="l">{HORIZON_LABEL[s.horizon] ?? s.horizon}</td><td className="l text-[var(--muted)]">{s.strategy}</td><td><SignalBadge s={s.side} /></td>
                     <td className="num">{money(s.entry, s.currency)}</td><td className="num down">{money(s.stop, s.currency)}</td><td className="num up">{money(s.target, s.currency)}</td>
                     <td className="num">{num(s.rr, 1)}</td>
                     <td><span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-14 rounded bg-[var(--chip)]"><span className="block h-1.5 rounded bg-[var(--accent)]" style={{ width: `${s.confidence}%` }} /></span><span className="num text-[11px]">{s.confidence}%</span></span></td>

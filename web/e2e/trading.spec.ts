@@ -17,6 +17,20 @@ test.describe("signals", { tag: "@signals" }, () => {
   });
 });
 
+// Regression (PR #14): trading terms appeared with no explanation, and "conf." / "Longterm" were abbreviated.
+test.describe("trading terms", { tag: ["@signals", "@overview"] }, () => {
+  test("explain themselves on hover and are spelled out", async ({ page }) => {
+    await open(page, "/signals", "Signals");
+    await expect(page.getByRole("columnheader", { name: "R:R" })).toHaveAttribute("title", /reward/i);
+    await expect(page.getByRole("columnheader", { name: "Confidence" })).toHaveAttribute("title", /not a probability/i);
+    await expect(page.getByRole("button", { name: "Long-term", exact: true })).toBeVisible();
+    await expect(page.getByText("Longterm", { exact: true })).toHaveCount(0);
+    await open(page, "/overview", "Overview");
+    await expect(page.getByText(/^\d+% confidence$/).first()).toBeVisible();
+    await expect(page.getByText(/% conf\.$/)).toHaveCount(0);
+  });
+});
+
 test.describe("trade sizer", { tag: "@trade" }, () => {
   test("sizes from the stop and applies the position cap", async ({ page }) => {
     await open(page, "/trade", "Trade");

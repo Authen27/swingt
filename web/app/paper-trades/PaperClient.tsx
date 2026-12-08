@@ -7,6 +7,7 @@ import { istDateTime, money, num, pct, tone } from "@/lib/format";
 import { Empty, Panel, SignalBadge } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
+import { term } from "@/lib/glossary";
 
 const SCHEDULE = ["08:30 Intraday scan", "10:00", "10:30", "11:30", "12:30", "13:30", "14:30", "14:45 BTST scan", "15:00"];
 
@@ -41,7 +42,7 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
         <Panel title="Morning picks" className="xl:col-span-2" right={
           <div className="flex gap-1.5">
             <button className="btn" disabled={running} onClick={() => run("Intraday")}>Intraday scan</button>
-            <button className="btn" disabled={running} onClick={() => run("BTST")}>BTST scan</button>
+            <button className="btn" disabled={running} onClick={() => run("BTST")} title={term("btst").title}>BTST scan</button>
           </div>}>
           {running ? <p className="py-6 text-center text-xs text-[var(--muted)]"><span className="dot">●</span> Scanning {scan} candidates…</p>
             : picks.length ? (
@@ -67,7 +68,7 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
           {positions.length ? (
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th>Symbol</th><th className="l">Source</th><th>Qty</th><th>Entry</th><th>LTP</th><th>P&L %</th><th>Stop</th><th>Target</th><th className="l">Verdict</th><th>Last check</th></tr></thead>
+                <thead><tr><th>Symbol</th><th className="l">Source</th><th>Qty</th><th>Entry</th><th><span title={term("ltp").title} className={term("ltp").className}>Last price</span></th><th>P&L %</th><th>Stop</th><th>Target</th><th className="l">Verdict</th><th>Last check</th></tr></thead>
                 <tbody>
                   {positions.map((p) => (
                     <tr key={p.ticker}>

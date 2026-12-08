@@ -100,11 +100,11 @@ export function FeedStatus() {
   const { mode } = useShell();
   const { quotes, now, connected } = useContext(LiveCtx);
   if (mode === "demo") {
-    return <span className="hidden rounded border border-[var(--line)] px-1.5 py-0.5 text-[11px] text-[var(--muted)] md:inline" title="Demo mode simulates small price moves every 5 seconds">FEED: SIMULATED</span>;
+    return <span className="hidden rounded border border-[var(--line)] px-1.5 py-0.5 text-[11px] text-[var(--muted)] md:inline" title="Demo mode simulates small price moves every 5 seconds">Prices: simulated</span>;
   }
   const s = feedSummary(quotes, now || Date.now());
   const on = connected && s.live > 0;
-  const text = !connected ? "FEED: CONNECTING" : s.count === 0 ? "FEED: NO DATA" : on ? `FEED: ${s.live} LIVE` : "FEED: IDLE";
+  const text = !connected ? "Prices: connecting" : s.count === 0 ? "Prices: no data" : on ? `Prices: ${s.live} live` : "Prices: idle";
   const title = s.lastAgeS == null ? "No quotes yet. Start the bridge: python -m swingt.live"
     : `${s.count} symbols · last update ${s.lastAgeS}s ago${on ? "" : " · bridge stopped or market closed"}`;
   return (

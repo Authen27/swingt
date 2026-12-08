@@ -6,6 +6,15 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+### Added
+- **Trading terms explained where they appear** (UX audit F7, plan step 10.5, PR #14):
+  - `lib/glossary.ts` gives plain definitions for 14 terms, among them R, R:R, expectancy, last price, BTST, RSI (14), 52-week high, volume vs average, relative strength vs index, trend template, portfolio heat, confidence, score and held. Confidence is described as coming from the rules, not a probability of profit.
+  - Definitions show on hover with a dotted underline, using the native `title` pattern as the owner decided. They cover table headers on Screener, Swing Leaders, Signals, Overview, Journal and Paper Loop, and cards on Portfolio, Journal and the stock page.
+
+### Changed
+- Spelled out "95% conf." → "95% confidence", "Longterm" → "Long-term", "LTP" → "Last price" and "From 52W high" → "From 52-week high" (PR #14).
+- Header: "FEED: SIMULATED" → "Prices: simulated" (LIVE: "Prices: connecting / no data / N live / idle"), and the "PAPER" and "AUTO: OFF" chips are one toggle, "Paper loop: off" (PR #14).
+
 ### Fixed
 - The position sizer read like an order ticket (UX audit F5, plan step 10.4, guardrails 7 and 10, PR #13):
   - The full-width green BUY and red SELL toggle is now a neutral **Long / Short** switch.

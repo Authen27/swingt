@@ -10,6 +10,7 @@ import { tradeStats } from "@/lib/stats";
 import { Empty, Kpi, Panel } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
+import { term } from "@/lib/glossary";
 
 const NOTES = "swingt.journalNotes";
 const MINE = "swingt.myTrades";
@@ -73,7 +74,7 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
         <Kpi label="Avg loss" value={inr(stats?.avgLoss)} cls={stats?.avgLoss != null ? "down" : ""} />
         <Kpi label="Profit factor" value={stats?.profitFactor == null ? "—" : num(stats.profitFactor, 2)} cls={stats?.profitFactor == null ? "" : stats.profitFactor >= 1 ? "up" : "down"}
           sub={stats && stats.profitFactor == null ? "No losing trades yet" : undefined} />
-        <Kpi label="Expectancy" value={stats ? `${num(stats.expectancyR, 2)}R` : "—"} cls={stats ? tone(stats.expectancyR) : ""} />
+        <Kpi label="Expectancy" hint="expectancy" value={stats ? `${num(stats.expectancyR, 2)}R` : "—"} cls={stats ? tone(stats.expectancyR) : ""} />
         <Kpi label="Best trade" value={inr(stats?.best)} cls={stats?.best != null ? "up" : ""} />
         <Kpi label="Worst trade" value={inr(stats?.worst)} cls={stats?.worst != null ? "down" : ""} />
         <Kpi label="Current streak" value={stats ? `${stats.streak.count} ${stats.streak.win ? "W" : "L"}` : "—"} cls={stats ? (stats.streak.win ? "up" : "down") : ""}
@@ -149,7 +150,7 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
         {shown.length ? (
           <div className="max-h-[520px] overflow-auto">
             <table className="tbl">
-              <thead><tr><th>Date</th><th className="l">Symbol</th><th className="l">Strategy</th><th>Entry</th><th>Exit</th><th>Qty</th><th>P&L</th><th>P&L %</th><th>R-multiple</th><th>Held</th><th className="l">Tags</th></tr></thead>
+              <thead><tr><th>Date</th><th className="l">Symbol</th><th className="l">Strategy</th><th>Entry</th><th>Exit</th><th>Qty</th><th>P&L</th><th>P&L %</th><th><span title={term("r").title} className={term("r").className}>R-multiple</span></th><th><span title={term("held").title} className={term("held").className}>Held</span></th><th className="l">Tags</th></tr></thead>
               <tbody>
                 {shown.map((t) => (
                   <tr key={t.id} onClick={() => setDay(t.date)} className="cursor-pointer">
