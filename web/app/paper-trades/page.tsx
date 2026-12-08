@@ -13,7 +13,7 @@ export default async function PaperPage() {
       <PageHeader title="Paper Trade Loop" sub="Morning scan → paper trade → re-analyze every 30 minutes → close. Simulated only: no orders are sent. Aim for 30 days of paper results before trading a strategy yourself." asOf={null} />
       <section className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Open paper P&L" value={money(pnl, "INR", 0)} cls={tone(pnl)} sub={`${pos.length} positions`} />
-        <Kpi label="Paper win rate" value={paper.length ? `${num(paper.filter((t) => t.pnl > 0).length / paper.length * 100, 0)}%` : "—"} sub={`${paper.length} closed`} />
+        <Kpi label="Paper win rate" value={paper.length ? `${num(paper.filter((t) => t.pnl > 0).length / paper.length * 100, 0)}%` : "—"} sub={`${paper.length} closed paper trades`} />
         <Kpi label="Avg R" value={paper.length ? num(paper.reduce((a, t) => a + t.r, 0) / paper.length, 2) : "—"} sub="per closed paper trade" />
         <div className="card p-3.5">
           <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">Paper track record</p>

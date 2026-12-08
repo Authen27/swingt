@@ -15,6 +15,12 @@ export function istToday(now: Date = new Date()): string {
 const parseYm = (ym: string) => { const [y, m] = ym.split("-").map(Number); return { y, m: m - 1 }; };
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
+/** The IST date n whole days before today, e.g. istDaysAgo(1) is yesterday in IST. Stable all day long. */
+export function istDaysAgo(n: number, now: Date = new Date()): string {
+  const [y, m, d] = istToday(now).split("-").map(Number);
+  return iso(Date.UTC(y, m - 1, d) - n * 864e5);
+}
+
 /** "YYYY-MM" shifted by n months. */
 export function addMonths(ym: string, n: number): string {
   const { y, m } = parseYm(ym);

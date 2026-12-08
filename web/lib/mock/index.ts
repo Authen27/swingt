@@ -3,6 +3,7 @@ import type {
   Bar, Briefing, EquityPoint, IndexQuote, JobRun, Market, PaperPosition, Position, Signal, StockRow, Trade,
 } from "../model";
 import { label, score } from "../scoring";
+import { istDaysAgo } from "../dates";
 
 // ------------------------------------------------------------------ PRNG
 function mulberry32(a: number) {
@@ -276,7 +277,7 @@ export function trades(): Trade[] {
   const out: Trade[] = [];
   for (let i = 0; i < 64; i++) {
     const s = list[Math.floor(r() * list.length)];
-    const d = new Date(Date.now() - (i * 2.2 + r() * 2) * 864e5);
+    const daysAgo = Math.round(i * 2.2 + r() * 2); // whole days back from today in IST, so the date holds all day
     const win = r() < 0.54;
     const rr = win ? 0.4 + r() * 2.6 : -(0.3 + r() * 0.9);
     const entry = s.price * (0.8 + r() * 0.3);
@@ -286,7 +287,7 @@ export function trades(): Trade[] {
     const strat = ["55-day breakout", "Pullback to 20-day avg", "Opening range breakout", "BTST momentum"][Math.floor(r() * 4)];
     const tagPool = ["A+ setup", "Followed plan", "Early exit", "Chased entry", "Earnings", "Trend day", "Moved stop"];
     out.push({
-      id: `T${1000 + i}`, date: d.toISOString().slice(0, 10), ticker: s.ticker, name: s.name, market: s.market, strategy: strat,
+      id: `T${1000 + i}`, date: istDaysAgo(daysAgo), ticker: s.ticker, name: s.name, market: s.market, strategy: strat,
       side: "LONG", entry, exit, qty, pnl: toInr((exit - entry) * qty, s.currency), pnlPct: (exit / entry - 1) * 100, r: rr,
       holdDays: strat.startsWith("Opening") ? 0 : 1 + Math.floor(r() * 18),
       tags: [tagPool[Math.floor(r() * tagPool.length)], ...(r() < 0.4 ? [tagPool[Math.floor(r() * tagPool.length)]] : [])].filter((v, k, a) => a.indexOf(v) === k),
@@ -296,14 +297,16 @@ export function trades(): Trade[] {
   return out;
 }
 
-export function equityCurve(days = 90, start = 1_000_000): EquityPoint[] {
+/** Demo equity curve that ends at today's portfolio value, so the chart and the Portfolio figure agree.
+ *  The benchmark starts at the same value as the portfolio. */
+export function equityCurve(days = 90): EquityPoint[] {
   const r = mulberry32(31337);
   const nifty = indexSeries("NIFTY 50").slice(-days).map((b) => b.close);
-  let eq = start;
-  return nifty.map((b, i) => {
-    eq *= 1 + 0.0009 + 0.0075 * gauss(r);
-    return { d: new Date(Date.now() - (days - 1 - i) * 864e5).toISOString().slice(0, 10), equity: eq, bench: (start * b) / nifty[0] };
-  });
+  let eq = 1;
+  const path = nifty.map(() => (eq *= 1 + 0.0009 + 0.0075 * gauss(r)));
+  const end = positions().reduce((a, p) => a + p.valueInr, 0);
+  const start = (end / path.at(-1)!) * path[0];
+  return nifty.map((b, i) => ({ d: istDaysAgo(days - 1 - i), equity: (end * path[i]) / path.at(-1)!, bench: (start * b) / nifty[0] }));
 }
 
 export function jobs(): JobRun[] {
@@ -341,7 +344,7 @@ export function briefing(): Briefing {
       { title: "Action", tone: "action", lines: [
         hot.length ? `Review stops on ${hot.join(", ")} — within 2% of stop.` : "No position within 2% of its stop.",
         `${brk.length} breakout${brk.length === 1 ? "" : "s"} on the watchlist: ${brk.slice(0, 5).join(", ") || "none"}.`] },
-      { title: "Signals", tone: "watch", lines: [`${buys} BUY and ${sells} SELL labels across ${st.length} symbols.`, "Top-ranked by score shown on Picks."] },
+      { title: "Signals", tone: "watch", lines: [`Score labels: ${buys} BUY and ${sells} SELL across ${st.length} symbols. These rank stocks; they are not signals.`, "The top-scored BUY labels are on Picks."] },
       { title: "Risk", tone: heat > 6 ? "block" : "ok", lines: [`Portfolio heat ${heat.toFixed(1)}% of equity (limit 6%).`,
         topCount > 2 ? `${topSector} has ${topCount} open positions (cap 2).` : "No sector above 2 open positions."] },
       { title: "Compliance", tone: "block", lines: ["LRS used this FY: ₹6.2 lakh of USD 250,000 limit.", "US-situs holdings below the estate-tax watch threshold."] },

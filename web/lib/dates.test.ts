@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, istToday, monthGrid, monthLabel } from "./dates";
+import { addMonths, istDaysAgo, istToday, monthGrid, monthLabel } from "./dates";
 
 describe("IST calendar dates", () => {
   it("gives today's date in IST whatever the machine's time zone", () => {
@@ -25,5 +25,12 @@ describe("IST calendar dates", () => {
 
   it("labels a month the same on any server", () => {
     expect(monthLabel("2026-11")).toBe("November 2026");
+  });
+
+  it("counts whole days back from today in IST", () => {
+    const now = new Date("2026-11-23T20:00:00Z"); // already 24 Nov in IST
+    expect(istDaysAgo(0, now)).toBe("2026-11-24");
+    expect(istDaysAgo(3, now)).toBe("2026-11-21");
+    expect(istDaysAgo(24, now)).toBe("2026-10-31");
   });
 });

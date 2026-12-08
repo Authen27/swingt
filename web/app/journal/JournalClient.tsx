@@ -65,7 +65,7 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
     <>
       <PageContext data={{ page: "journal", trades: stats.n, winRate: Math.round(stats.win), profitFactor: Number(stats.pf.toFixed(2)) }} />
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-        <Kpi label="Win rate" value={`${num(stats.win, 1)}%`} sub={`${stats.n} trades`} />
+        <Kpi label="Win rate" value={`${num(stats.win, 1)}%`} sub={`all ${stats.n} closed trades`} />
         <Kpi label="Avg win" value={money(stats.avgW, "INR", 0)} cls="up" />
         <Kpi label="Avg loss" value={money(stats.avgL, "INR", 0)} cls="down" />
         <Kpi label="Profit factor" value={num(stats.pf, 2)} cls={stats.pf >= 1 ? "up" : "down"} />

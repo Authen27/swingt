@@ -328,7 +328,7 @@ Patterns found in `web/` (these decide how each step is built):
   - Tests: a new e2e spec tagged `@shell` at 375 × 812 opens `/more` and follows every `NAV` link (`// Regression (PR #n)`). The smoke lane still opens every page.
   - Done when every page is two taps or fewer from any page on a phone.
 
-- [ ] **10.2 One meaning per number** (audit F2 and F3, severity 3).
+- [x] **10.2 One meaning per number** (PR #11) (audit F2 and F3, severity 3).
   - Seen:
     - The pending-signal counts differ by page. Overview shows 26 pending. Signals shows "Signals today 3 · 38 active" and a list of 26. Briefing shows "22 BUY and 16 SELL labels".
     - Win rate appears three times, over three different sets of trades: all closed trades in the Journal, closed trades over 30 days on Signals, and closed paper trades in Paper Loop.

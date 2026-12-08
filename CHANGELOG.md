@@ -7,6 +7,13 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Fixed
+- The same measure showed different numbers on different pages (UX audit F2 and F3, plan step 10.2, PR #11):
+  - Signals' first card is now **Pending signals**, the same count as Overview, with "new today" and "in total" beneath. "Today" uses the IST date.
+  - Each win rate says what it counts: Journal (all closed trades), Signals (your closed trades, last 30 days) and Paper Loop (closed paper trades).
+  - Briefing calls its BUY and SELL counts score labels and says they are not signals.
+  - The demo equity curves end at the portfolio value; they started at ₹10 lakh before.
+  - Trade's capital is labelled "Planning capital", separate from the portfolio value.
+  - Demo trade dates no longer move by a day between pages: they are whole IST days (`istDaysAgo` in `lib/dates.ts`) instead of the current time minus fractional days, cut in UTC.
 - Phones: 8 of 13 pages had no route, because the bottom bar held 5 pages and there was no menu. The bar is now Overview, Watchlist, Signals, Portfolio and **More**. More opens `/more`, which lists every page in the sidebar's groups, and is the current tab on any page without a tab of its own. The sidebar, bottom bar and More page share one page list (`components/shell/nav.ts`). UX audit finding F1, plan step 10.1 (PR #10).
 
 ## [0.6.0] - 2026-12-07

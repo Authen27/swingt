@@ -74,14 +74,14 @@ export default function TradeClient({ init }: { init: { ticker?: string; entry?:
         </Panel>
 
         <Panel title="Capital & guardrails" className="lg:col-span-2" right={<button className="btn" onClick={() => setEdit(!edit)}>{edit ? "Done" : "Edit"}</button>}>
-          {([["Trading capital", "capital", money(g.capital, g.currency, 0)], ["Risk per trade (%)", "riskPct", `${g.riskPct}%`], ["Max single position (%)", "maxPosPct", `${g.maxPosPct}%`], ["Max portfolio heat (%)", "maxHeatPct", `${g.maxHeatPct}%`]] as const).map(([l, k, v]) => (
+          {([["Planning capital", "capital", money(g.capital, g.currency, 0)], ["Risk per trade (%)", "riskPct", `${g.riskPct}%`], ["Max single position (%)", "maxPosPct", `${g.maxPosPct}%`], ["Max portfolio heat (%)", "maxHeatPct", `${g.maxHeatPct}%`]] as const).map(([l, k, v]) => (
             <div key={k} className="flex items-center justify-between border-b border-[var(--line)] py-2 text-[13px] last:border-0">
               <span className="text-[var(--muted)]">{l}</span>
               {edit ? <input className="input num w-32 text-right" value={g[k]} inputMode="decimal" onChange={(e) => save({ ...g, [k]: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })} />
                 : <span className="num font-medium">{v}</span>}
             </div>
           ))}
-          <p className="mt-3 text-[11px] text-[var(--muted)]">Saved in this browser. Defaults follow the Desk rules: 1% risk per trade, 20% max position, 6% max heat.</p>
+          <p className="mt-3 text-[11px] text-[var(--muted)]">Saved in this browser. Planning capital is the amount you size trades against; it is separate from your current portfolio value. Defaults follow the Desk rules: 1% risk per trade, 20% max position, 6% max heat.</p>
         </Panel>
       </div>
     </>
