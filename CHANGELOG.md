@@ -7,6 +7,12 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Fixed
+- The position sizer read like an order ticket (UX audit F5, plan step 10.4, guardrails 7 and 10, PR #13):
+  - The full-width green BUY and red SELL toggle is now a neutral **Long / Short** switch.
+  - "Max safe quantity" is now "Max quantity at your limits".
+  - A stop on the wrong side shows its own message, for example "For a long trade, the stop must be below the entry (100)."
+  - Placeholders read "e.g. 1450", so they don't look like entered values.
+  - A result offers **Log this trade**, which opens the Journal's form filled in, and **Copy order details**, which copies one line ending "place it yourself with your broker".
 - LIVE mode showed zeros as if they were results (UX audit F4, plan step 10.3, PR #12):
   - Journal: "Win rate 0.0% · Profit factor 0.00" became "—" with "No closed trades yet". The statistics come from a tested `tradeStats`, which also leaves a figure empty when it can't be measured, such as profit factor with no losing trades.
   - Overview: "₹0 · 0 holdings" became "—" with "No positions recorded".

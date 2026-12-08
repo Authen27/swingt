@@ -359,7 +359,7 @@ Patterns found in `web/` (these decide how each step is built):
     - `LIVE_EMPTY` stays only where no page-specific text fits.
   - Tests: vitest for the "no data versus zero" helper. e2e can't cover LIVE yet (the LIVE-mode e2e follow-up in 8.4 still stands), so the copy is checked by reading the page.
 
-- [ ] **10.4 The position sizer reads as a calculator** (audit F5, severity 3; guardrails 7 and 10).
+- [x] **10.4 The position sizer reads as a calculator** (PR #13) (audit F5, severity 3; guardrails 7 and 10).
   - Seen:
     - a full-width green BUY and red SELL toggle that looks like order buttons;
     - the result is labelled "Max safe quantity";

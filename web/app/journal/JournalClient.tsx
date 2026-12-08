@@ -28,6 +28,14 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
   const [form, setForm] = useState({ ticker: "", strategy: "55-day breakout", entry: "", exit: "", qty: "", stop: "", date: istToday(), tags: "", notes: "" });
 
   useEffect(() => { try { setNotes(JSON.parse(localStorage.getItem(NOTES) ?? "{}")); setMine(JSON.parse(localStorage.getItem(MINE) ?? "[]")); } catch {} }, []);
+  // Trade's "Log this trade" opens the form filled in: /journal?log=1&ticker=…&entry=…&stop=…&qty=…
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("log") !== "1") return;
+    const v = (k: string) => (q.get(k) ?? "").slice(0, 24);
+    setForm((f) => ({ ...f, ticker: v("ticker").toUpperCase(), entry: v("entry"), stop: v("stop"), qty: v("qty") }));
+    setAdding(true);
+  }, []);
   useEffect(() => { setDraft(notes[day] ?? ""); setSaved(false); }, [day, notes]);
 
   const trades = useMemo(() => [...mine, ...seed].sort((a, b) => b.date.localeCompare(a.date)), [mine, seed]);
