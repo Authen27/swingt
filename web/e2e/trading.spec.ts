@@ -23,16 +23,51 @@ test.describe("trade sizer", { tag: "@trade" }, () => {
     await page.getByLabel("Entry").fill("1450");
     await page.getByLabel("Stop-loss").fill("1390");
     // ₹10,00,000 capital, 1% risk → 166 by risk; 20% cap → 137 by position cap.
-    const qty = page.locator("p", { hasText: "Max safe quantity" }).locator("xpath=following-sibling::p");
+    const qty = page.locator("p", { hasText: "Max quantity at your limits" }).locator("xpath=following-sibling::p");
     await expect(qty).toHaveText("137");
     await expect(page.getByText("Capped by the 20% single-position limit.")).toBeVisible();
   });
 
-  test("rejects a stop above entry for a BUY", async ({ page }) => {
+  // Regression (PR #13): a full-width green BUY / red SELL toggle read as order buttons, the result promised a
+  // "safe" quantity, a wrong-side stop only repeated the general hint, and a result had no next step.
+  test("is a Long / Short calculator, not an order ticket", async ({ page }) => {
+    await open(page, "/trade", "Trade");
+    const side = page.getByRole("group", { name: "Trade direction" });
+    await expect(side.getByRole("button", { name: "Long" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^(BUY|SELL)$/ })).toHaveCount(0);
+    await expect(page.getByText(/safe quantity/i)).toHaveCount(0);
+    await expect(page.getByLabel("Entry")).toHaveAttribute("placeholder", "e.g. 1450");
+  });
+
+  test("says which side the stop must be on", async ({ page }) => {
     await open(page, "/trade", "Trade");
     await page.getByLabel("Entry").fill("100");
     await page.getByLabel("Stop-loss").fill("110");
-    await expect(page.getByText(/Enter a positive entry and a stop-loss below it/)).toBeVisible();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText("For a long trade, the stop must be below the entry (100).");
+    await page.getByRole("group", { name: "Trade direction" }).getByRole("button", { name: "Short" }).click();
+    await page.getByLabel("Stop-loss").fill("90");
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText("For a short trade, the stop must be above the entry (100).");
+  });
+
+  test("offers to log the trade or copy its details", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await open(page, "/trade", "Trade");
+    await page.getByLabel("Symbol").fill("RELIANCE");
+    await page.getByLabel("Entry").fill("1450");
+    await page.getByLabel("Stop-loss").fill("1390");
+    await page.getByRole("button", { name: "Copy order details" }).click();
+    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain("Long RELIANCE");
+    expect(copied).toContain("Qty 137");
+    expect(copied).toContain("place it yourself with your broker");
+
+    await page.getByRole("link", { name: "Log this trade" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Trade Journal" })).toBeVisible();
+    await expect(page.getByLabel("Symbol")).toHaveValue("RELIANCE");
+    await expect(page.getByLabel("Entry")).toHaveValue("1450");
+    await expect(page.getByLabel("Initial stop")).toHaveValue("1390");
+    await expect(page.getByLabel("Qty")).toHaveValue("137");
   });
 });
 

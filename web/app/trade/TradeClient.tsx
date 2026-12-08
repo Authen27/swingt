@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { money, num } from "@/lib/format";
 import { Panel } from "@/components/kit";
@@ -12,7 +13,8 @@ const DEF: G = { capital: 1_000_000, riskPct: 1, maxPosPct: 20, maxHeatPct: 6, c
 export default function TradeClient({ init }: { init: { ticker?: string; entry?: string; stop?: string } }) {
   const [g, setG] = useState<G>(DEF);
   const [edit, setEdit] = useState(false);
-  const [side, setSide] = useState<"BUY" | "SELL">("BUY");
+  const [side, setSide] = useState<"LONG" | "SHORT">("LONG");
+  const [copied, setCopied] = useState(false);
   const [ticker, setTicker] = useState(init.ticker ?? "");
   const [entry, setEntry] = useState(init.entry ?? "");
   const [stop, setStop] = useState(init.stop ?? "");
@@ -22,12 +24,21 @@ export default function TradeClient({ init }: { init: { ticker?: string; entry?:
 
   const r = useMemo(() => {
     const e = Number(entry), s = Number(stop), k = Number(rr) || 2.5;
-    if (!(e > 0 && s > 0) || e === s || (side === "BUY" ? s > e : s < e)) return null;
+    if (!(e > 0 && s > 0) || e === s || (side === "LONG" ? s > e : s < e)) return null;
     const per = Math.abs(e - s), riskAmt = g.capital * g.riskPct / 100;
     const byRisk = Math.floor(riskAmt / per), byCap = Math.floor(g.capital * g.maxPosPct / 100 / e);
     const qty = Math.max(0, Math.min(byRisk, byCap));
-    return { qty, byRisk, byCap, per, risk: qty * per, value: qty * e, pct: qty * e / g.capital * 100, target: side === "BUY" ? e + per * k : e - per * k, stopPct: per / e * 100, k };
+    return { qty, byRisk, byCap, per, risk: qty * per, value: qty * e, pct: qty * e / g.capital * 100, target: side === "LONG" ? e + per * k : e - per * k, stopPct: per / e * 100, k };
   }, [entry, stop, rr, side, g]);
+
+  // A stop on the wrong side of the entry gets its own message, not the general hint.
+  const e = Number(entry), s = Number(stop);
+  const stopError = e > 0 && s > 0 && (side === "LONG" ? s >= e : s <= e)
+    ? `For a ${side === "LONG" ? "long" : "short"} trade, the stop must be ${side === "LONG" ? "below" : "above"} the entry (${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(e)}).`
+    : null;
+  const details = r ? `${side === "LONG" ? "Long" : "Short"} ${ticker || "symbol"} · Qty ${r.qty} · Entry ${money(e, g.currency)} · Stop ${money(s, g.currency)} · Target ${money(r.target, g.currency)} — swingT doesn't place orders; place it yourself with your broker.` : "";
+  const copy = async () => { try { await navigator.clipboard.writeText(details); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} };
+  const logHref = r ? `/journal?${new URLSearchParams({ log: "1", ticker, entry, stop, qty: String(r.qty) })}` : "/journal";
 
   const field = (label: string, v: string, set: (s: string) => void, ph = "") => (
     <label className="block text-xs"><span className="text-[var(--muted)]">{label}</span>
@@ -39,22 +50,29 @@ export default function TradeClient({ init }: { init: { ticker?: string; entry?:
       <PageContext data={{ page: "trade", ticker: ticker || undefined, entry, stop }} />
       <div className="grid gap-3 lg:grid-cols-5">
         <Panel title="Position sizer" className="lg:col-span-3">
-          <div className="mb-3 flex overflow-hidden rounded-md border border-[var(--line)] text-xs font-semibold" role="group" aria-label="Side">
-            {(["BUY", "SELL"] as const).map((s) => (
-              <button key={s} onClick={() => setSide(s)} className={`flex-1 py-2 ${side === s ? (s === "BUY" ? "bg-[var(--up)] text-white" : "bg-[var(--down)] text-white") : "text-[var(--muted)]"}`}>{s}</button>
+          {/* A neutral direction switch, written like the header's DEMO/LIVE toggle: this is a calculator, not an order ticket. */}
+          <div className="mb-3 inline-flex overflow-hidden rounded-md border border-[var(--line)] text-xs font-semibold" role="group" aria-label="Trade direction">
+            {(["LONG", "SHORT"] as const).map((v) => (
+              <button key={v} onClick={() => setSide(v)} aria-pressed={side === v}
+                className={`px-4 py-1.5 ${side === v ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`}>
+                {v === "LONG" ? "Long" : "Short"}
+              </button>
             ))}
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <label className="block text-xs"><span className="text-[var(--muted)]">Symbol</span>
-              <input value={ticker} onChange={(e) => setTicker(e.target.value.toUpperCase())} className="input mt-1 w-full" placeholder="RELIANCE" /></label>
-            {field("Entry", entry, setEntry, "1450.00")}
-            {field("Stop-loss", stop, setStop, "1390.00")}
-            {field("Reward : risk", rr, setRr, "2.5")}
+              <input value={ticker} onChange={(e) => setTicker(e.target.value.toUpperCase())} className="input mt-1 w-full" placeholder="e.g. RELIANCE" /></label>
+            {field("Entry", entry, setEntry, "e.g. 1450")}
+            <div>
+              {field("Stop-loss", stop, setStop, side === "LONG" ? "e.g. 1390" : "e.g. 1510")}
+              {stopError && <p role="alert" className="mt-1 text-[11px] text-[var(--down)]">{stopError}</p>}
+            </div>
+            {field("Reward : risk", rr, setRr, "e.g. 2.5")}
           </div>
           {r ? (
             <div className="mt-4">
               <div className="grid grid-cols-3 gap-3 rounded-lg bg-[var(--panel2)] p-4 text-center">
-                <div><p className="text-[11px] text-[var(--muted)]">Max safe quantity</p><p className="num text-2xl font-semibold">{num(r.qty, 0)}</p></div>
+                <div><p className="text-[11px] text-[var(--muted)]">Max quantity at your limits</p><p className="num text-2xl font-semibold">{num(r.qty, 0)}</p></div>
                 <div><p className="text-[11px] text-[var(--muted)]">Loss if stopped</p><p className="num text-2xl font-semibold down">{money(r.risk, g.currency, 0)}</p></div>
                 <div><p className="text-[11px] text-[var(--muted)]">Position value</p><p className="num text-2xl font-semibold">{money(r.value, g.currency, 0)}</p></div>
               </div>
@@ -65,11 +83,13 @@ export default function TradeClient({ init }: { init: { ticker?: string; entry?:
                 ))}
               </dl>
               {r.byCap < r.byRisk && <p className="mt-2 text-xs text-[var(--warn)]">Capped by the {g.maxPosPct}% single-position limit.</p>}
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link href={logHref} className="btn">Log this trade</Link>
+                <button className="btn" onClick={copy}>{copied ? "Copied" : "Copy order details"}</button>
                 {ticker && <AskButton prompt={`Analyze ${ticker}`} agent="risk" label="Sanity-check with Risk Manager" />}
               </div>
             </div>
-          ) : <p className="mt-4 text-[13px] text-[var(--muted)]">Enter a positive entry and a stop-loss {side === "BUY" ? "below" : "above"} it to see your maximum safe quantity.</p>}
+          ) : !stopError && <p className="mt-4 text-[13px] text-[var(--muted)]">Enter an entry and a stop-loss {side === "LONG" ? "below" : "above"} it to see the most you can hold within your limits.</p>}
           <p className="mt-4 rounded-md border border-[var(--line)] p-2.5 text-[11px] text-[var(--muted)]">swingT does not place orders. Place them yourself with your broker (Upstox for NSE/BSE; your US broker for US stocks), then log the trade in the Journal.</p>
         </Panel>
 
