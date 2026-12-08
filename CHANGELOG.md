@@ -7,6 +7,13 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Fixed
+- LIVE mode showed zeros as if they were results (UX audit F4, plan step 10.3, PR #12):
+  - Journal: "Win rate 0.0% · Profit factor 0.00" became "—" with "No closed trades yet". The statistics come from a tested `tradeStats`, which also leaves a figure empty when it can't be measured, such as profit factor with no losing trades.
+  - Overview: "₹0 · 0 holdings" became "—" with "No positions recorded".
+  - Paper Loop: no longer shows a made-up "Day 18 / 30" with no paper data.
+  - Portfolio: says live position tracking isn't connected yet and links to the Journal.
+  - The generic message no longer tells the owner to "run the worker jobs".
+  - `Empty` accepts one optional action link.
 - The same measure showed different numbers on different pages (UX audit F2 and F3, plan step 10.2, PR #11):
   - Signals' first card is now **Pending signals**, the same count as Overview, with "new today" and "in total" beneath. "Today" uses the IST date.
   - Each win rate says what it counts: Journal (all closed trades), Signals (your closed trades, last 30 days) and Paper Loop (closed paper trades).

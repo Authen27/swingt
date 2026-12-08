@@ -1,7 +1,7 @@
 import Link from "next/link";
 import * as repo from "@/lib/repo";
 import { money, num, pct, tone } from "@/lib/format";
-import { Empty, Kpi, LIVE_EMPTY, PageHeader, Panel } from "@/components/kit";
+import { Empty, Kpi, NO_POSITIONS, PageHeader, Panel } from "@/components/kit";
 import { Donut, EquityChart } from "@/components/charts/Charts";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
@@ -21,7 +21,7 @@ export default async function PortfolioPage() {
       <PageContext data={{ page: "portfolio", positions: pos.length, heat: Number(heat.toFixed(1)) }} />
       <PageHeader title="Portfolio" sub="Open positions, allocation and performance against the benchmark (values in ₹)." asOf={null}
         right={<AskButton prompt="Check my portfolio heat" agent="risk" label="Risk check" />} />
-      {!pos.length ? <div className="card"><Empty>{LIVE_EMPTY}</Empty></div> : (<>
+      {!pos.length ? <div className="card"><Empty action={{ href: "/journal", label: "Open the Journal" }}>{NO_POSITIONS}</Empty></div> : (<>
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi label="Total value" value={money(total, "INR", 0)} spark={eq.map((e) => e.equity)} />
           <Kpi label="Day P&L" value={money(day, "INR", 0)} cls={tone(day)} sub={pct(day / total * 100, 2)} />

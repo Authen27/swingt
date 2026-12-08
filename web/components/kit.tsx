@@ -1,4 +1,5 @@
 /** Small presentational pieces shared by server and client components (no hooks). */
+import Link from "next/link";
 import type { SignalSide } from "@/lib/model";
 import { istDateTime } from "@/lib/format";
 
@@ -64,11 +65,21 @@ export function Panel({ title, right, children, className = "", pad = true }: { 
   );
 }
 
-export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="px-4 py-10 text-center text-[13px] text-[var(--muted)]">{children}</div>;
+/** An empty state: what's missing and why, and at most one next step. */
+export function Empty({ children, action }: { children: React.ReactNode; action?: { href: string; label: string } }) {
+  return (
+    <div className="px-4 py-10 text-center text-[13px] text-[var(--muted)]">
+      <p>{children}</p>
+      {action && <Link href={action.href} className="btn mt-3 inline-flex">{action.label}</Link>}
+    </div>
+  );
 }
 
-export const LIVE_EMPTY = "No live data for this view yet. Switch the header to DEMO, or run the worker jobs to load data.";
+/** Market pages with no rows in LIVE: the daily data run hasn't loaded anything yet. */
+export const LIVE_EMPTY = "No market data yet. Prices and scores load after the daily data run. Switch the header to DEMO to explore with sample data.";
+
+/** Pages that need positions, which LIVE doesn't track yet. */
+export const NO_POSITIONS = "No open positions recorded. Live position tracking isn't connected yet; trades you log in the Journal build your statistics.";
 
 export function ScoreBar({ v }: { v: number }) {
   const c = v >= 66 ? "var(--up)" : v <= 36 ? "var(--down)" : "var(--warn)";
