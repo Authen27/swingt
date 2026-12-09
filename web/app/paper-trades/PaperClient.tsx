@@ -30,11 +30,11 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
     <>
       <PageContext data={{ page: "paper", open: positions.map((p) => p.ticker) }} />
       <Panel title="Today's loop" right={<span className="text-[11px] text-[var(--muted)]">IST · simulated, no orders sent</span>}>
-        <ol className="flex flex-wrap gap-1.5">
+        <ol className="flex flex-wrap gap-x-4 gap-y-1">
           {SCHEDULE.map((s) => {
             const [h, m] = s.slice(0, 5).split(":").map(Number);
             const past = h * 60 + m <= nowMin;
-            return <li key={s} className={`rounded-full border px-2.5 py-0.5 text-[11px] ${past ? "border-[var(--up)] text-[var(--up)]" : "border-[var(--line)] text-[var(--muted)]"}`}>{past ? "✓ " : ""}{s.length > 5 ? s : `${s} re-check`}</li>;
+            return <li key={s} className={`text-[11px] ${past ? "text-[var(--up)]" : "text-[var(--muted)]"}`}>{past ? "✓ " : ""}{s.length > 5 ? s : `${s} re-check`}</li>;
           })}
         </ol>
       </Panel>

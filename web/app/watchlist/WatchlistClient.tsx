@@ -34,7 +34,7 @@ export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
     <>
       <PageContext data={{ page: "watchlist", tickers: list }} />
       <form onSubmit={submit} className="card mb-3 flex flex-wrap items-center gap-2 p-3">
-        <input list="sym" value={add} onChange={(e) => setAdd(e.target.value.toUpperCase())} placeholder="Add symbol (e.g. INFY)" className="input w-56" aria-describedby="sym-hint" />
+        <input list="sym" value={add} onChange={(e) => setAdd(e.target.value.toUpperCase())} placeholder="Add symbol (e.g. INFY)" aria-label="Symbol to add" className="input w-56" aria-describedby="sym-hint" />
         <datalist id="sym">{options.map((o) => <option key={o.ticker} value={o.ticker}>{o.name}</option>)}</datalist>
         <button type="submit" className="btn btn-primary" disabled={!known || dup}>Add symbol</button>
         <span id="sym-hint" className="text-[11px] text-[var(--muted)]" aria-live="polite">{hint}</span>

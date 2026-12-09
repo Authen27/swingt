@@ -97,7 +97,7 @@ export default function TradeClient({ init }: { init: { ticker?: string; entry?:
           {([["Planning capital", "capital", money(g.capital, g.currency, 0)], ["Risk per trade (%)", "riskPct", `${g.riskPct}%`], ["Max single position (%)", "maxPosPct", `${g.maxPosPct}%`], ["Max portfolio heat (%)", "maxHeatPct", `${g.maxHeatPct}%`]] as const).map(([l, k, v]) => (
             <div key={k} className="flex items-center justify-between border-b border-[var(--line)] py-2 text-[13px] last:border-0">
               <span className="text-[var(--muted)]">{l}</span>
-              {edit ? <input className="input num w-32 text-right" value={g[k]} inputMode="decimal" onChange={(e) => save({ ...g, [k]: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })} />
+              {edit ? <input aria-label={l} className="input num w-32 text-right" value={g[k]} inputMode="decimal" onChange={(e) => save({ ...g, [k]: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })} />
                 : <span className="num font-medium">{v}</span>}
             </div>
           ))}

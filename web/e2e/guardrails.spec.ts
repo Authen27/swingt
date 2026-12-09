@@ -22,6 +22,29 @@ for (const [p, h] of PAGES) {
   });
 }
 
+/** Every page, for the control-name check (WCAG 4.1.2; audit F8). */
+const ALL: [string, string][] = [...PAGES, ["/research", "Research"], ["/swing-picks", "Swing Leaders"], ["/system", "System"], ["/more", "More"], ["/stock/TCS", "Tata Consultancy Services"]];
+
+for (const [p, h] of ALL) {
+  // Regression (PR #17): icon buttons, the screener search and several inputs had no name a screen reader could say.
+  test(`${p}: every control has a name`, { tag: "@guardrail" }, async ({ page }) => {
+    await open(page, p, h);
+    await page.getByRole("button", { name: /Ask agent/ }).first().click(); // the agent panel's controls count too
+    const unnamed = await page.locator("button, select, input:not([type=hidden]), textarea").evaluateAll((els) =>
+      els.filter((el) => {
+        const e = el as HTMLElement;
+        if (!e.offsetParent && getComputedStyle(e).position !== "fixed") return false; // not rendered
+        const by = e.getAttribute("aria-labelledby");
+        const labelled = by ? by.split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join("") : "";
+        const labels = "labels" in e ? Array.from((e as HTMLInputElement).labels ?? []).map((l) => l.textContent ?? "").join("") : "";
+        const text = e.tagName === "BUTTON" ? e.textContent ?? "" : "";
+        // A title or placeholder alone is not a name here: neither is reliably read out.
+        return !`${e.getAttribute("aria-label") ?? ""}${labelled}${labels}${text}`.trim();
+      }).map((e) => e.outerHTML.slice(0, 140)));
+    expect(unnamed, "controls without a name").toEqual([]);
+  });
+}
+
 test("trade page says the app never places orders", { tag: ["@guardrail", "@trade"] }, async ({ page }) => {
   await open(page, "/trade", "Trade");
   await expect(page.getByText(/swingT does not place orders/)).toBeVisible();

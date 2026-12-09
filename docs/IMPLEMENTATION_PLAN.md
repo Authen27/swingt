@@ -437,7 +437,7 @@ Patterns found in `web/` on 2026-12-09 (these decide how each step is built):
     - `@shell`: every nav page's `<title>` contains its nav label.
     - `@stock`: arriving from Watchlist shows "← Watchlist".
 
-- [ ] **11.2 Every control has a name** (audit F8, severity 2).
+- [x] **11.2 Every control has a name** (PR #17) (audit F8, severity 2).
   - Build:
     - Screener's filters get visible labels (Market, Sector, Signal, Setup), using the Journal and Trade `<label>` pattern.
     - Each Signals button group gets a visible name ("Horizon", "Side", "Status"), and the group gets `role="group"` with an `aria-label`, as the Trade direction switch has.
