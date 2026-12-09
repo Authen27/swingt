@@ -504,6 +504,23 @@ Owner decisions (2026-12-09):
 - Q2: the colour-blind-safe palette is a header setting, kept in a cookie; values and signs show everywhere regardless.
 - Q3: write a short `DESIGN.md` with the 4-size type scale (12 / 13 / 14 / 20) in `@theme`, with a 12 px floor.
 
+## Phase 12 — Owner requests (one PR per step)
+
+- [x] **12.1 Draw reference lines on a stock's chart** (owner request 2026-12-09, PR #19).
+  - Where: the price chart on the stock page, which the Screener, Signals and other lists open. The Screener table itself has no chart.
+  - Build:
+    - Draw tools above the chart: Horizontal line (click to place at a price), Vertical line (at a session), Trend line (click two points). Esc cancels.
+    - Lines can be dragged: horizontal up and down, vertical sideways, a trend line as a whole or by either end. Dates snap to trading days. Arrow keys nudge a focused line.
+    - A list under the chart edits each line's exact price or date, a note ("Support") and a colour, or deletes it.
+    - Drawn in a Recharts z-index layer above the chart's own reference lines, so they never swallow clicks.
+    - Saved per symbol (the same list for TCS and TCS.NS) in this browser, through `lib/drawings.ts`, which drops malformed saved data.
+  - Not yet: saving in the database so lines follow the owner across devices. It needs the app's first database-write path, which the Journal's open-trade fix needs too, so both are planned together (12.2).
+  - Tests: vitest for `lib/drawings.ts`; e2e `@drawings` places, notes, reloads, drags and deletes lines, draws vertical and trend lines, and keeps lines per symbol.
+
+- [ ] **12.2 Log open trades and keep the owner's data in the database** (found 2026-12-09).
+  - Seen: the Journal's Add silently does nothing without an exit price, so an open trade can't be logged. Logged trades and chart lines live in one browser only. Nothing tracks open positions, though PRD R26–R27 ask for it and `swing_positions` (owner-write RLS) exists unused.
+  - Waiting on the owner's choice: store in the database (recommended) or a browser-only quick fix.
+
 ## Effort and order of risk
 
 | Phase | Sessions | Biggest risk | Kill-switch |
