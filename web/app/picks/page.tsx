@@ -1,9 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import * as repo from "@/lib/repo";
 import { stockDetail } from "@/lib/repo";
 import { big, money, num, pct, tone } from "@/lib/format";
 import { Empty, LIVE_EMPTY, PageHeader, ScoreBar, SignalBadge, Spark } from "@/components/kit";
 import AskButton from "@/components/AskButton";
+import { stockHref } from "@/lib/links";
+
+export const metadata: Metadata = { title: "Picks" };
 
 export default async function PicksPage() {
   const [rows, sig] = await Promise.all([repo.stocks(), repo.signals()]);
@@ -11,7 +15,7 @@ export default async function PicksPage() {
   const sparks = await Promise.all(picks.map(async (p) => (await stockDetail(p.ticker)).bars.slice(-60).map((b) => b.close)));
   return (
     <>
-      <PageHeader title="Picks" sub="Highest composite scores with a BUY label, India and US. Ranked daily." asOf={null}
+      <PageHeader title="Picks" sub="Only the highest-scored stocks with a BUY label, India and US, ranked once a day. A shortlist, not a set of entries." asOf={null}
         right={<AskButton prompt="Show top picks" label="Explain the ranking" />} />
       {picks.length ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -22,7 +26,7 @@ export default async function PicksPage() {
                 <div className="flex items-start justify-between">
                   <div>
                     <p className="text-[11px] text-[var(--muted)]">#{i + 1} · {p.market === "IN" ? "India" : "US"} · {p.sector}</p>
-                    <Link href={`/stock/${encodeURIComponent(p.ticker)}`} className="text-base font-semibold hover:text-[var(--accent)]">{p.ticker}</Link>
+                    <Link href={stockHref(p.ticker, "picks")} className="text-base font-semibold hover:text-[var(--accent)]">{p.ticker}</Link>
                     <p className="text-xs text-[var(--muted)]">{p.name}</p>
                   </div>
                   <div className="text-right"><SignalBadge s="BUY" /><div className="mt-1"><ScoreBar v={p.score} /></div></div>

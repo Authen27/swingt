@@ -8,6 +8,7 @@ import { label as L } from "@/lib/labels";
 import { term, type Term } from "@/lib/glossary";
 import { ScoreBar, SignalBadge, Empty } from "@/components/kit";
 import AskButton from "@/components/AskButton";
+import { stockHref } from "@/lib/links";
 import { LiveChange, LivePrice } from "@/components/live/LiveQuotes";
 
 type Key = keyof StockRow;
@@ -46,8 +47,8 @@ export const VIEWS: Record<string, (keyof typeof COLS)[]> = {
   Fundamental: ["price", "mcap", "pe", "pb", "roe", "opm", "revGrowth", "epsGrowth", "de", "divYield", "signal"],
 };
 
-export default function StockTable({ rows, view = "Overview", cols, initialSort = "score", pageSize = 50, ask = true }:
-  { rows: StockRow[]; view?: string; cols?: (keyof typeof COLS)[]; initialSort?: Key; pageSize?: number; ask?: boolean }) {
+export default function StockTable({ rows, view = "Overview", cols, initialSort = "score", pageSize = 50, ask = true, from = "screener" }:
+  { rows: StockRow[]; view?: string; cols?: (keyof typeof COLS)[]; initialSort?: Key; pageSize?: number; ask?: boolean; /** Page the stock links return to. */ from?: string }) {
   const [sort, setSort] = useState<{ k: Key; dir: 1 | -1 }>({ k: initialSort, dir: -1 });
   const [page, setPage] = useState(0);
   const columns = (cols ?? VIEWS[view] ?? VIEWS.Overview).map((k) => COLS[k]);
@@ -79,7 +80,7 @@ export default function StockTable({ rows, view = "Overview", cols, initialSort 
             {shown.map((r) => (
               <tr key={r.ticker}>
                 <td>
-                  <Link href={`/stock/${encodeURIComponent(r.ticker)}`} className="font-medium hover:text-[var(--accent)]">{r.ticker}</Link>
+                  <Link href={stockHref(r.ticker, from)} className="font-medium hover:text-[var(--accent)]">{r.ticker}</Link>
                   <span className="ml-1.5 rounded bg-[var(--chip)] px-1 text-[10px] text-[var(--muted)]">{r.market}</span>
                   <div className="max-w-[200px] truncate text-[11px] text-[var(--muted)]">{r.name} · {r.sector}</div>
                 </td>

@@ -11,6 +11,7 @@ import { Empty, Kpi, Panel } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
 import { term } from "@/lib/glossary";
+import { stockHref } from "@/lib/links";
 
 const NOTES = "swingt.journalNotes";
 const MINE = "swingt.myTrades";
@@ -155,7 +156,7 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
                 {shown.map((t) => (
                   <tr key={t.id} onClick={() => setDay(t.date)} className="cursor-pointer">
                     <td className="num text-[var(--muted)]">{t.date}</td>
-                    <td className="l"><Link href={`/stock/${encodeURIComponent(t.ticker)}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link></td>
+                    <td className="l"><Link href={stockHref(t.ticker, "journal")} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link></td>
                     <td className="l text-[var(--muted)]">{t.strategy}</td><td className="num">{money(t.entry, t.currency)}</td><td className="num">{money(t.exit, t.currency)}</td><td className="num">{num(t.qty, 0)}</td>
                     <td className={`num ${tone(t.pnl)}`}>{money(t.pnl, "INR", 0)}</td><td className={`num ${tone(t.pnlPct)}`}>{pct(t.pnlPct)}</td>
                     <td className={`num font-medium ${tone(t.r)}`}>{num(t.r, 2)}R</td><td className="num">{t.holdDays}d</td>

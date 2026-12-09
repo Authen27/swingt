@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader, Panel } from "@/components/kit";
 import Icon from "@/components/shell/Icon";
 import { NAV } from "@/components/shell/nav";
+
+export const metadata: Metadata = { title: "More" };
 
 /** Every page in one list, grouped as in the sidebar. The phone bottom bar's More tab opens it. */
 export default function MorePage() {

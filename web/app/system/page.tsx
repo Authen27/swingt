@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import * as repo from "@/lib/repo";
 import { getMode } from "@/lib/mode";
 import { istDateTime, num } from "@/lib/format";
 import { Empty, Kpi, PageHeader, Panel } from "@/components/kit";
 import pkg from "@/package.json"; // server component: only the version string reaches the page
+
+export const metadata: Metadata = { title: "System" };
 
 export default async function SystemPage() {
   const [jobs, mode, rows] = await Promise.all([repo.jobs(), getMode(), repo.stocks()]);

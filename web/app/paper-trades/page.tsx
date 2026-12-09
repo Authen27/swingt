@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import * as repo from "@/lib/repo";
 import { money, num, tone } from "@/lib/format";
 import { Kpi, PageHeader } from "@/components/kit";
 import PaperClient from "./PaperClient";
+
+export const metadata: Metadata = { title: "Paper Loop" };
 
 export default async function PaperPage() {
   const [pos, rows, tr] = await Promise.all([repo.paperPositions(), repo.stocks(), repo.trades()]);
@@ -11,7 +14,7 @@ export default async function PaperPage() {
   const day = started ? 18 : 0; // demo track record; nothing to count until the loop has run
   return (
     <>
-      <PageHeader title="Paper Trade Loop" sub="Morning scan → paper trade → re-analyze every 30 minutes → close. Simulated only: no orders are sent. Aim for 30 days of paper results before trading a strategy yourself." asOf={null} />
+      <PageHeader title="Paper Loop" sub="Morning scan → paper trade → re-analyze every 30 minutes → close. Simulated only: no orders are sent. Aim for 30 days of paper results before trading a strategy yourself." asOf={null} />
       <section className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Open paper P&L" value={pos.length ? money(pnl, "INR", 0) : "—"} cls={pos.length ? tone(pnl) : ""} sub={pos.length ? `${pos.length} positions` : "No open paper positions"} />
         <Kpi label="Paper win rate" value={paper.length ? `${num(paper.filter((t) => t.pnl > 0).length / paper.length * 100, 0)}%` : "—"} sub={paper.length ? `${paper.length} closed paper trades` : "No closed paper trades yet"} />

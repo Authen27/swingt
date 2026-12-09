@@ -8,6 +8,7 @@ import { HORIZON_LABEL, term } from "@/lib/glossary";
 import { Empty, SignalBadge } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
+import { stockHref } from "@/lib/links";
 
 export default function SignalsClient({ signals }: { signals: Signal[] }) {
   const [tab, setTab] = useState<"All" | Signal["horizon"]>("All");
@@ -39,7 +40,7 @@ export default function SignalsClient({ signals }: { signals: Signal[] }) {
               {rows.map((s) => (
                 <Fragment key={s.id}>
                   <tr className="cursor-pointer" onClick={() => setOpen(open === s.id ? null : s.id)}>
-                    <td><Link href={`/stock/${encodeURIComponent(s.ticker)}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
+                    <td><Link href={stockHref(s.ticker, "signals")} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
                       <div className="max-w-[160px] truncate text-[11px] text-[var(--muted)]">{s.name}</div></td>
                     <td className="l">{HORIZON_LABEL[s.horizon] ?? s.horizon}</td><td className="l text-[var(--muted)]">{s.strategy}</td><td><SignalBadge s={s.side} /></td>
                     <td className="num">{money(s.entry, s.currency)}</td><td className="num down">{money(s.stop, s.currency)}</td><td className="num up">{money(s.target, s.currency)}</td>

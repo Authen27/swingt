@@ -1,9 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import * as repo from "@/lib/repo";
 import { num, pct, tone } from "@/lib/format";
 import { Empty, LIVE_EMPTY, PageHeader, Panel } from "@/components/kit";
 import { BarsH } from "@/components/charts/Charts";
 import AskButton from "@/components/AskButton";
+import { stockHref } from "@/lib/links";
+
+export const metadata: Metadata = { title: "Research" };
 
 const heat = (v: number) => {
   const a = Math.min(1, Math.abs(v) / 3);
@@ -28,7 +32,7 @@ export default async function ResearchPage() {
         <Panel title="Heatmap — today's change" className="xl:col-span-3">
           <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 lg:grid-cols-7">
             {[...rows].sort((a, b) => (b.mcap ?? 0) - (a.mcap ?? 0)).map((r) => (
-              <Link key={r.ticker} href={`/stock/${encodeURIComponent(r.ticker)}`} style={{ background: heat(r.chgPct) }}
+              <Link key={r.ticker} href={stockHref(r.ticker, "research")} style={{ background: heat(r.chgPct) }}
                 className="rounded px-1.5 py-2 text-center hover:ring-2 hover:ring-[var(--accent)]" title={`${r.name} ${pct(r.chgPct, 2)}`}>
                 <p className="truncate text-[11px] font-semibold">{r.ticker}</p>
                 <p className="num text-[10px]">{pct(r.chgPct, 2)}</p>

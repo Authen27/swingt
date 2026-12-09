@@ -12,7 +12,7 @@ test.describe("app shell", { tag: "@shell" }, () => {
 
   test("sidebar navigates between pages", async ({ page }) => {
     await open(page, "/overview", "Overview");
-    for (const [link, heading] of [["Screener", "Screener"], ["Journal", "Trade Journal"], ["System", "System"]]) {
+    for (const [link, heading] of [["Screener", "Screener"], ["Journal", "Journal"], ["System", "System"]]) {
       await page.getByRole("complementary").getByRole("link", { name: link, exact: true }).click();
       await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
     }
@@ -22,9 +22,9 @@ test.describe("app shell", { tag: "@shell" }, () => {
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 375, height: 812 } });
     const PAGES: [string, string][] = [
-      ["Overview", "Overview"], ["Briefing", "Morning briefing"], ["Screener", "Screener"], ["Watchlist", "Watchlist"],
+      ["Overview", "Overview"], ["Briefing", "Briefing"], ["Screener", "Screener"], ["Watchlist", "Watchlist"],
       ["Research", "Research"], ["Signals", "Signals"], ["Picks", "Picks"], ["Swing Leaders", "Swing Leaders"],
-      ["Paper Loop", "Paper Trade Loop"], ["Portfolio", "Portfolio"], ["Trade", "Trade"], ["Journal", "Trade Journal"], ["System", "System"],
+      ["Paper Loop", "Paper Loop"], ["Portfolio", "Portfolio"], ["Trade", "Trade"], ["Journal", "Journal"], ["System", "System"],
     ];
 
     test("the bottom bar has a More tab that lists every page", async ({ page }) => {

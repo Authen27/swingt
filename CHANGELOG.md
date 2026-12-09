@@ -6,6 +6,16 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+### Changed
+- Wayfinding (UX audit F6 and F14, plan step 11.1, PR #16):
+  - Each browser tab is titled with its page, for example "Signals · swingT", and a stock page with its symbol ("TCS · swingT").
+  - Page titles match the nav: "Paper Loop" (was Paper Trade Loop), "Journal" (was Trade Journal), and one "Briefing" title.
+  - The lines under Screener, Signals, Picks, Swing Leaders and Watchlist say what makes each list different.
+  - The stock page's back link returns to the page you came from ("← Watchlist"), using a `?from=` value on links into it. Only nav pages are accepted; anything else falls back to Screener.
+
+### Fixed
+- An unknown symbol or address showed the framework's default 404 with no way back. Now: "We couldn't find that symbol. Check it or search the screener." with **Open screener**, and "Page not found" with **Open overview** (PR #16).
+
 ## [0.7.0] - 2026-12-09
 
 ### Added

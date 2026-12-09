@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import * as repo from "@/lib/repo";
 import { money, num, pct, tone } from "@/lib/format";
@@ -5,6 +6,9 @@ import { Empty, Kpi, NO_POSITIONS, PageHeader, Panel } from "@/components/kit";
 import { Donut, EquityChart } from "@/components/charts/Charts";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
+import { stockHref } from "@/lib/links";
+
+export const metadata: Metadata = { title: "Portfolio" };
 
 const FX = (c: string) => (c === "USD" ? 88.4 : 1);
 
@@ -38,7 +42,7 @@ export default async function PortfolioPage() {
                   const near = p.ltp <= p.stop * 1.03;
                   return (
                     <tr key={p.ticker}>
-                      <td><Link href={`/stock/${encodeURIComponent(p.ticker)}`} className="font-medium hover:text-[var(--accent)]">{p.ticker}</Link><div className="text-[11px] text-[var(--muted)]">{p.name}</div></td>
+                      <td><Link href={stockHref(p.ticker, "portfolio")} className="font-medium hover:text-[var(--accent)]">{p.ticker}</Link><div className="text-[11px] text-[var(--muted)]">{p.name}</div></td>
                       <td className="l text-[var(--muted)]">{p.exchange}</td><td className="num">{num(p.qty, 0)}</td>
                       <td className="num">{money(p.avg, p.currency)}</td><td className="num">{money(p.ltp, p.currency)}</td>
                       <td className={`num ${tone(p.pnl)}`}>{money(p.pnl, p.currency, 0)}</td><td className={`num ${tone(p.pnlPct)}`}>{pct(p.pnlPct, 2)}</td>

@@ -15,7 +15,7 @@ test.describe("one meaning per number", { tag: ["@overview", "@signals", "@journ
     await open(page, "/signals", "Signals");
     await expect(kpi(page, "Pending signals")).toHaveText(pending);
 
-    await open(page, "/journal", "Trade Journal");
+    await open(page, "/journal", "Journal");
     const first = page.locator("table tbody tr").first();
     await expect(first.locator("td").first()).toHaveText(date);
     await expect(first.locator("td").nth(1)).toHaveText(sym);
@@ -24,9 +24,9 @@ test.describe("one meaning per number", { tag: ["@overview", "@signals", "@journ
   test("every win rate says what it counts", async ({ page }) => {
     await open(page, "/signals", "Signals");
     await expect(page.getByText(/^\d+ of your closed trades, last 30 days$/)).toBeVisible();
-    await open(page, "/journal", "Trade Journal");
+    await open(page, "/journal", "Journal");
     await expect(page.getByText(/^all \d+ closed trades$/)).toBeVisible();
-    await open(page, "/paper-trades", "Paper Trade Loop");
+    await open(page, "/paper-trades", "Paper Loop");
     await expect(page.getByText(/^\d+ closed paper trades$/)).toBeVisible();
   });
 });
@@ -67,7 +67,7 @@ test.describe("overview", { tag: "@overview" }, () => {
 test("briefing heat matches the portfolio page", { tag: ["@briefing", "@portfolio"] }, async ({ page }) => {
   await open(page, "/portfolio", "Portfolio");
   const heat = parseNum(await kpi(page, "Portfolio heat").innerText());
-  await open(page, "/briefing", "Morning briefing");
+  await open(page, "/briefing", "Briefing");
   const line = await page.getByText(/^Portfolio heat [\d.]+% of equity/).innerText();
   expect(parseNum(line)).toBeCloseTo(heat, 1);
 });
@@ -163,6 +163,21 @@ test.describe("stock page", { tag: "@stock" }, () => {
     await expect(price).toContainText("₹");
     const first = await price.innerText();
     await expect.poll(() => price.innerText(), { timeout: 15_000, intervals: [1000] }).not.toBe(first);
+  });
+
+  // Regression (PR #16): the back link always said "Screener", even when arriving from another page.
+  test("back link returns to the page you came from", { tag: "@watchlist" }, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("swingt.watchlist", JSON.stringify(["TCS.NS"])));
+    await open(page, "/watchlist", "Watchlist");
+    await page.getByRole("main").getByRole("link", { name: /^TCS/ }).first().click();
+    await expect(page.getByRole("heading", { name: "Tata Consultancy Services" })).toBeVisible();
+    await page.getByRole("link", { name: "← Watchlist" }).click();
+    await expect(page.getByRole("heading", { name: "Watchlist", level: 1 })).toBeVisible();
+  });
+
+  test("back link defaults to Screener and ignores unknown sources", async ({ page }) => {
+    await open(page, "/stock/TCS?from=evil.example", "Tata Consultancy Services");
+    await expect(page.getByRole("link", { name: "← Screener" })).toHaveAttribute("href", "/screener");
   });
 
   test("chart and checklist render", async ({ page }) => {

@@ -9,7 +9,7 @@ import { LiveQuotesProvider } from "@/components/live/LiveQuotes";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
-export const metadata: Metadata = { title: "swingT", description: "Personal investing desk" };
+export const metadata: Metadata = { title: { default: "swingT", template: "%s · swingT" }, description: "Personal investing desk" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const mode = await getMode();

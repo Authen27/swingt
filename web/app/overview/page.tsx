@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import * as repo from "@/lib/repo";
 import { money, num, pct, tone } from "@/lib/format";
@@ -6,6 +7,9 @@ import { EquityChart } from "@/components/charts/Charts";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
 import { term } from "@/lib/glossary";
+import { stockHref } from "@/lib/links";
+
+export const metadata: Metadata = { title: "Overview" };
 
 export default async function Overview() {
   const [idx, pos, sig, tr, eq, st] = await Promise.all([repo.indices(), repo.positions(), repo.signals(), repo.trades(), repo.equityCurve(30), repo.stocks()]);
@@ -59,7 +63,7 @@ export default async function Overview() {
               {pending.slice(0, 7).map((s) => (
                 <li key={s.id} className="flex items-center justify-between px-4 py-2">
                   <div className="min-w-0">
-                    <Link href={`/stock/${encodeURIComponent(s.ticker)}`} className="text-[13px] font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
+                    <Link href={stockHref(s.ticker, "overview")} className="text-[13px] font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
                     <p className="truncate text-[11px] text-[var(--muted)]">{s.horizon} · {s.strategy}</p>
                   </div>
                   <div className="text-right"><SignalBadge s={s.side} /><p className="num text-[11px] text-[var(--muted)]">{s.confidence}% confidence</p></div>
@@ -98,7 +102,7 @@ export default async function Overview() {
                   <li className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">{k ? "Decliners" : "Gainers"}</li>
                   {list.map((s) => (
                     <li key={s.ticker} className="flex justify-between px-3 py-1.5 text-xs">
-                      <Link href={`/stock/${encodeURIComponent(s.ticker)}`} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
+                      <Link href={stockHref(s.ticker, "overview")} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
                       <span className={`num ${tone(s.chgPct)}`}>{pct(s.chgPct, 2)}</span>
                     </li>
                   ))}
