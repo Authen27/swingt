@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { AgentCard } from "@/lib/agent/types";
-import { big, money, num, pct, tone } from "@/lib/format";
+import { big, dateShort, money, num, pct, tone } from "@/lib/format";
 import { SignalBadge, Spark } from "@/components/kit";
 
 const Frame = ({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) => (
@@ -257,7 +257,7 @@ export default function Card({ card }: { card: AgentCard }) {
           <p className="mt-2 text-[10px] text-[var(--muted)]">Cumulative R</p>
           <Spark data={card.curve.map((p) => p.r)} className="h-14 w-full" />
           <table className="mt-2 w-full text-[11px]"><tbody>{card.sample.map((t, i) => (
-            <tr key={i} className="border-t border-[var(--line)]"><td className="py-0.5 font-medium">{t.ticker}</td><td className="num text-[var(--muted)]">{t.entryDate} → {t.exitDate}</td><td className="text-[var(--muted)]">{t.reason}</td><td className={`num text-right ${tone(t.r)}`}>{num(t.r, 2)}R</td></tr>))}</tbody></table>
+            <tr key={i} className="border-t border-[var(--line)]"><td className="py-0.5 font-medium">{t.ticker}</td><td className="num text-[var(--muted)]">{dateShort(t.entryDate)} → {dateShort(t.exitDate)}</td><td className="text-[var(--muted)]">{t.reason}</td><td className={`num text-right ${tone(t.r)}`}>{num(t.r, 2)}R</td></tr>))}</tbody></table>
         </Frame>
       );
     case "ticket":

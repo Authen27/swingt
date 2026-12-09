@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import * as repo from "@/lib/repo";
-import { pct, tone } from "@/lib/format";
+import { dateHeading, pct, tone } from "@/lib/format";
 import { Empty, LIVE_EMPTY, PageHeader, Panel, SignalBadge } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { stockHref } from "@/lib/links";
@@ -17,7 +17,7 @@ export default async function BriefingPage() {
   if (!b) return (<><PageHeader title="Briefing" asOf={null} /><div className="card"><Empty>{LIVE_EMPTY}</Empty></div></>);
   const top = [...st].filter((s) => s.signal === "BUY").sort((a, z) => z.score - a.score).slice(0, 5);
   const weak = [...st].filter((s) => s.signal === "SELL").sort((a, z) => a.score - z.score).slice(0, 5);
-  const day = new Date(b.date).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const day = dateHeading(b.date);
 
   return (
     <>

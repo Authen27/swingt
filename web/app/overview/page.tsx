@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import * as repo from "@/lib/repo";
-import { money, num, pct, tone } from "@/lib/format";
+import { dateShort, money, num, pct, tone } from "@/lib/format";
 import { Kpi, PageHeader, Panel, SignalBadge, Spark, Empty, LIVE_EMPTY } from "@/components/kit";
 import { EquityChart } from "@/components/charts/Charts";
 import AskButton from "@/components/AskButton";
@@ -86,7 +86,7 @@ export default async function Overview() {
                       <td className="font-medium">{t.ticker}</td><td className="l text-[var(--muted)]">{t.strategy}</td>
                       <td className="num">{money(t.entry, t.currency)}</td><td className="num">{money(t.exit, t.currency)}</td>
                       <td className={`num ${tone(t.pnl)}`}>{money(t.pnl, "INR", 0)}</td><td className={`num ${tone(t.pnlPct)}`}>{pct(t.pnlPct)}</td>
-                      <td className={`num ${tone(t.r)}`}>{num(t.r, 2)}R</td><td className="num text-[var(--muted)]">{t.date}</td>
+                      <td className={`num ${tone(t.r)}`}>{num(t.r, 2)}R</td><td className="num text-[var(--muted)]">{dateShort(t.date)}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -77,7 +77,7 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
                       <td className="l text-[var(--muted)]">{p.source}</td><td className="num">{p.qty}</td>
                       <td className="num">{money(p.avg, p.currency)}</td><td className="num">{money(p.ltp, p.currency)}</td>
                       <td className={`num ${tone(p.pnlPct)}`}>{pct(p.pnlPct, 2)}</td>
-                      <td className="num down">{num(p.stop)}</td><td className="num up">{num(p.target)}</td>
+                      <td className="num down">{money(p.stop, p.currency)}</td><td className="num up">{money(p.target, p.currency)}</td>
                       <td className="l"><SignalBadge s={p.verdict === "Hold" ? "HOLD" : p.verdict === "Exit on stop" ? "SELL" : "BUY"} /> <span className="text-[11px] text-[var(--muted)]">{p.verdict}</span></td>
                       <td className="num text-[11px] text-[var(--muted)]">{istDateTime(p.lastCheck)}</td>
                     </tr>

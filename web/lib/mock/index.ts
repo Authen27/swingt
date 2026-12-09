@@ -350,7 +350,7 @@ export function briefing(): Briefing {
       { title: "Signals", tone: "watch", lines: [`Score labels: ${buys} BUY and ${sells} SELL across ${st.length} symbols. These rank stocks; they are not signals.`, "The top-scored BUY labels are on Picks."] },
       { title: "Risk", tone: heat > 6 ? "block" : "ok", lines: [`Portfolio heat ${heat.toFixed(1)}% of equity (limit 6%).`,
         topCount > 2 ? `${topSector} has ${topCount} open positions (cap 2).` : "No sector above 2 open positions."] },
-      { title: "Compliance", tone: "block", lines: ["LRS used this FY: ₹6.2 lakh of USD 250,000 limit.", "US-situs holdings below the estate-tax watch threshold."] },
+      { title: "Compliance", tone: "block", lines: ["LRS used this FY: ₹6.2 lakh of the USD 250,000 limit (about ₹2.2 crore).", "US-situs holdings below the estate-tax watch threshold."] },
     ],
   };
 }

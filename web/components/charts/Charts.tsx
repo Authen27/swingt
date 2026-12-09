@@ -2,13 +2,13 @@
 
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { EquityPoint } from "@/lib/model";
-import { big, num } from "@/lib/format";
+import { big, dateShort, dateTick, num } from "@/lib/format";
 
 const TT = { background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12 };
 export const PALETTE = ["var(--accent)", "var(--chart-slow)", "var(--chart-trend)", "var(--up)", "var(--down)", "#14b8a6", "#ec4899", "#64748b", "#84cc16", "#f97316"];
 
 export function EquityChart({ data, height = 260, bench = "Nifty 50" }: { data: EquityPoint[]; height?: number; bench?: string }) {
-  const tick = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  const tick = (d: string) => dateTick(d);
   return (
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
@@ -21,7 +21,7 @@ export function EquityChart({ data, height = 260, bench = "Nifty 50" }: { data: 
           <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
           <XAxis dataKey="d" tickFormatter={tick} minTickGap={40} tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
           <YAxis orientation="right" domain={["auto", "auto"]} width={70} tick={{ fontSize: 11, fill: "var(--muted)" }} tickFormatter={(v) => big(v)} axisLine={false} tickLine={false} />
-          <Tooltip contentStyle={TT} labelFormatter={(d) => new Date(String(d)).toLocaleDateString("en-IN")}
+          <Tooltip contentStyle={TT} labelFormatter={(d) => dateShort(String(d))}
             formatter={(v, n) => [`₹${num(Number(v), 0)}`, n === "equity" ? "Portfolio" : bench]} />
           <Area dataKey="equity" stroke="var(--accent)" strokeWidth={1.8} fill="url(#eqfill)" isAnimationActive={false} />
           <Line dataKey="bench" stroke="var(--chart-bench)" strokeDasharray="4 3" dot={false} strokeWidth={1.2} isAnimationActive={false} />

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 import type { Trade } from "@/lib/model";
-import { money, num, pct, tone } from "@/lib/format";
+import { dateHeading, dateShort, money, num, pct, signedInrK, tone } from "@/lib/format";
 import { addMonths, istToday, monthGrid, monthLabel } from "@/lib/dates";
 import { tradeStats } from "@/lib/stats";
 import { Empty, Kpi, Panel } from "@/components/kit";
@@ -94,11 +94,11 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
               const v = byDay.get(k), inMonth = k.startsWith(month);
               const a = v ? 15 + Math.min(1, Math.abs(v) / maxAbs) * 60 : 0;
               return (
-                <button key={k} onClick={() => setDay(k)} title={v ? `${k}: ${money(v, "INR", 0)}` : k}
+                <button key={k} onClick={() => setDay(k)} title={v ? `${dateShort(k)}: ${money(v, "INR", 0)}` : dateShort(k)}
                   style={v ? { background: `color-mix(in srgb, ${v > 0 ? "var(--up)" : "var(--down)"} ${a}%, var(--panel))` } : undefined}
                   className={`aspect-square rounded-md border p-0.5 text-left text-[10px] ${day === k ? "border-[var(--accent)] ring-1 ring-[var(--accent)]" : "border-[var(--line)]"} ${inMonth ? "" : "opacity-35"}`}>
-                  <span className="block">{Number(k.slice(8))}</span>
-                  {v != null && <span className="num block truncate text-[9px] font-semibold">{v > 0 ? "+" : ""}{num(v / 1000, 1)}k</span>}
+                  <time dateTime={k} className="block">{Number(k.slice(8))}</time>
+                  {v != null && <span className="num block truncate text-[9px] font-semibold">{signedInrK(v)}</span>}
                   {notes[k] && <span className="block text-[8px] text-[var(--accent)]">●</span>}
                 </button>
               );
@@ -106,7 +106,7 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
           </div>
         </Panel>
 
-        <Panel title={`Journal — ${day}`} right={<button className="btn btn-primary" onClick={saveNote}>{saved ? "Saved" : "Save"}</button>}>
+        <Panel title={`Journal — ${dateHeading(day)}`} right={<button className="btn btn-primary" onClick={saveNote}>{saved ? "Saved" : "Save"}</button>}>
           <textarea value={draft} onChange={(e) => { setDraft(e.target.value); setSaved(false); }} rows={9} className="input w-full resize-y"
             placeholder="Pre-market plan, what went right, what to fix. Saved in this browser." aria-label="Journal note" />
           <div className="mt-2 space-y-1">
@@ -155,7 +155,7 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
               <tbody>
                 {shown.map((t) => (
                   <tr key={t.id} onClick={() => setDay(t.date)} className="cursor-pointer">
-                    <td className="num text-[var(--muted)]">{t.date}</td>
+                    <td className="num text-[var(--muted)]"><time dateTime={t.date}>{dateShort(t.date)}</time></td>
                     <td className="l"><Link href={stockHref(t.ticker, "journal")} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link></td>
                     <td className="l text-[var(--muted)]">{t.strategy}</td><td className="num">{money(t.entry, t.currency)}</td><td className="num">{money(t.exit, t.currency)}</td><td className="num">{num(t.qty, 0)}</td>
                     <td className={`num ${tone(t.pnl)}`}>{money(t.pnl, "INR", 0)}</td><td className={`num ${tone(t.pnlPct)}`}>{pct(t.pnlPct)}</td>

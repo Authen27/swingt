@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar as RBar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Bar } from "@/lib/model";
-import { num } from "@/lib/format";
+import { dateShort, dateTick, num } from "@/lib/format";
 import { loadDrawings, saveDrawings, type Drawing } from "@/lib/drawings";
 import { DrawingLayer, DrawingList, DrawTools, TOOL_HINT, type Tool } from "./Drawings";
 
@@ -61,7 +61,7 @@ export default function PriceChart({ bars, levels = [], ticker }: { bars: Bar[];
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [tool]);
-  const tick = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  const tick = (d: string) => dateTick(d);
   const chip = (on: boolean) => `rounded px-2 py-0.5 text-[11px] ${on ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`;
   const last = data.at(-1);
   const tt = { background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12 };
@@ -90,7 +90,7 @@ export default function PriceChart({ bars, levels = [], ticker }: { bars: Bar[];
             <XAxis dataKey="d" tickFormatter={tick} minTickGap={48} tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
             <YAxis yAxisId="p" orientation="right" domain={["auto", "auto"]} tick={{ fontSize: 11, fill: "var(--muted)" }} width={64} tickFormatter={(v) => num(v, v > 1000 ? 0 : 2)} axisLine={false} tickLine={false} />
             <YAxis yAxisId="v" hide domain={[0, (m: number) => m * 5]} />
-            <Tooltip contentStyle={tt} labelFormatter={(d) => new Date(String(d)).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })}
+            <Tooltip contentStyle={tt} labelFormatter={(d) => dateShort(String(d))}
               formatter={(v, n) => {
                 const names: Record<string, string> = { close: "Close", e20: "20-day avg", e50: "50-day avg", s200: "200-day avg", volume: "Volume", range: "Low – High" };
                 const val = Array.isArray(v) ? `${num(Number(v[0]))} – ${num(Number(v[1]))}` : num(Number(v), String(n) === "volume" ? 0 : 2);
@@ -116,7 +116,7 @@ export default function PriceChart({ bars, levels = [], ticker }: { bars: Bar[];
             <YAxis orientation="right" domain={[0, 100]} ticks={[30, 70]} width={64} tick={{ fontSize: 10, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
             <ReferenceLine y={70} stroke="var(--down)" strokeOpacity={0.4} strokeDasharray="3 3" />
             <ReferenceLine y={30} stroke="var(--up)" strokeOpacity={0.4} strokeDasharray="3 3" />
-            <Tooltip contentStyle={tt} labelFormatter={(d) => new Date(String(d)).toLocaleDateString("en-IN")} formatter={(v) => [num(Number(v), 1), "RSI"]} />
+            <Tooltip contentStyle={tt} labelFormatter={(d) => dateShort(String(d))} formatter={(v) => [num(Number(v), 1), "RSI"]} />
             <Line dataKey="rsi" stroke="var(--accent)" dot={false} strokeWidth={1.2} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
