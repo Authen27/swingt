@@ -489,7 +489,7 @@ Patterns found in `web/` on 2026-12-09 (these decide how each step is built):
     - A `@guardrail` check that no rendered text is under 12 px on Overview.
     - The change touches `kit.tsx` and `globals.css`, so the full suite runs.
 
-- [ ] **11.7 Copy slips** (audit F16 and the audit's copy table, severity 1).
+- [x] **11.7 Copy slips** (PR #18) (audit F16 and the audit's copy table, severity 1).
   - Build:
     - Demo business summaries keep acronyms in capitals ("IT services").
     - Briefing: "Weakest SELL labels" is parallel with "Strongest BUY labels".

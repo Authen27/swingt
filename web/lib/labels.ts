@@ -42,6 +42,21 @@ export const LABELS: Record<string, string> = {
 
 export const label = (k: string) => LABELS[k] ?? k;
 
+/** Worker job names (`python -m swingt.jobs <job>`) as the System page shows them (guardrail 9). */
+export const JOB_NAMES: Record<string, string> = {
+  seed: "Seed reference data", refresh_prices: "Refresh prices", backfill: "Backfill price history",
+  refresh_fundamentals: "Refresh fundamentals", compute: "Compute scores and signals", prune: "Clean up old data",
+  keepalive: "Keep database awake", live_bridge: "Live price bridge", intraday_scan: "Intraday paper scan",
+  btst_scan: "BTST paper scan", paper_recheck: "Paper re-check", refresh_mf: "Refresh fund NAVs",
+  compute_funds: "Compute fund metrics", brief: "Morning briefing",
+};
+const STATUS_NAMES: Record<string, string> = { ok: "OK", failed: "Failed", running: "Running" };
+
+/** "rebuild_sector_index" → "Rebuild sector index": never show an internal name raw. */
+const words = (k: string) => { const t = k.replace(/_/g, " ").trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+export const jobName = (k: string) => JOB_NAMES[k] ?? words(k);
+export const jobStatus = (k: string) => STATUS_NAMES[k] ?? words(k);
+
 export const MARKET_NAMES: Record<string, string> = {
   IN: "India", US: "United States", UK: "United Kingdom", JP: "Japan", CRYPTO: "Crypto", METALS: "Metals",
 };

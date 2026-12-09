@@ -8,7 +8,7 @@ const pkg = JSON.parse(readFileSync(path.join(__dirname, "..", "package.json"), 
 const PAGES: [string, string][] = [
   ["/overview", "Overview"], ["/briefing", "Briefing"], ["/screener", "Screener"], ["/watchlist", "Watchlist"],
   ["/signals", "Signals"], ["/picks", "Picks"], ["/paper-trades", "Paper Loop"], ["/portfolio", "Portfolio"],
-  ["/trade", "Trade"], ["/journal", "Journal"],
+  ["/trade", "Trade"], ["/journal", "Journal"], ["/system", "System"],
 ];
 const SNAKE = /\b[a-z]+(?:_[a-z0-9]+)+\b/;           // internal field names such as chg_1d_pct (guardrail 9)
 const BANNED = /\b(guaranteed|sure shot|can't lose|will (?:rise|fall|reach)|unlock(?:s)? live trading|we place|order placed)\b/i; // guardrails 7, 10
@@ -23,7 +23,7 @@ for (const [p, h] of PAGES) {
 }
 
 /** Every page, for the control-name check (WCAG 4.1.2; audit F8). */
-const ALL: [string, string][] = [...PAGES, ["/research", "Research"], ["/swing-picks", "Swing Leaders"], ["/system", "System"], ["/more", "More"], ["/stock/TCS", "Tata Consultancy Services"]];
+const ALL: [string, string][] = [...PAGES, ["/research", "Research"], ["/swing-picks", "Swing Leaders"], ["/more", "More"], ["/stock/TCS", "Tata Consultancy Services"]];
 
 for (const [p, h] of ALL) {
   // Regression (PR #17): icon buttons, the screener search and several inputs had no name a screen reader could say.
@@ -48,6 +48,37 @@ for (const [p, h] of ALL) {
 test("trade page says the app never places orders", { tag: ["@guardrail", "@trade"] }, async ({ page }) => {
   await open(page, "/trade", "Trade");
   await expect(page.getByText(/swingT does not place orders/)).toBeVisible();
+});
+
+// Regression (PR #18): small copy slips from the UX audit (F16).
+test.describe("plain copy", () => {
+  test("system names jobs and the agent provider in plain words", { tag: "@system" }, async ({ page }) => {
+    await open(page, "/system", "System");
+    const main = page.getByRole("main");
+    await expect(main.getByText("Built-in rules", { exact: true })).toBeVisible();
+    await expect(main.getByText("Bedrock not connected")).toBeVisible();
+    await expect(main.getByRole("cell", { name: "Refresh prices", exact: true })).toBeVisible();
+    await expect(main.getByRole("cell", { name: "OK", exact: true }).first()).toBeVisible();
+    await expect(main.getByText(/AWS AI|Mock/)).toHaveCount(0);
+  });
+
+  test("briefing titles are parallel", { tag: "@briefing" }, async ({ page }) => {
+    await open(page, "/briefing", "Briefing");
+    await expect(page.getByText("Strongest BUY labels", { exact: true })).toBeVisible();
+    await expect(page.getByText("Weakest SELL labels", { exact: true })).toBeVisible();
+  });
+
+  test("buttons say what they do", { tag: ["@signals", "@research"] }, async ({ page }) => {
+    await open(page, "/picks", "Picks");
+    await expect(page.getByRole("link", { name: "Size position" }).first()).toBeVisible();
+    await open(page, "/research", "Research");
+    await expect(page.getByRole("button", { name: "Run deep dive" }).first()).toBeVisible();
+  });
+
+  test("acronyms keep their capitals in the business summary", { tag: "@stock" }, async ({ page }) => {
+    await open(page, "/stock/TCS", "Tata Consultancy Services");
+    await expect(page.getByText(/operates in IT services within the IT sector/)).toBeVisible();
+  });
 });
 
 test("system page shows the released app version", { tag: "@system" }, async ({ page }) => {

@@ -64,7 +64,7 @@ export default async function ResearchPage() {
             ["risk", "Portfolio stress check", "Check my portfolio heat"], ["macro", "Market regime and breadth", "Summarize today's market"]].map(([a, t, p]) => (
             <div key={t} className="rounded-md border border-[var(--line)] p-3">
               <p className="text-[13px] font-medium">{t}</p><p className="mb-2 text-xs text-[var(--muted)]">{p}</p>
-              <AskButton prompt={p} agent={a} label="Run" />
+              <AskButton prompt={p} agent={a} label="Run deep dive" />
             </div>
           ))}
         </div>

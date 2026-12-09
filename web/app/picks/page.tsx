@@ -42,7 +42,7 @@ export default async function PicksPage() {
                 </dl>
                 {s && <p className="num mt-2 text-[11px] text-[var(--muted)]">Plan: entry {num(s.entry)} · stop <span className="down">{num(s.stop)}</span> · target <span className="up">{num(s.target)}</span></p>}
                 <div className="mt-auto flex gap-2 pt-3">
-                  <Link href={`/trade?ticker=${encodeURIComponent(p.ticker)}&entry=${p.price.toFixed(2)}${s ? `&stop=${s.stop.toFixed(2)}` : ""}`} className="btn">Size</Link>
+                  <Link href={`/trade?ticker=${encodeURIComponent(p.ticker)}&entry=${p.price.toFixed(2)}${s ? `&stop=${s.stop.toFixed(2)}` : ""}`} className="btn">Size position</Link>
                   <AskButton prompt={`Analyze ${p.ticker}`} agent="swing" label="Why this pick?" />
                   <span className="ml-auto self-center text-[10px] text-[var(--muted)]">{big(p.mcap, p.currency)}</span>
                 </div>

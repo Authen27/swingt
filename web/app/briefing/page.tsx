@@ -51,7 +51,7 @@ export default async function BriefingPage() {
                 <span className="flex items-center gap-2"><span className={`num text-xs ${tone(s.ret1m)}`}>{pct(s.ret1m)} 1M</span><SignalBadge s="BUY" /></span>
               </li>))}</ul> : <Empty>None.</Empty>}
           </Panel>
-          <Panel title="Weakest — SELL labels" pad={false}>
+          <Panel title="Weakest SELL labels" pad={false}>
             {weak.length ? <ul className="divide-y divide-[var(--line)]">{weak.map((s) => (
               <li key={s.ticker} className="flex items-center justify-between px-4 py-2 text-[13px]">
                 <Link href={stockHref(s.ticker, "briefing")} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>

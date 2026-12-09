@@ -3,6 +3,7 @@ import * as repo from "@/lib/repo";
 import { getMode } from "@/lib/mode";
 import { istDateTime, num } from "@/lib/format";
 import { Empty, Kpi, PageHeader, Panel } from "@/components/kit";
+import { jobName, jobStatus } from "@/lib/labels";
 import pkg from "@/package.json"; // server component: only the version string reaches the page
 
 export const metadata: Metadata = { title: "System" };
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: "System" };
 export default async function SystemPage() {
   const [jobs, mode, rows] = await Promise.all([repo.jobs(), getMode(), repo.stocks()]);
   const failed = jobs.filter((j) => j.status === "failed").length;
+  const bedrock = !!process.env.BEDROCK_MODEL_ID; // presence only; the value never reaches the page
   return (
     <>
       <PageHeader title="System" sub="Data source, worker jobs and agent provider status."
@@ -20,7 +22,7 @@ export default async function SystemPage() {
         <Kpi label="Data mode" value={mode === "demo" ? "Demo" : "Live"} sub={mode === "demo" ? "Generated values" : "Supabase"} cls={mode === "demo" ? "text-[var(--warn)]" : "up"} />
         <Kpi label="Symbols" value={num(rows.length, 0)} sub="in the screener" />
         <Kpi label="Jobs" value={num(jobs.length, 0)} sub={failed ? `${failed} failed` : "All healthy"} cls={failed ? "down" : ""} />
-        <Kpi label="Agent provider" value="Mock" sub="AWS AI connection pending" />
+        <Kpi label="Agent provider" value={bedrock ? "Bedrock" : "Built-in rules"} sub={bedrock ? "Rules take over if Bedrock fails" : "Bedrock not connected"} />
       </section>
       <Panel title="Latest run per job" pad={false} right={<a className="text-xs text-[var(--accent)] hover:underline" href="https://github.com/Authen27/swingt/actions/workflows/jobs.yml" target="_blank" rel="noreferrer">GitHub Actions ↗</a>}>
         {jobs.length ? (
@@ -30,16 +32,16 @@ export default async function SystemPage() {
               <tbody>
                 {jobs.map((j) => (
                   <tr key={j.job}>
-                    <td className="font-medium">{j.job}</td><td className="num">{istDateTime(j.startedAt)}</td>
+                    <td className="font-medium">{jobName(j.job)}</td><td className="num">{istDateTime(j.startedAt)}</td>
                     <td className="num">{j.seconds == null ? "running" : `${num(j.seconds, 0)} s`}</td>
-                    <td className={`l font-medium ${j.status === "ok" ? "up" : j.status === "failed" ? "down" : "text-[var(--warn)]"}`}>{j.status}</td>
+                    <td className={`l font-medium ${j.status === "ok" ? "up" : j.status === "failed" ? "down" : "text-[var(--warn)]"}`}>{jobStatus(j.status)}</td>
                     <td className="l max-w-md truncate text-[var(--muted)]">{j.detail}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : <Empty>No job has run yet. Add the SUPABASE_SERVICE_ROLE_KEY secret, then run the jobs from GitHub Actions.</Empty>}
+        ) : <Empty>No job has run yet. Jobs run on a schedule in GitHub Actions once its Supabase secrets are set.</Empty>}
       </Panel>
     </>
   );
