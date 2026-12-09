@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import * as repo from "@/lib/repo";
 import { big, num, pct, tone } from "@/lib/format";
@@ -8,13 +9,21 @@ import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
 import WatchButton from "@/app/watchlist/WatchButton";
 import { LiveChange, LivePrice } from "@/components/live/LiveQuotes";
+import { backTo } from "@/lib/links";
 
 function Row({ k, v, cls = "" }: { k: string; v: React.ReactNode; cls?: string }) {
   return <div className="flex justify-between border-b border-[var(--line)] py-1.5 text-[13px] last:border-0"><span className="text-[var(--muted)]">{k}</span><span className={`num ${cls}`}>{v}</span></div>;
 }
 
-export default async function StockPage({ params }: { params: Promise<{ ticker: string }> }) {
+type Props = { params: Promise<{ ticker: string }>; searchParams: Promise<{ from?: string | string[] }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  return { title: decodeURIComponent((await params).ticker) };
+}
+
+export default async function StockPage({ params, searchParams }: Props) {
   const ticker = decodeURIComponent((await params).ticker);
+  const back = backTo((await searchParams).from);
   const [{ row: s, bars, summary }, sigs] = await Promise.all([repo.stockDetail(ticker), repo.signals()]);
   if (!s) notFound();
   const mine = sigs.filter((x) => x.ticker === ticker);
@@ -30,7 +39,7 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
   return (
     <>
       <PageContext data={{ page: "stock", ticker: s.ticker, price: s.price, signal: s.signal, score: s.score }} />
-      <p className="mb-2 text-xs"><Link href="/screener" className="text-[var(--muted)] hover:text-[var(--accent)]">← Screener</Link></p>
+      <p className="mb-2 text-xs"><Link href={back.href} className="text-[var(--muted)] hover:text-[var(--accent)]">← {back.label}</Link></p>
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">

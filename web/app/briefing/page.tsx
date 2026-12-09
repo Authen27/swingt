@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import * as repo from "@/lib/repo";
 import { pct, tone } from "@/lib/format";
 import { Empty, LIVE_EMPTY, PageHeader, Panel, SignalBadge } from "@/components/kit";
 import AskButton from "@/components/AskButton";
+import { stockHref } from "@/lib/links";
+
+export const metadata: Metadata = { title: "Briefing" };
 
 const TONE: Record<string, string> = {
   action: "border-l-[var(--down)]", watch: "border-l-[var(--warn)]", ok: "border-l-[var(--up)]", block: "border-l-[var(--accent)]",
@@ -17,7 +21,7 @@ export default async function BriefingPage() {
 
   return (
     <>
-      <PageHeader title="Morning briefing" sub={day} right={<AskButton prompt="Summarize today's market" agent="macro" label="Ask the macro agent" />} />
+      <PageHeader title="Briefing" sub={day} right={<AskButton prompt="Summarize today's market" agent="macro" label="Ask the macro agent" />} />
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="space-y-3 lg:col-span-2">
           <Panel title="Market regime">
@@ -43,14 +47,14 @@ export default async function BriefingPage() {
           <Panel title="Strongest BUY labels" pad={false}>
             {top.length ? <ul className="divide-y divide-[var(--line)]">{top.map((s) => (
               <li key={s.ticker} className="flex items-center justify-between px-4 py-2 text-[13px]">
-                <Link href={`/stock/${encodeURIComponent(s.ticker)}`} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
+                <Link href={stockHref(s.ticker, "briefing")} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
                 <span className="flex items-center gap-2"><span className={`num text-xs ${tone(s.ret1m)}`}>{pct(s.ret1m)} 1M</span><SignalBadge s="BUY" /></span>
               </li>))}</ul> : <Empty>None.</Empty>}
           </Panel>
           <Panel title="Weakest — SELL labels" pad={false}>
             {weak.length ? <ul className="divide-y divide-[var(--line)]">{weak.map((s) => (
               <li key={s.ticker} className="flex items-center justify-between px-4 py-2 text-[13px]">
-                <Link href={`/stock/${encodeURIComponent(s.ticker)}`} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
+                <Link href={stockHref(s.ticker, "briefing")} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
                 <span className="flex items-center gap-2"><span className={`num text-xs ${tone(s.ret1m)}`}>{pct(s.ret1m)} 1M</span><SignalBadge s="SELL" /></span>
               </li>))}</ul> : <Empty>None.</Empty>}
           </Panel>

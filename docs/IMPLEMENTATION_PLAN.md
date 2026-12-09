@@ -390,7 +390,7 @@ Owner decisions (2026-12-08):
 - Q2: phones get a `/more` page; no slide-up sheet and no new dialog component.
 - Q3: glossary terms use the existing native `title` pattern, hover only. A Term component that opens on tap is a possible later follow-up.
 
-Follow-ups from the audit, not in this phase:
+Follow-ups from the audit, not in this phase (planned as Phase 11):
 - F6: say how Screener, Signals, Picks and Swing Leaders differ; match page titles to nav labels; a back link that returns to the previous page.
 - F8: visible labels on Screener filters; name the Signals filter groups; aria-labels for icon buttons (12 on Research).
 - F9: raise the text floor from 10–11 px to 12 px (needs a type scale or DESIGN.md first).
@@ -401,6 +401,108 @@ Follow-ups from the audit, not in this phase:
 - F14: a helpful 404 and per-page tab titles.
 - F15: phone KPI truncation (already listed in 9.x follow-ups).
 - F16: small copy slips (acronym casing, parallel titles, System job names).
+
+## Phase 11 — Remaining UX audit findings (planned 2026-12-09; one PR per step)
+
+Source: the same UX audit (findings F6 and F8–F16; F1–F5 and F7 shipped in Phase 10 and v0.7.0). None of these steps touches guardrails 1–8. Step 11.7 changes System wording near guardrail 9 (internal names on screen).
+
+Patterns found in `web/` on 2026-12-09 (these decide how each step is built):
+- **Page titles** come from the shared `PageHeader` (`kit.tsx`, an `h1` plus an optional `sub` line) on all 16 pages. Two titles differ from their nav labels: "Paper Trade Loop" and "Trade Journal". Briefing has two titles ("Briefing" when empty, "Morning briefing" otherwise).
+- **Browser tab titles:** only `app/layout.tsx` sets one ("swingT"). No page exports `metadata` or `generateMetadata`.
+- **404:** `stock/[ticker]` calls `notFound()`, and there is no `not-found.tsx`, so Next's default page shows.
+- **Back link:** one, hard-coded on the stock page, "← Screener".
+- **Form controls:** 3 `<select>` (Screener 1, Journal 2) and 3 `<label>` (Journal 1, Trade 2). Of 37 `<button>` elements, 6 carry an `aria-label`.
+- **Text sizes:** 4 × 9 px, 50 × 10 px, 70 × 11 px and 25 × 13 px written as literals. `globals.css` sets the base at 14 px, `.tbl` at 13 px, table headers at 11 px uppercase and `.btn` at 12 px. There is no type scale and no DESIGN.md.
+- **Formatting:**
+  - `lib/format.ts` has `num`, `pct`, `money`, `big` and `istDateTime`, but no date-only helper.
+  - 4 chart files format dates with their own `toLocaleDateString`, and Briefing builds its own long date.
+  - `format.ts` is shared code, so a change to it runs the full e2e suite.
+- **Inner scroll:** `StockTable` (`max-h-[70vh]`) and the Journal log (`max-h-[520px]`) scroll inside their cards. `main` is the scroll container, so a sticky header works inside it.
+- **Charts:** Recharts, in `components/charts/Charts.tsx`, `PriceChart.tsx` and the Journal client.
+
+- [x] **11.1 Wayfinding** (PR #16) (audit F6 and F14, severity 2 and 1).
+  - Build:
+    - Every list page gets a `sub` line saying what makes it different, for example:
+      - Screener: "Every stock in the universe, filtered and ranked by score."
+      - Signals: "Entries the rules found, with stop and target, pending until filled or expired."
+      - Picks: "The ten highest-scored BUY labels today."
+      - Swing Leaders: "Stocks leading their index over 1–3 months."
+      - Watchlist: "Stocks you saved."
+    - Page titles match the nav labels: "Paper Loop", "Journal", and one Briefing title. The `/swing-picks` route stays, so links don't break.
+    - Each page exports `metadata` with a title such as "Signals · swingT". The stock page uses `generateMetadata` to give "RELIANCE · swingT".
+    - The stock page's back link returns to the page you came from. Links into the stock page add `?from=watchlist` (or screener, picks and so on), and the link reads "← Watchlist". With no `from`, it stays "← Screener". This keeps the page a Server Component, with no `router.back()` (question Q1).
+    - Add `app/not-found.tsx` and a stock-specific `stock/[ticker]/not-found.tsx`: "We couldn't find that symbol. Check it or search the screener." with an **Open screener** action, built from the existing `Empty` and its action link.
+  - Tests:
+    - `@smoke`: the unknown-symbol test checks the new text and the link.
+    - `@shell`: every nav page's `<title>` contains its nav label.
+    - `@stock`: arriving from Watchlist shows "← Watchlist".
+
+- [ ] **11.2 Every control has a name** (audit F8, severity 2).
+  - Build:
+    - Screener's filters get visible labels (Market, Sector, Signal, Setup), using the Journal and Trade `<label>` pattern.
+    - Each Signals button group gets a visible name ("Horizon", "Side", "Status"), and the group gets `role="group"` with an `aria-label`, as the Trade direction switch has.
+    - Every icon-only button gets an `aria-label` that says what it does: "Ask about RELIANCE", "Remove RELIANCE from watchlist", and Research's 12 buttons.
+    - Paper Loop's schedule chips become a plain list (time · step), so they no longer look clickable.
+  - Tests: a `@guardrail` e2e that opens every page and fails if any `button` or `select` has no accessible name, using Playwright's role queries and no new dependency.
+
+- [ ] **11.3 One date format, one money format** (audit F11, severity 2).
+  - Build:
+    - Add to `lib/format.ts`:
+      - `dateShort` (8 Dec 2026), for tables and chart tooltips;
+      - `dateHeading` (Tue, 8 Dec), for headings and the Briefing subtitle;
+      - `dateTick` (08 Dec), for chart axes.
+
+      All three are in IST. The 6 local `toLocaleDateString` calls are replaced.
+    - `big` writes market cap as "₹13.26 lakh Cr".
+    - Stops, targets and every price keep their currency symbol.
+    - Portfolio's "values in ₹" note is removed: rows show their own currency.
+    - Briefing's LRS line shows both units ("₹6.2 lakh of ₹2.2 crore · USD 250,000").
+    - The Journal calendar's "-2.4k" becomes "−₹2.4k".
+  - Tests: vitest for the three date helpers (IST boundary at 18:30 UTC) and `big` in lakh crore. This touches `lib/format.ts`, so the full suite runs.
+
+- [ ] **11.4 Tables and charts** (audit F12 and F13, severity 2).
+  - Build:
+    - `StockTable` and the Journal log drop their inner `max-h`, so the page scrolls, and their header row becomes `sticky top-0`.
+    - Paper Loop's open positions take the full width, with Last check visible. The verdict shows once ("Hold").
+    - The Overview equity chart labels its lines in place ("Portfolio", "Nifty 50") and sizes to its card, so there is no empty band.
+    - The Journal's Cumulative R chart gets the axis title "R, cumulative".
+  - Tests:
+    - `@screener`: the page, not the card, scrolls (the card has no `overflow` scroll).
+    - `@overview`: the chart shows the "Portfolio" and "Nifty 50" labels.
+    - `@paper`: the verdict text shows once per row.
+
+- [ ] **11.5 Colour is never the only signal** (audit F10, severity 2).
+  - Build:
+    - Sector bars print their value.
+    - Every change keeps its sign (`pct` already signs; check the callers that pass `signed = false`).
+    - Stop and target cells carry a word or icon label where only colour marks them now.
+    - A colour-blind-safe pair (blue/orange) replaces red/green for up and down, as a header setting kept in a cookie like `swingt_mode` (question Q2).
+  - Tests: `@research`: the sector bars show values. Vitest for the palette switch.
+
+- [ ] **11.6 Type floor and phone figures** (audit F9 and F15, severity 2 and 1). This needs a type scale first, so a short `DESIGN.md` comes before any size change (question Q3).
+  - Build:
+    - `DESIGN.md` names 4 text sizes and puts them in `@theme` (proposed: 12 caption, 13 body-small, 14 body, 20 title). The 9, 10 and 11 px literals move to the 12 px caption size. Table headers become 12 px sentence case, no longer 11 px uppercase.
+    - Icon buttons reach at least 32 px.
+    - KPI values shrink with `clamp()` and use the compact lakh form below `sm`, so "₹5…" never truncates at 375 px.
+  - Tests:
+    - `@shell` at 375 × 812: the Portfolio KPI value isn't clipped (scrollWidth ≤ clientWidth).
+    - A `@guardrail` check that no rendered text is under 12 px on Overview.
+    - The change touches `kit.tsx` and `globals.css`, so the full suite runs.
+
+- [ ] **11.7 Copy slips** (audit F16 and the audit's copy table, severity 1).
+  - Build:
+    - Demo business summaries keep acronyms in capitals ("IT services").
+    - Briefing: "Weakest SELL labels" is parallel with "Strongest BUY labels".
+    - Picks: "Size" becomes "Size position". Research: "Run" becomes "Run deep dive".
+    - System: job names map through `labels.ts` ("Refresh prices", not `refresh_prices`), and the agent status reads "Built-in rules · Bedrock not connected".
+  - Tests: the `@guardrail` lane gains `refresh_prices` and the other job names in its internal-name list. `@system` checks the new status text.
+
+Suggested order: 11.1, 11.2, 11.7 (small, no shared code), then 11.3 and 11.4, then 11.5 and 11.6 once Q2 and Q3 are answered.
+
+Owner decisions (2026-12-09):
+- Q1: the back link uses `?from=` on links into the stock page.
+- Q2: the colour-blind-safe palette is a header setting, kept in a cookie; values and signs show everywhere regardless.
+- Q3: write a short `DESIGN.md` with the 4-size type scale (12 / 13 / 14 / 20) in `@theme`, with a 12 px floor.
 
 ## Effort and order of risk
 

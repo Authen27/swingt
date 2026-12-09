@@ -10,6 +10,7 @@ import { LiveChange, LivePrice } from "@/components/live/LiveQuotes";
 import { PageContext } from "@/components/shell/ShellContext";
 import { findBySymbol, sameSymbol } from "@/lib/symbols";
 import { readWatch, writeWatch } from "./WatchButton";
+import { stockHref } from "@/lib/links";
 
 export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
   const [list, setList] = useState<string[]>([]);
@@ -47,7 +48,7 @@ export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
             <tbody>
               {items.map((r) => (
                 <tr key={r.ticker}>
-                  <td><Link href={`/stock/${encodeURIComponent(r.ticker)}`} className="font-medium hover:text-[var(--accent)]">{r.ticker}</Link><div className="text-[11px] text-[var(--muted)]">{r.name}</div></td>
+                  <td><Link href={stockHref(r.ticker, "watchlist")} className="font-medium hover:text-[var(--accent)]">{r.ticker}</Link><div className="text-[11px] text-[var(--muted)]">{r.name}</div></td>
                   <td className="l text-[var(--muted)]">{r.exchange}</td>
                   <td className="num"><LivePrice ticker={r.ticker} price={r.price} chgPct={r.chgPct} currency={r.currency} /></td>
                   <td className="num"><LiveChange abs ticker={r.ticker} price={r.price} chgPct={r.chgPct} /></td>

@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { PageHeader } from "@/components/kit";
 import TradeClient from "./TradeClient";
+
+export const metadata: Metadata = { title: "Trade" };
 
 export default async function TradePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;

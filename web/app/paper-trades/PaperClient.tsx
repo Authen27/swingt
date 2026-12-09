@@ -8,6 +8,7 @@ import { Empty, Panel, SignalBadge } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
 import { term } from "@/lib/glossary";
+import { stockHref } from "@/lib/links";
 
 const SCHEDULE = ["08:30 Intraday scan", "10:00", "10:30", "11:30", "12:30", "13:30", "14:30", "14:45 BTST scan", "15:00"];
 
@@ -49,7 +50,7 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
               <ul className="divide-y divide-[var(--line)]">
                 {picks.map((p) => (
                   <li key={p.ticker} className="flex items-center justify-between py-2">
-                    <div><Link href={`/stock/${encodeURIComponent(p.ticker)}`} className="text-[13px] font-medium hover:text-[var(--accent)]">{p.ticker}</Link>
+                    <div><Link href={stockHref(p.ticker, "paper-trades")} className="text-[13px] font-medium hover:text-[var(--accent)]">{p.ticker}</Link>
                       <p className="text-[11px] text-[var(--muted)]">{scan} · vol {num(p.volX, 1)}× · RSI {num(p.rsi, 0)}</p></div>
                     <div className="flex items-center gap-2">
                       <span className={`num text-xs ${tone(p.chgPct)}`}>{pct(p.chgPct, 2)}</span>
@@ -72,7 +73,7 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
                 <tbody>
                   {positions.map((p) => (
                     <tr key={p.ticker}>
-                      <td><Link href={`/stock/${encodeURIComponent(p.ticker)}`} className="font-medium hover:text-[var(--accent)]">{p.ticker}</Link></td>
+                      <td><Link href={stockHref(p.ticker, "paper-trades")} className="font-medium hover:text-[var(--accent)]">{p.ticker}</Link></td>
                       <td className="l text-[var(--muted)]">{p.source}</td><td className="num">{p.qty}</td>
                       <td className="num">{money(p.avg, p.currency)}</td><td className="num">{money(p.ltp, p.currency)}</td>
                       <td className={`num ${tone(p.pnlPct)}`}>{pct(p.pnlPct, 2)}</td>

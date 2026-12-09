@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import * as repo from "@/lib/repo";
 import { num } from "@/lib/format";
 import { istToday } from "@/lib/dates";
 import { Kpi, PageHeader } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import SignalsClient from "./SignalsClient";
+
+export const metadata: Metadata = { title: "Signals" };
 
 export default async function SignalsPage() {
   const [sig, tr] = await Promise.all([repo.signals(), repo.trades()]);
@@ -15,7 +18,7 @@ export default async function SignalsPage() {
   const avgConf = sig.length ? sig.reduce((a, s) => a + s.confidence, 0) / sig.length : 0;
   return (
     <>
-      <PageHeader title="Signals" sub="Rule-generated BUY / SELL signals across intraday, swing and long-term horizons." asOf={null}
+      <PageHeader title="Signals" sub="Entries the rules found, each with a stop and a target, across intraday, swing and long-term horizons. A signal stays pending until it fills or expires." asOf={null}
         right={<AskButton prompt="Show top picks" agent="swing" label="Rank for me" />} />
       <section className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Pending signals" value={num(pending, 0)}

@@ -77,7 +77,7 @@ test.describe("trade sizer", { tag: "@trade" }, () => {
     expect(copied).toContain("place it yourself with your broker");
 
     await page.getByRole("link", { name: "Log this trade" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Trade Journal" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Journal" })).toBeVisible();
     await expect(page.getByLabel("Symbol")).toHaveValue("RELIANCE");
     await expect(page.getByLabel("Entry")).toHaveValue("1450");
     await expect(page.getByLabel("Initial stop")).toHaveValue("1390");
@@ -94,7 +94,7 @@ test.describe("portfolio and paper loop", () => {
   });
 
   test("paper loop is labelled simulated", { tag: ["@paper", "@guardrail"] }, async ({ page }) => {
-    await open(page, "/paper-trades", "Paper Trade Loop");
+    await open(page, "/paper-trades", "Paper Loop");
     await expect(page.getByText(/Simulated only: no orders are sent/)).toBeVisible();
     await expect(page.getByText("Paper track record")).toBeVisible();
     await expect(page.getByText(/unlock/i)).toHaveCount(0);
@@ -103,7 +103,7 @@ test.describe("portfolio and paper loop", () => {
 
 test.describe("journal", { tag: "@journal" }, () => {
   test("stats, calendar and trade log render", async ({ page }) => {
-    await open(page, "/journal", "Trade Journal");
+    await open(page, "/journal", "Journal");
     for (const l of ["Win rate", "Profit factor", "Expectancy"]) await expect(page.getByText(l, { exact: true })).toBeVisible();
     await expect(page.locator("table tbody tr").first()).toBeVisible();
   });
@@ -111,7 +111,7 @@ test.describe("journal", { tag: "@journal" }, () => {
   // Regression (PR #4): the calendar keyed local-midnight dates with toISOString(), so in IST each
   // trade's P&L sat one day early, and the UTC server rendered a different calendar (React #418).
   test("calendar shows P&L on the trade's own date", async ({ page }) => {
-    await open(page, "/journal", "Trade Journal");
+    await open(page, "/journal", "Journal");
     const thisMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()).slice(0, 7);
     const dates = await page.locator("table tbody tr td:first-child").allTextContents();
     const d = dates.find((x) => x.startsWith(thisMonth));
@@ -124,7 +124,7 @@ test.describe("journal", { tag: "@journal" }, () => {
   });
 
   test("notes are saved in the browser", async ({ page }) => {
-    await open(page, "/journal", "Trade Journal");
+    await open(page, "/journal", "Journal");
     const note = page.getByLabel("Journal note");
     await note.fill("E2E note: followed plan.");
     await page.getByRole("button", { name: "Save", exact: true }).click();
