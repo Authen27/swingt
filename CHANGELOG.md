@@ -14,6 +14,14 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - The stock page's back link returns to the page you came from ("← Watchlist"), using a `?from=` value on links into it. Only nav pages are accepted; anything else falls back to Screener.
 
 ### Fixed
+- Copy slips (UX audit F16, plan step 11.7, guardrail 9, PR #18):
+  - System shows job names in plain words ("Refresh prices", not `refresh_prices`) and statuses as OK / Failed / Running. An unknown job name is turned into words rather than shown raw.
+  - System's agent provider reads "Built-in rules · Bedrock not connected" (or "Bedrock" when it is set up) in place of "Mock · AWS AI connection pending". Only whether the model is set is checked; its value never reaches the page.
+  - System's empty state no longer names a secret; it says jobs run in GitHub Actions once its Supabase secrets are set.
+  - Briefing: "Weakest SELL labels" matches "Strongest BUY labels".
+  - Picks: "Size" is now "Size position". Research: "Run" is now "Run deep dive".
+  - Demo business summaries keep acronyms in capitals ("IT services within the IT sector").
+  - The `@guardrail` lane now also checks the System page for internal names.
 - Controls without a name (UX audit F8, plan step 11.2, PR #17):
   - Screener's four filters show visible labels (Market, Sector, Signal, RSI), and its preset and column buttons are named groups that say which one is selected.
   - Signals' three button groups are labelled Horizon, Market and Status and say which choice is on.

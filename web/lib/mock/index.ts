@@ -175,8 +175,11 @@ export function stocks(): StockRow[] {
 
 export function stock(ticker: string) { return stocks().find((s) => s.ticker === ticker) ?? null; }
 
+/** "IT Services" → "IT services": lower-case for running text, but keep acronyms (IT, FMCG) in capitals. */
+const lowerKeepAcronyms = (t: string) => t.split(" ").map((w) => (/^[A-Z0-9&]{2,}$/.test(w) ? w : w.toLowerCase())).join(" ");
+
 export function businessSummary(s: StockRow) {
-  return `${s.name} operates in ${s.industry.toLowerCase()} within the ${s.sector.toLowerCase()} sector, listed on ${s.exchange}. Figures shown are generated demo values for interface testing and do not describe the real company.`;
+  return `${s.name} operates in ${lowerKeepAcronyms(s.industry)} within the ${lowerKeepAcronyms(s.sector)} sector, listed on ${s.exchange}. Figures shown are generated demo values for interface testing and do not describe the real company.`;
 }
 
 // ------------------------------------------------------------------ indices
