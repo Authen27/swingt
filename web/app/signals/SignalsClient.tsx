@@ -17,9 +17,12 @@ export default function SignalsClient({ signals }: { signals: Signal[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const rows = useMemo(() => signals.filter((s) => (tab === "All" || s.horizon === tab) && (market === "All" || s.market === market) && (status === "All" || s.status === status))
     .sort((a, b) => b.confidence - a.confidence), [signals, tab, market, status]);
-  const seg = <T extends string>(v: T, set: (x: T) => void, opts: T[], labels?: Record<string, string>) => (
-    <div className="flex overflow-hidden rounded-md border border-[var(--line)]">
-      {opts.map((o) => <button key={o} onClick={() => set(o)} className={`px-3 py-1.5 text-xs ${v === o ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`}>{labels?.[o] ?? o}</button>)}
+  const seg = <T extends string>(name: string, v: T, set: (x: T) => void, opts: T[], labels?: Record<string, string>) => (
+    <div role="group" aria-label={name} className="flex items-center gap-1.5">
+      <span className="text-[11px] text-[var(--muted)]">{name}</span>
+      <div className="flex overflow-hidden rounded-md border border-[var(--line)]">
+      {opts.map((o) => <button key={o} onClick={() => set(o)} aria-pressed={v === o} className={`px-3 py-1.5 text-xs ${v === o ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`}>{labels?.[o] ?? o}</button>)}
+      </div>
     </div>
   );
 
@@ -27,9 +30,9 @@ export default function SignalsClient({ signals }: { signals: Signal[] }) {
     <>
       <PageContext data={{ page: "signals", tab, market, status, shown: rows.length }} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        {seg(tab, setTab, ["All", "Intraday", "Swing", "Longterm"], HORIZON_LABEL)}
-        {seg(market, setMarket, ["All", "IN", "US"], { IN: "India", US: "US" })}
-        {seg(status, setStatus, ["Pending", "Executed", "Expired", "All"])}
+        {seg("Horizon", tab, setTab, ["All", "Intraday", "Swing", "Longterm"], HORIZON_LABEL)}
+        {seg("Market", market, setMarket, ["All", "IN", "US"], { IN: "India", US: "US" })}
+        {seg("Status", status, setStatus, ["Pending", "Executed", "Expired", "All"])}
         <span className="ml-auto text-[11px] text-[var(--muted)]">{rows.length} signals</span>
       </div>
       <div className="card overflow-x-auto">

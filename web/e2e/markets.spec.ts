@@ -73,6 +73,15 @@ test("briefing heat matches the portfolio page", { tag: ["@briefing", "@portfoli
 });
 
 test.describe("screener", { tag: "@screener" }, () => {
+  // Regression (PR #17): the four filters read "All, All, Any, Any" with no visible label.
+  test("filters carry visible labels", async ({ page }) => {
+    await open(page, "/screener", "Screener");
+    for (const name of ["Market", "Sector", "Signal", "RSI"]) await expect(page.getByLabel(name, { exact: true })).toBeVisible();
+    await expect(page.getByText("Market", { exact: true })).toBeVisible();
+    await page.getByLabel("Market", { exact: true }).selectOption("US");
+    await expect(page.getByRole("group", { name: "Preset" }).getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("market and signal filters narrow the table", async ({ page }) => {
     await open(page, "/screener", "Screener");
     const rows = page.locator("table tbody tr");

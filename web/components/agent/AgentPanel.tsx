@@ -166,7 +166,7 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
 
       <form onSubmit={(e) => { e.preventDefault(); void send(input); }} className="border-t border-[var(--line)] p-3">
         <div className="flex items-end gap-2 rounded-lg border border-[var(--line)] bg-[var(--panel2)] p-1.5 focus-within:border-[var(--accent)]">
-          <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} maxLength={4000} placeholder={`Ask ${a.name}…`}
+          <textarea aria-label="Message to the agent" value={input} onChange={(e) => setInput(e.target.value)} rows={2} maxLength={4000} placeholder={`Ask ${a.name}…`}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input); } }}
             className="min-h-[2.5rem] flex-1 resize-none bg-transparent px-1.5 py-1 text-[13px] outline-none" />
           <button disabled={busy || !input.trim()} className="btn-primary btn flex items-center gap-1 disabled:opacity-40" aria-label="Send">

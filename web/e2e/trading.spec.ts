@@ -1,6 +1,16 @@
 import { test, expect, open, parseNum } from "./fixtures";
 
 test.describe("signals", { tag: "@signals" }, () => {
+  // Regression (PR #17): three button groups each started with "All" and none said what it filtered.
+  test("filter groups are named and show the current choice", async ({ page }) => {
+    await open(page, "/signals", "Signals");
+    for (const name of ["Horizon", "Market", "Status"]) await expect(page.getByRole("group", { name })).toBeVisible();
+    const status = page.getByRole("group", { name: "Status" });
+    await expect(status.getByRole("button", { name: "Pending" })).toHaveAttribute("aria-pressed", "true");
+    await status.getByRole("button", { name: "All" }).click();
+    await expect(status.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("signals table lists rule labels with entry, stop and target", async ({ page }) => {
     await open(page, "/signals", "Signals");
     const row = page.locator("table tbody tr").first();

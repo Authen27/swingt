@@ -14,6 +14,12 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - The stock page's back link returns to the page you came from ("← Watchlist"), using a `?from=` value on links into it. Only nav pages are accepted; anything else falls back to Screener.
 
 ### Fixed
+- Controls without a name (UX audit F8, plan step 11.2, PR #17):
+  - Screener's four filters show visible labels (Market, Sector, Signal, RSI), and its preset and column buttons are named groups that say which one is selected.
+  - Signals' three button groups are labelled Horizon, Market and Status and say which choice is on.
+  - Icon-only Ask buttons say what they ask ("Ask the agent: Analyze RELIANCE"), including Research's 12. The screener search, the watchlist's add box, Trade's capital fields, the agent's message box and the sign-in fields all have names.
+  - Paper Loop's schedule is a plain list instead of chips that looked like buttons.
+  - A new `@guardrail` check opens every page, with the agent panel open, and fails if any button, select, input or text box has no name a screen reader can say. A title or placeholder alone doesn't count.
 - An unknown symbol or address showed the framework's default 404 with no way back. Now: "We couldn't find that symbol. Check it or search the screener." with **Open screener**, and "Page not found" with **Open overview** (PR #16).
 
 ## [0.7.0] - 2026-12-09

@@ -46,14 +46,14 @@ export default function LoginPage() {
       <p className="mt-1 text-sm text-neutral-500">Sign in with a one-time code.</p>
       {!sent ? (
         <form onSubmit={sendCode} className="mt-6 space-y-3">
-          <input type="email" required placeholder="Email" value={email}
+          <input type="email" required placeholder="Email" aria-label="Email" value={email}
             onChange={(e) => setEmail(e.target.value)} className={input} />
           <button disabled={busy} className={button}>Send code</button>
         </form>
       ) : (
         <form onSubmit={verify} className="mt-6 space-y-3">
           <p className="text-sm">Code sent to {email}.</p>
-          <input inputMode="numeric" required placeholder="6-digit code" value={code}
+          <input inputMode="numeric" required placeholder="6-digit code" aria-label="6-digit code" value={code}
             onChange={(e) => setCode(e.target.value.trim())} className={input} />
           <button disabled={busy} className={button}>Sign in</button>
         </form>
