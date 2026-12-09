@@ -123,7 +123,8 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={curve} margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-                  <XAxis dataKey="d" hide /><YAxis orientation="right" width={40} tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="d" hide /><YAxis orientation="right" width={56} tick={{ fontSize: 11, fill: "var(--muted)" }} tickFormatter={(v) => `${num(Number(v), 0)}R`} axisLine={false} tickLine={false}
+                    label={{ value: "R, cumulative", angle: 90, position: "insideRight", fontSize: 11, fill: "var(--muted)" }} />
                   <Tooltip contentStyle={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12 }} formatter={(v) => [`${num(Number(v), 2)}R`, "Cumulative"]} />
                   <Area dataKey="r" stroke="var(--accent)" fill="var(--accent-soft)" strokeWidth={1.6} isAnimationActive={false} />
                 </AreaChart>
@@ -149,7 +150,7 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
           </div>
         )}
         {shown.length ? (
-          <div className="max-h-[520px] overflow-auto">
+          <div className="overflow-x-auto xl:overflow-visible">
             <table className="tbl">
               <thead><tr><th>Date</th><th className="l">Symbol</th><th className="l">Strategy</th><th>Entry</th><th>Exit</th><th>Qty</th><th>P&L</th><th>P&L %</th><th><span title={term("r").title} className={term("r").className}>R-multiple</span></th><th><span title={term("held").title} className={term("held").className}>Held</span></th><th className="l">Tags</th></tr></thead>
               <tbody>

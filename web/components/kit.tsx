@@ -56,7 +56,7 @@ export function Kpi({ label, value, sub, cls = "", spark, hint }: { label: strin
 
 export function Panel({ title, right, children, className = "", pad = true }: { title?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode; className?: string; pad?: boolean }) {
   return (
-    <section className={`card overflow-hidden ${className}`}>
+    <section className={`card overflow-clip ${className}`}>
       {title && (
         <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2.5">
           <h2 className="text-[13px] font-semibold">{title}</h2>{right}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { PaperPosition, StockRow } from "@/lib/model";
 import { istDateTime, money, num, pct, tone } from "@/lib/format";
-import { Empty, Panel, SignalBadge } from "@/components/kit";
+import { Empty, Panel } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
 import { term } from "@/lib/glossary";
@@ -39,8 +39,8 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
         </ol>
       </Panel>
 
-      <div className="mt-3 grid gap-3 xl:grid-cols-5">
-        <Panel title="Morning picks" className="xl:col-span-2" right={
+      <div className="mt-3 grid gap-3">
+        <Panel title="Morning picks" right={
           <div className="flex gap-1.5">
             <button className="btn" disabled={running} onClick={() => run("Intraday")}>Intraday scan</button>
             <button className="btn" disabled={running} onClick={() => run("BTST")} title={term("btst").title}>BTST scan</button>
@@ -64,10 +64,10 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
             ) : <Empty>Run a scan to see candidates.</Empty>}
         </Panel>
 
-        <Panel title={`Open paper positions · ${positions.length}`} className="xl:col-span-3" pad={false}
+        <Panel title={`Open paper positions · ${positions.length}`} pad={false}
           right={<AskButton prompt="Check my portfolio heat" agent="risk" label="Re-analyze" />}>
           {positions.length ? (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto xl:overflow-visible">
               <table className="tbl">
                 <thead><tr><th>Symbol</th><th className="l">Source</th><th>Qty</th><th>Entry</th><th><span title={term("ltp").title} className={term("ltp").className}>Last price</span></th><th>P&L %</th><th>Stop</th><th>Target</th><th className="l">Verdict</th><th>Last check</th></tr></thead>
                 <tbody>
@@ -78,7 +78,7 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
                       <td className="num">{money(p.avg, p.currency)}</td><td className="num">{money(p.ltp, p.currency)}</td>
                       <td className={`num ${tone(p.pnlPct)}`}>{pct(p.pnlPct, 2)}</td>
                       <td className="num down">{money(p.stop, p.currency)}</td><td className="num up">{money(p.target, p.currency)}</td>
-                      <td className="l"><SignalBadge s={p.verdict === "Hold" ? "HOLD" : p.verdict === "Exit on stop" ? "SELL" : "BUY"} /> <span className="text-[11px] text-[var(--muted)]">{p.verdict}</span></td>
+                      <td className={`l font-medium ${p.verdict === "Hold" ? "" : p.verdict === "Exit on stop" ? "down" : "up"}`}>{p.verdict}</td>
                       <td className="num text-[11px] text-[var(--muted)]">{istDateTime(p.lastCheck)}</td>
                     </tr>
                   ))}
