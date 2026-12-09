@@ -17,6 +17,12 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - The stock page's back link returns to the page you came from ("← Watchlist"), using a `?from=` value on links into it. Only nav pages are accepted; anything else falls back to Screener.
 
 ### Fixed
+- Dates and money were written several ways (UX audit F11, plan step 11.3, PR #20):
+  - `lib/format.ts` has three IST date helpers: `dateShort` (8 Dec 2026) for tables, logs and chart tooltips, `dateHeading` (Tue, 8 Dec) for headings, and `dateTick` (08 Dec) for chart axes. They replace six local formats, including the raw `2026-12-08` in the Overview and Journal trade lists.
+  - Market cap of a lakh crore or more reads "₹13.26 lakh Cr", no longer "₹13,26,000 Cr".
+  - Stops, targets and plan prices keep their currency (Portfolio, Paper Loop, Picks, stock page). Portfolio's "values in ₹" note is replaced, because each position shows its own currency.
+  - The journal calendar shows "−₹2.4k" / "+₹1.3k", no longer "-2.4k".
+  - Briefing's LRS line gives both units: "₹6.2 lakh of the USD 250,000 limit (about ₹2.2 crore)".
 - Copy slips (UX audit F16, plan step 11.7, guardrail 9, PR #18):
   - System shows job names in plain words ("Refresh prices", not `refresh_prices`) and statuses as OK / Failed / Running. An unknown job name is turned into words rather than shown raw.
   - System's agent provider reads "Built-in rules · Bedrock not connected" (or "Bedrock" when it is set up) in place of "Mock · AWS AI connection pending". Only whether the model is set is checked; its value never reaches the page.

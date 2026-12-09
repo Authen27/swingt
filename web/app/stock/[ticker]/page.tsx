@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import * as repo from "@/lib/repo";
-import { big, num, pct, tone } from "@/lib/format";
+import { big, money, num, pct, tone } from "@/lib/format";
 import { Kpi, Panel, ScoreBar, SignalBadge } from "@/components/kit";
 import PriceChart from "@/components/charts/PriceChart";
 import AskButton from "@/components/AskButton";
@@ -83,7 +83,7 @@ export default async function StockPage({ params, searchParams }: Props) {
               {mine.map((m) => (
                 <div key={m.id} className="rounded-md bg-[var(--panel2)] p-2 text-xs">
                   <div className="flex justify-between"><span>{m.horizon} · {m.strategy}</span><SignalBadge s={m.side} /></div>
-                  <p className="num mt-1 text-[var(--muted)]">Entry {num(m.entry)} · Stop {num(m.stop)} · Target {num(m.target)}</p>
+                  <p className="num mt-1 text-[var(--muted)]">Entry {money(m.entry, m.currency)} · Stop {money(m.stop, m.currency)} · Target {money(m.target, m.currency)}</p>
                 </div>
               ))}
             </div>

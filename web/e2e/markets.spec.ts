@@ -19,6 +19,19 @@ test.describe("one meaning per number", { tag: ["@overview", "@signals", "@journ
     const first = page.locator("table tbody tr").first();
     await expect(first.locator("td").first()).toHaveText(date);
     await expect(first.locator("td").nth(1)).toHaveText(sym);
+    // Regression (PR #19): tables showed raw ISO dates; one format is used everywhere now.
+    expect(date).toMatch(/^\d{1,2} \w{3,4} \d{4}$/);
+  });
+
+  test("prices keep their currency and the LRS line shows both units", async ({ page }) => {
+    await open(page, "/portfolio", "Portfolio");
+    await expect(page.getByText("values in ₹")).toHaveCount(0);
+    const table = page.getByRole("main").locator("table").first();
+    const stopCol = (await table.locator("thead th").allInnerTexts()).findIndex((h) => /^stop$/i.test(h.trim()));
+    expect(stopCol).toBeGreaterThan(0);
+    await expect(table.locator("tbody tr").first().locator("td").nth(stopCol)).toHaveText(/^[₹$]/);
+    await open(page, "/briefing", "Briefing");
+    await expect(page.getByText(/₹6\.2 lakh of the USD 250,000 limit \(about ₹2\.2 crore\)/)).toBeVisible();
   });
 
   test("every win rate says what it counts", async ({ page }) => {

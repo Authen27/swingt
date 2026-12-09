@@ -445,7 +445,7 @@ Patterns found in `web/` on 2026-12-09 (these decide how each step is built):
     - Paper Loop's schedule chips become a plain list (time · step), so they no longer look clickable.
   - Tests: a `@guardrail` e2e that opens every page and fails if any `button` or `select` has no accessible name, using Playwright's role queries and no new dependency.
 
-- [ ] **11.3 One date format, one money format** (audit F11, severity 2).
+- [x] **11.3 One date format, one money format** (PR #20) (audit F11, severity 2).
   - Build:
     - Add to `lib/format.ts`:
       - `dateShort` (8 Dec 2026), for tables and chart tooltips;
@@ -520,6 +520,55 @@ Owner decisions (2026-12-09):
 - [ ] **12.2 Log open trades and keep the owner's data in the database** (found 2026-12-09).
   - Seen: the Journal's Add silently does nothing without an exit price, so an open trade can't be logged. Logged trades and chart lines live in one browser only. Nothing tracks open positions, though PRD R26–R27 ask for it and `swing_positions` (owner-write RLS) exists unused.
   - Waiting on the owner's choice: store in the database (recommended) or a browser-only quick fix.
+
+## Roadmap Phases 13–16 — ideas from the TradeOS, LSEG and earnings-research plugins (approved 2026-12-09)
+
+Source: a review of the `tradeos:analyze`, `lseg` (swap curve, macro rates, FX carry, option volatility) and `earnings-reviewer` / `equity-research` (morning note, earnings preview and recap, catalysts) skills. Those plugins run on paid data and serve derivatives desks. swingT takes **what they show and how they reason**, rebuilt on free data inside the guardrails:
+- the worker computes and stores every number (guardrail 4);
+- no derivatives, curve trades or leverage (guardrail 7);
+- no price targets or predictions (guardrail 10);
+- free sources only (guardrail 5).
+
+Order: finish Phase 11, then 12.2 (open trades in `swing_positions`), then 12.3. Phases 13 to 16 follow, one PR per step.
+
+- [ ] **12.3 Chart lines and saved checks in the database.** A new `user_drawings` table with RLS and an RLS test; the migration needs the owner's approval first.
+
+### Phase 13 — Chart intelligence (from TradeOS)
+- [ ] **13.1 Indicator toggles** on the stock chart: Bollinger, ATR bands, SuperTrend, pivots and Z-score. Computed in the browser from the stored bars the chart already receives, so there are no market calls.
+- [ ] **13.2 Fibonacci tool and automatic support and resistance.** Fibonacci reuses the drawing tools. A worker job `levels` stores swing-pivot levels per symbol, and they show as lines you can keep.
+- [ ] **13.3 Weekly and monthly views and a "chart read" card**: trend state, nearest levels, momentum and volatility regime, each backed by evidence.
+- [ ] **13.4 New rule setups**: squeeze, breakout-retest, RSI divergence and range mean-reversion. Each has a stop, and its measured edge shows on Signals. Trading logic is frozen, so this needs the owner's explicit request (guardrail 6).
+
+### Phase 14 — Relative strength and alerts (from TradeOS)
+- [ ] **14.1 Ratio chart** of each stock against its home index, on the stock page.
+- [ ] **14.2 Relative-strength ranking**, 0 to 100 on trend, momentum and volatility of the ratio, for the universe or the watchlist.
+- [ ] **14.3 Saved checks with Telegram alerts**, for example "close above my line", "RSI leaves 30" or "within 1% of stop". The daily job checks them, and the live bridge does so intraday. Needs the Telegram secrets.
+
+### Phase 15 — Catalysts and earnings (from earnings-reviewer and equity-research)
+- [ ] **15.1 Catalyst feed**: a worker job `catalysts` stores NSE announcements and board-meeting dates, and SEC filings for US names, each with its source link.
+- [ ] **15.2 Earnings calendar** on the stock page, Watchlist and Portfolio, with a "results inside your holding window" risk flag on signals and open trades.
+- [ ] **15.3 Post-results card**, comparing quarter on quarter and year on year (there are no paid consensus figures, and the card says so). The assistant's "what happened around this move" lists dated events and never claims they caused it.
+
+### Phase 16 — Morning note and macro (from LSEG and earnings-reviewer)
+- [ ] **16.1 Rates and macro panel**:
+  - FRED US Treasuries and breakevens;
+  - India 10y and the RBI repo rate;
+  - USD/INR and crude;
+  - 2s10s slope, real 10y and curve shape.
+
+  These feed the regime line. A worker job `macro_rates` stores them.
+- [ ] **16.2 Briefing as a morning note**:
+  - a top line from the rules;
+  - overnight markets;
+  - your names' moves;
+  - events today;
+  - rule ideas, each with its invalidation.
+
+  "Nothing material overnight" is a valid note.
+- [ ] **16.3 Morning note on Telegram** at 08:30 IST.
+- [ ] **16.4 Realised volatility per stock, and CSV/XLSX export** of the journal, positions and screener (PRD R24).
+
+Budget: the new jobs add about 2 to 4 minutes a day of Actions time. Each new table gets retention in `public.prune`.
 
 ## Effort and order of risk
 

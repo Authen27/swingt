@@ -23,7 +23,7 @@ export default async function PortfolioPage() {
   return (
     <>
       <PageContext data={{ page: "portfolio", positions: pos.length, heat: Number(heat.toFixed(1)) }} />
-      <PageHeader title="Portfolio" sub="Open positions, allocation and performance against the benchmark (values in ₹)." asOf={null}
+      <PageHeader title="Portfolio" sub="Open positions, allocation and performance against the benchmark. Totals are in ₹; each position shows its own currency." asOf={null}
         right={<AskButton prompt="Check my portfolio heat" agent="risk" label="Risk check" />} />
       {!pos.length ? <div className="card"><Empty action={{ href: "/journal", label: "Open the Journal" }}>{NO_POSITIONS}</Empty></div> : (<>
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -47,7 +47,7 @@ export default async function PortfolioPage() {
                       <td className="num">{money(p.avg, p.currency)}</td><td className="num">{money(p.ltp, p.currency)}</td>
                       <td className={`num ${tone(p.pnl)}`}>{money(p.pnl, p.currency, 0)}</td><td className={`num ${tone(p.pnlPct)}`}>{pct(p.pnlPct, 2)}</td>
                       <td className="l text-[var(--muted)]">{p.strategy}</td>
-                      <td className={`num ${near ? "font-semibold down" : ""}`}>{num(p.stop)}</td><td className="num up">{num(p.target)}</td><td className="num">{p.days}</td>
+                      <td className={`num ${near ? "font-semibold down" : ""}`}>{money(p.stop, p.currency)}</td><td className="num up">{money(p.target, p.currency)}</td><td className="num">{p.days}</td>
                       <td><span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${near ? "bg-[var(--down-soft)] text-[var(--down)]" : p.pnlPct > 15 ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--chip)] text-[var(--muted)]"}`}>
                         {near ? "NEAR STOP" : p.pnlPct > 15 ? "TRAIL STOP" : "HOLD"}</span></td>
                     </tr>

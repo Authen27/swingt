@@ -25,6 +25,7 @@ export function big(v: number | null | undefined, currency = "INR"): string {
   if (v === null || v === undefined || Number.isNaN(v)) return "—";
   if (currency === "INR") {
     const a = Math.abs(v), s = v < 0 ? "-" : "";
+    if (a >= 1e12) return `${s}₹${num(a / 1e12, 2)} lakh Cr`;
     if (a >= 1e7) return `${s}₹${num(a / 1e7, 0)} Cr`;
     if (a >= 1e5) return `${s}₹${num(a / 1e5, 2)} L`;
     return `${s}₹${num(a, 0)}`;
@@ -42,6 +43,27 @@ export function istDateTime(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat(IN, {
     timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
   }).format(new Date(iso)) + " IST";
+}
+
+/** One date format per use, always in IST. Accepts a calendar date ("2026-12-08") or a timestamp. */
+const dateFmt = (o: Intl.DateTimeFormatOptions) => {
+  const f = new Intl.DateTimeFormat(IN, { timeZone: "Asia/Kolkata", ...o });
+  return (d: string | null | undefined): string => {
+    if (!d) return "—";
+    const t = new Date(d);
+    return Number.isNaN(t.getTime()) ? "—" : f.format(t);
+  };
+};
+/** "8 Dec 2026": tables, logs and chart tooltips. */
+export const dateShort = dateFmt({ day: "numeric", month: "short", year: "numeric" });
+/** "Tue, 8 Dec": headings and page subtitles. */
+export const dateHeading = dateFmt({ weekday: "short", day: "numeric", month: "short" });
+/** "08 Dec": chart axes, where width is tight. */
+export const dateTick = dateFmt({ day: "2-digit", month: "short" });
+
+/** "−₹2.4k" / "+₹1.3k": compact rupee amounts that keep their sign and currency (journal calendar). */
+export function signedInrK(v: number): string {
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}₹${num(Math.abs(v) / 1000, 1)}k`;
 }
 
 export function tone(v: number | null | undefined): string {

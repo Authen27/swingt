@@ -123,14 +123,14 @@ test.describe("journal", { tag: "@journal" }, () => {
   test("calendar shows P&L on the trade's own date", async ({ page }) => {
     await open(page, "/journal", "Journal");
     const thisMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()).slice(0, 7);
-    const dates = await page.locator("table tbody tr td:first-child").allTextContents();
+    const dates = await page.locator("table tbody tr td:first-child time").evaluateAll((els) => els.map((e) => e.getAttribute("datetime") ?? ""));
     const d = dates.find((x) => x.startsWith(thisMonth));
     test.skip(!d, "no demo trade this month");
-    const cell = page.locator(`button[title^="${d}: "]`);
+    const cell = page.locator(`button:has(time[datetime="${d}"])`);
     await expect(cell).toHaveCount(1);
-    await expect(cell.locator("span").first()).toHaveText(String(Number(d!.slice(8))));
+    await expect(cell.locator("time")).toHaveText(String(Number(d!.slice(8))));
     await cell.click();
-    await expect(page.getByText(`Journal — ${d}`)).toBeVisible();
+    await expect(page.getByText(new RegExp(`^Journal — \\w{3}, ${Number(d!.slice(8))} \\w{3,4}$`))).toBeVisible();
   });
 
   test("notes are saved in the browser", async ({ page }) => {
