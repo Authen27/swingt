@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bar as RBar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Bar } from "@/lib/model";
 import { num } from "@/lib/format";
+import { loadDrawings, saveDrawings, type Drawing } from "@/lib/drawings";
+import { DrawingLayer, DrawingList, DrawTools, TOOL_HINT, type Tool } from "./Drawings";
 
 function ema(v: number[], n: number) { const k = 2 / (n + 1); let p: number | null = null; return v.map((x, i) => { if (i < n - 1) return null; p = p === null ? v.slice(0, n).reduce((a, b) => a + b, 0) / n : x * k + p * (1 - k); return p; }); }
 function sma(v: number[], n: number) { return v.map((_, i) => (i < n - 1 ? null : v.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n)); }
@@ -37,7 +39,7 @@ function Candle(props: any) {
 
 const RANGES = { "1M": 22, "3M": 63, "6M": 126, "1Y": 252, Max: 10000 } as const;
 
-export default function PriceChart({ bars, levels = [] }: { bars: Bar[]; levels?: { y: number; label: string; color: string }[] }) {
+export default function PriceChart({ bars, levels = [], ticker }: { bars: Bar[]; levels?: { y: number; label: string; color: string }[]; /** Symbol the owner's lines are saved under. */ ticker: string }) {
   const [range, setRange] = useState<keyof typeof RANGES>("6M");
   const [kind, setKind] = useState<"candles" | "line">("candles");
   const [show, setShow] = useState({ e20: true, e50: true, s200: true, vol: true });
@@ -47,6 +49,18 @@ export default function PriceChart({ bars, levels = [] }: { bars: Bar[]; levels?
     return bars.map((b, i) => ({ ...b, range: [b.low, b.high] as [number, number], e20: a[i], e50: b5[i], s200: s[i], rsi: r[i], up: b.close >= b.open }));
   }, [bars]);
   const data = all.slice(-RANGES[range]);
+  const days = useMemo(() => all.map((p) => p.d), [all]);
+  const [drawings, setDrawings] = useState<Drawing[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [tool, setTool] = useState<Tool>("none");
+  useEffect(() => { setDrawings(loadDrawings(ticker)); setLoaded(true); }, [ticker]);
+  useEffect(() => { if (loaded) saveDrawings(ticker, drawings); }, [ticker, drawings, loaded]);
+  useEffect(() => {
+    if (tool === "none") return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setTool("none"); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [tool]);
   const tick = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
   const chip = (on: boolean) => `rounded px-2 py-0.5 text-[11px] ${on ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`;
   const last = data.at(-1);
@@ -64,8 +78,11 @@ export default function PriceChart({ bars, levels = [] }: { bars: Bar[]; levels?
         {([["e20", "20-day", "var(--chart-fast)"], ["e50", "50-day", "var(--chart-slow)"], ["s200", "200-day", "var(--chart-trend)"], ["vol", "Volume", "var(--muted)"]] as const).map(([k, l, c]) => (
           <button key={k} className={chip(show[k])} onClick={() => setShow((s) => ({ ...s, [k]: !s[k] }))}><span style={{ color: c }}>●</span> {l}</button>
         ))}
+        <span className="mx-1.5 h-4 w-px bg-[var(--line)]" />
+        <DrawTools tool={tool} onTool={setTool} />
         {last && <span className="num ml-auto text-[11px] text-[var(--muted)]">O {num(last.open)} H {num(last.high)} L {num(last.low)} C {num(last.close)}</span>}
       </div>
+      {tool !== "none" && <p role="status" className="mb-1 text-[11px] text-[var(--accent)]">{TOOL_HINT[tool]}</p>}
       <div className="h-[340px]">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 6, right: 6, left: 0, bottom: 0 }} barCategoryGap={1}>
@@ -87,6 +104,7 @@ export default function PriceChart({ bars, levels = [] }: { bars: Bar[]; levels?
             {show.e50 && <Line yAxisId="p" dataKey="e50" stroke="var(--chart-slow)" dot={false} strokeWidth={1.2} isAnimationActive={false} />}
             {show.s200 && <Line yAxisId="p" dataKey="s200" stroke="var(--chart-trend)" dot={false} strokeWidth={1.2} strokeDasharray="5 3" isAnimationActive={false} />}
             {levels.map((l) => <ReferenceLine key={l.label} yAxisId="p" y={l.y} stroke={l.color} strokeDasharray="4 4" label={{ value: l.label, position: "insideTopLeft", fontSize: 10, fill: l.color }} />)}
+            <DrawingLayer drawings={drawings} onChange={setDrawings} tool={tool} onToolDone={() => setTool("none")} days={days} start={all.length - data.length} count={data.length} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -103,6 +121,7 @@ export default function PriceChart({ bars, levels = [] }: { bars: Bar[]; levels?
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      <DrawingList drawings={drawings} onChange={setDrawings} />
     </div>
   );
 }

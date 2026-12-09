@@ -6,6 +6,9 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+### Added
+- **Chart drawings** (`@drawings`, owner request, plan step 12.1, PR #19). On a stock's price chart you can draw horizontal lines (support, resistance), vertical lines (an event date) and trend lines between two clicked points. Lines can be dragged into place, or set exactly in a list under the chart, which also takes a note and a colour. They're saved per symbol in this browser.
+
 ### Changed
 - Wayfinding (UX audit F6 and F14, plan step 11.1, PR #16):
   - Each browser tab is titled with its page, for example "Signals · swingT", and a stock page with its symbol ("TCS · swingT").
