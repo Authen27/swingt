@@ -26,7 +26,7 @@ export type Signal = {
 
 export type Position = {
   ticker: string; name: string; market: Market; exchange: string; qty: number; avg: number; ltp: number;
-  pnl: number; pnlPct: number; dayPnl: number; strategy: string; stop: number; target: number; days: number;
+  pnl: number; pnlPct: number; dayPnl: number; strategy: string; stop: number; target: number | null; days: number;
   currency: string; valueInr: number;
 };
 

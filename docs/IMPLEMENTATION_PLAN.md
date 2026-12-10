@@ -530,9 +530,17 @@ Owner decisions (2026-12-09):
     3. Remove `AUTH_DISABLED` in Vercel and redeploy, which restores the owner gate (guardrail 3).
   - Tests: vitest for the passcode rules and messages; e2e `@signin` for the forms and the signed-out state. The sign-in itself is checked by hand on production.
 
-- [ ] **12.2b Log open trades and keep them in the database** (found 2026-12-09; migration 0005 approved 2026-12-10).
+- [x] **12.2b Log open trades and keep them in the database** (PR #23; found 2026-12-09; migration 0005 approved 2026-12-10).
   - Seen: the Journal's Add silently does nothing without an exit price, so an open trade can't be logged. Logged trades live in one browser only. Nothing tracks open positions, though PRD R26–R27 ask for it and `swing_positions` (owner-write RLS) exists unused.
   - Build: migration `0005` makes `target` optional and adds side, notes, tags and `created_at`. Server Actions (zod, owner-checked) log, close and delete trades in LIVE; DEMO keeps browser storage. The Journal shows open and closed trades, and Portfolio shows open positions in LIVE.
+  - Done as built:
+    - `lib/journal.ts` holds the shared rules: zod schema, plain-language problems, R and P&L, and row mapping. The form uses them, and so do the Server Actions in `app/journal/actions.ts`.
+    - Server Actions: `logTrade`, `closeTrade` and `deleteTrade`. Each validates with zod, requires `getOwner()`, and writes through the owner's session (RLS applies; no service role).
+    - US trades store rupee P&L at the latest `USDINR=X` close.
+    - Indian symbols are saved with `.NS`.
+    - Journal: an Open trades panel (last price, P&L, distance to stop, days, Close and Delete), and errors that are stated, never silent. Signed out in LIVE, trades stay in the browser and the page says so. Signed in, browser-kept trades can be moved to the account.
+    - Portfolio in LIVE lists open trades at the latest close.
+    - pgTAP: anon can't read trades, a non-owner sees none and can't insert, a closed trade needs its exit, and side is LONG or SHORT.
 
 ## Roadmap Phases 13–16 — ideas from the TradeOS, LSEG and earnings-research plugins (approved 2026-12-09)
 

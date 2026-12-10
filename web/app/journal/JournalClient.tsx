@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 import type { Trade } from "@/lib/model";
 import { dateHeading, dateShort, money, num, pct, signedInrK, tone } from "@/lib/format";
@@ -12,12 +13,42 @@ import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
 import { term } from "@/lib/glossary";
 import { stockHref } from "@/lib/links";
+import { baseSymbol } from "@/lib/symbols";
+import { outcome, tradeProblem, type OpenTrade, type TradeInput } from "@/lib/journal";
+import { closeTrade, deleteTrade, logTrade } from "./actions";
 
 const NOTES = "swingt.journalNotes";
 const MINE = "swingt.myTrades";
+const MINE_OPEN = "swingt.myOpenTrades";
+const SIGN_IN = "Sign in to save trades to your account.";
 
-export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
+type Form = { ticker: string; market: "IN" | "US"; side: "LONG" | "SHORT"; strategy: string; date: string; entry: string; qty: string; stop: string;
+  target: string; exit: string; exitDate: string; tags: string; notes: string };
+const blank = (): Form => ({ ticker: "", market: "IN", side: "LONG", strategy: "55-day breakout", date: istToday(), entry: "", qty: "", stop: "",
+  target: "", exit: "", exitDate: "", tags: "", notes: "" });
+const toNum = (v: string) => (v.trim() === "" ? NaN : Number(v));
+const toInput = (f: Form): TradeInput => ({
+  ticker: f.ticker.trim(), market: f.market, side: f.side, strategy: f.strategy.trim(), entryDate: f.date,
+  entry: toNum(f.entry) || 0, qty: toNum(f.qty) || 0, stop: toNum(f.stop) || 0,
+  target: f.target.trim() ? toNum(f.target) : null, exitPrice: f.exit.trim() ? toNum(f.exit) : null, exitDate: f.exitDate || null,
+  notes: f.notes, tags: f.tags.split(",").map((v) => v.trim()).filter(Boolean),
+});
+const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+/**
+ * mode "live": trades are the owner's database rows (Server Actions in ./actions.ts), saved only when signed in.
+ * mode "demo": sample trades plus trades kept in this browser.
+ */
+export default function JournalClient({ trades: seed, openTrades: serverOpen = [], mode = "demo", canSave = false, lastPrices = {} }: {
+  trades: Trade[]; openTrades?: OpenTrade[]; mode?: "demo" | "live"; canSave?: boolean; lastPrices?: Record<string, number>;
+}) {
+  const router = useRouter();
+  const live = mode === "live";
   const [mine, setMine] = useState<Trade[]>([]);
+  const [mineOpen, setMineOpen] = useState<OpenTrade[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [closing, setClosing] = useState<{ id: string; exit: string; date: string; reason: string; err: string | null } | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   // IST date strings so the UTC server and the IST browser render the same calendar (see lib/dates.ts).
   const [month, setMonth] = useState(() => istToday().slice(0, 7));
@@ -27,9 +58,15 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
   const [draft, setDraft] = useState("");
   const [saved, setSaved] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ ticker: "", strategy: "55-day breakout", entry: "", exit: "", qty: "", stop: "", date: istToday(), tags: "", notes: "" });
+  const [form, setForm] = useState<Form>(blank);
 
-  useEffect(() => { try { setNotes(JSON.parse(localStorage.getItem(NOTES) ?? "{}")); setMine(JSON.parse(localStorage.getItem(MINE) ?? "[]")); } catch {} }, []);
+  useEffect(() => {
+    try {
+      setNotes(JSON.parse(localStorage.getItem(NOTES) ?? "{}"));
+      setMine(JSON.parse(localStorage.getItem(MINE) ?? "[]"));
+      setMineOpen(JSON.parse(localStorage.getItem(MINE_OPEN) ?? "[]"));
+    } catch {}
+  }, []);
   // Trade's "Log this trade" opens the form filled in: /journal?log=1&ticker=…&entry=…&stop=…&qty=…
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -40,7 +77,17 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
   }, []);
   useEffect(() => { setDraft(notes[day] ?? ""); setSaved(false); }, [day, notes]);
 
-  const trades = useMemo(() => [...mine, ...seed].sort((a, b) => b.date.localeCompare(a.date)), [mine, seed]);
+  // In LIVE with sign-in, trades still in this browser are offered for moving to the account instead of mixed in.
+  const local = !(live && canSave);
+  const trades = useMemo(() => [...(local ? mine : []), ...seed].sort((a, b) => b.date.localeCompare(a.date)), [mine, seed, local]);
+  const price = (t: string): number | null => lastPrices[t] ?? Object.entries(lastPrices).find(([k]) => baseSymbol(k) === baseSymbol(t))?.[1] ?? null;
+  const open: OpenTrade[] = useMemo(() => (local ? mineOpen.map((t): OpenTrade => {
+    const ltp = price(t.ticker);
+    const o = ltp == null ? null : outcome({ side: t.side, entry: t.entry, at: ltp, qty: t.qty, stop: t.stop });
+    const toStopPct = ltp == null ? null : ((t.side === "LONG" ? ltp - t.stop : t.stop - ltp) / ltp) * 100;
+    return { ...t, ltp, pnl: o?.pnl ?? null, pnlPct: o?.pnlPct ?? null, toStopPct };
+  }) : []).concat(live ? serverOpen : []), [mineOpen, serverOpen, local, live]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toMove = live && canSave ? mine.length + mineOpen.length : 0;
   const strategies = ["All strategies", ...new Set(trades.map((t) => t.strategy))];
   const tags = ["All tags", ...new Set(trades.flatMap((t) => t.tags))];
   const shown = trades.filter((t) => (strategy === "All strategies" || t.strategy === strategy) && (tag === "All tags" || t.tags.includes(tag)));
@@ -56,14 +103,93 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
   const maxAbs = Math.max(1, ...[...byDay.values()].map(Math.abs));
 
   const saveNote = () => { const n = { ...notes, [day]: draft }; setNotes(n); try { localStorage.setItem(NOTES, JSON.stringify(n)); } catch {} setSaved(true); };
-  const addTrade = () => {
-    const e = Number(form.entry), x = Number(form.exit), q = Number(form.qty), s = Number(form.stop);
-    if (!form.ticker || !(e > 0 && x > 0 && q > 0)) return;
-    const t: Trade = { id: `M${Date.now()}`, date: form.date, ticker: form.ticker.toUpperCase(), name: form.ticker.toUpperCase(), market: "IN", strategy: form.strategy, side: "LONG",
-      entry: e, exit: x, qty: q, pnl: (x - e) * q, pnlPct: (x / e - 1) * 100, r: s > 0 && s < e ? (x - e) / (e - s) : 0, holdDays: 0,
-      tags: form.tags.split(",").map((v) => v.trim()).filter(Boolean), notes: form.notes, currency: "INR" };
-    const n = [t, ...mine]; setMine(n); try { localStorage.setItem(MINE, JSON.stringify(n)); } catch {}
-    setAdding(false); setForm({ ...form, ticker: "", entry: "", exit: "", qty: "", stop: "", tags: "", notes: "" });
+  /** A trade saved in this browser (DEMO, or LIVE before signing in). */
+  const keepLocally = (t: TradeInput) => {
+    const ticker = t.ticker.toUpperCase(), cur = t.market === "US" ? "USD" : "INR";
+    if (t.exitPrice != null && t.exitDate) {
+      const o = outcome({ side: t.side, entry: t.entry, at: t.exitPrice, qty: t.qty, stop: t.stop });
+      const tr: Trade = { id: `M${Date.now()}`, date: t.exitDate, ticker, name: ticker, market: t.market, strategy: t.strategy, side: t.side,
+        entry: t.entry, exit: t.exitPrice, qty: t.qty, pnl: o.pnl, pnlPct: o.pnlPct, r: o.r,
+        holdDays: Math.max(0, Math.round((Date.parse(t.exitDate) - Date.parse(t.entryDate)) / 864e5)), tags: t.tags, notes: t.notes, currency: cur };
+      const n = [tr, ...mine]; setMine(n); save(MINE, n);
+    } else {
+      const ot: OpenTrade = { id: `M${Date.now()}`, ticker, market: t.market, side: t.side, strategy: t.strategy, entryDate: t.entryDate, entry: t.entry,
+        qty: t.qty, stop: t.stop, target: t.target, ltp: null, pnl: null, pnlPct: null, toStopPct: null, days: 0, currency: cur, notes: t.notes, tags: t.tags };
+      const n = [ot, ...mineOpen]; setMineOpen(n); save(MINE_OPEN, n);
+    }
+  };
+
+  const addTrade = async () => {
+    const input = toInput(form);
+    const problem = tradeProblem(input);
+    if (problem) { setErr(problem); return; }
+    if (live && !canSave) { setErr(SIGN_IN); return; }
+    setErr(null);
+    if (live) {
+      setBusy(true);
+      const r = await logTrade(input);
+      setBusy(false);
+      if (!r.ok) { setErr(r.error); return; }
+      router.refresh();
+    } else keepLocally(input);
+    setAdding(false); setForm(blank());
+  };
+
+  const saveClose = async () => {
+    if (!closing) return;
+    const exit = toNum(closing.exit);
+    if (!(exit > 0)) { setClosing({ ...closing, err: "Enter the exit price." }); return; }
+    const t = open.find((x) => x.id === closing.id);
+    if (!t) return;
+    if (closing.date < t.entryDate) { setClosing({ ...closing, err: "The exit date can't be before the entry date." }); return; }
+    if (t.id.startsWith("S")) {
+      setBusy(true);
+      const r = await closeTrade({ id: Number(t.id.slice(1)), exitPrice: exit, exitDate: closing.date, reason: closing.reason.slice(0, 120) });
+      setBusy(false);
+      if (!r.ok) { setClosing({ ...closing, err: r.error }); return; }
+      router.refresh();
+    } else {
+      const n = mineOpen.filter((x) => x.id !== t.id); setMineOpen(n); save(MINE_OPEN, n);
+      keepLocally({ ticker: t.ticker, market: t.market as "IN" | "US", side: t.side, strategy: t.strategy, entryDate: t.entryDate, entry: t.entry, qty: t.qty,
+        stop: t.stop, target: t.target, exitPrice: exit, exitDate: closing.date, notes: [t.notes, closing.reason].filter(Boolean).join(" · ").slice(0, 500), tags: t.tags });
+    }
+    setClosing(null);
+  };
+
+  const remove = async (id: string, ticker: string) => {
+    if (!window.confirm(`Delete the ${ticker} trade? This can't be undone.`)) return;
+    if (id.startsWith("S")) {
+      const r = await deleteTrade(Number(id.slice(1)));
+      if (!r.ok) { setErr(r.error); return; }
+      router.refresh();
+    } else {
+      const no = mineOpen.filter((x) => x.id !== id); setMineOpen(no); save(MINE_OPEN, no);
+      const nc = mine.filter((x) => x.id !== id); setMine(nc); save(MINE, nc);
+    }
+  };
+
+  /** LIVE, signed in: move trades kept in this browser to the account, then forget the browser copies. */
+  const moveToAccount = async () => {
+    setBusy(true);
+    const failed: string[] = [];
+    for (const t of mine) {
+      // The stop isn't kept with a browser trade; it follows exactly from the R multiple it was saved with.
+      const stop = t.r ? (t.side === "LONG" ? t.entry - (t.exit - t.entry) / t.r : t.entry + (t.entry - t.exit) / t.r) : NaN;
+      if (!(stop > 0)) { failed.push(t.ticker); continue; }
+      const r = await logTrade({ ticker: t.ticker, market: t.market === "US" ? "US" : "IN", side: t.side, strategy: t.strategy || "Logged trade",
+        entryDate: t.holdDays ? new Date(Date.parse(t.date) - t.holdDays * 864e5).toISOString().slice(0, 10) : t.date, entry: t.entry, qty: t.qty,
+        stop: Math.round(stop * 100) / 100, target: null, exitPrice: t.exit, exitDate: t.date, notes: t.notes, tags: t.tags });
+      if (!r.ok) failed.push(t.ticker);
+    }
+    for (const t of mineOpen) {
+      const r = await logTrade({ ticker: t.ticker, market: t.market === "US" ? "US" : "IN", side: t.side, strategy: t.strategy, entryDate: t.entryDate,
+        entry: t.entry, qty: t.qty, stop: t.stop, target: t.target, exitPrice: null, exitDate: null, notes: t.notes, tags: t.tags });
+      if (!r.ok) failed.push(t.ticker);
+    }
+    setBusy(false);
+    if (failed.length) { setErr(`Couldn't move ${failed.join(", ")}. They're still in this browser.`); return; }
+    setMine([]); setMineOpen([]); save(MINE, []); save(MINE_OPEN, []);
+    router.refresh();
   };
 
   return (
@@ -134,25 +260,96 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
         </Panel>
       </div>
 
+      {toMove > 0 && (
+        <div className="card mt-3 flex flex-wrap items-center justify-between gap-2 p-3 text-[13px]">
+          <span>{toMove} trade{toMove > 1 ? "s are" : " is"} saved only in this browser. Move {toMove > 1 ? "them" : "it"} to your account to see {toMove > 1 ? "them" : "it"} on every device.</span>
+          <button className="btn btn-primary" disabled={busy} onClick={moveToAccount}>Move to my account</button>
+        </div>
+      )}
+      {live && !canSave && (
+        <p className="mt-3 text-[13px] text-[var(--muted)]"><Link href="/login" className="text-[var(--accent)] hover:underline">Sign in</Link> to save trades to your account and see them on every device. Until then, trades you log stay in this browser.</p>
+      )}
+
+      <Panel title={`Open trades · ${open.length}`} className="mt-3" pad={false}>
+        {open.length ? (
+          <div className="overflow-x-auto xl:overflow-visible">
+            <table className="tbl">
+              <thead><tr><th>Symbol</th><th className="l">Side</th><th>Opened</th><th>Entry</th><th>Qty</th><th>Stop</th><th>Target</th><th>Last price</th><th>P&L</th><th>To stop</th><th>Days</th><th /></tr></thead>
+              <tbody>
+                {open.map((t) => (
+                  <Fragment key={t.id}>
+                    <tr>
+                      <td><Link href={stockHref(t.ticker, "journal")} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link><div className="text-[11px] text-[var(--muted)]">{t.strategy}</div></td>
+                      <td className="l">{t.side === "LONG" ? "Long" : "Short"}</td>
+                      <td className="num text-[var(--muted)]"><time dateTime={t.entryDate}>{dateShort(t.entryDate)}</time></td>
+                      <td className="num">{money(t.entry, t.currency)}</td><td className="num">{num(t.qty, 0)}</td>
+                      <td className="num down">{money(t.stop, t.currency)}</td><td className="num up">{t.target == null ? "—" : money(t.target, t.currency)}</td>
+                      <td className="num">{t.ltp == null ? "—" : money(t.ltp, t.currency)}</td>
+                      <td className={`num ${tone(t.pnl)}`}>{t.pnl == null ? "—" : `${money(t.pnl, t.currency, 0)} (${pct(t.pnlPct)})`}</td>
+                      <td className={`num ${t.toStopPct != null && t.toStopPct < 2 ? "font-semibold down" : ""}`}>{t.toStopPct == null ? "—" : pct(t.toStopPct, 1, false)}</td>
+                      <td className="num">{t.days}d</td>
+                      <td><div className="flex justify-end gap-1">
+                        <button className="btn" aria-label={`Close ${t.ticker}`} onClick={() => setClosing({ id: t.id, exit: "", date: istToday(), reason: "", err: null })}>Close</button>
+                        <button className="rounded px-1.5 text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${t.ticker}`} onClick={() => remove(t.id, t.ticker)}>✕</button>
+                      </div></td>
+                    </tr>
+                    {closing?.id === t.id && (
+                      <tr className="bg-[var(--panel2)]">
+                        <td colSpan={12} className="l">
+                          <div className="flex flex-wrap items-end gap-2 py-1 text-[11px]">
+                            <span className="flex flex-col gap-0.5"><label htmlFor="close-exit" className="text-[var(--muted)]">Exit price</label>
+                              <input id="close-exit" inputMode="decimal" value={closing.exit} onChange={(e) => setClosing({ ...closing, exit: e.target.value.replace(/[^\d.]/g, ""), err: null })} className="input num w-28" /></span>
+                            <span className="flex flex-col gap-0.5"><label htmlFor="close-date" className="text-[var(--muted)]">Date closed</label>
+                              <input id="close-date" type="date" value={closing.date} onChange={(e) => setClosing({ ...closing, date: e.target.value, err: null })} className="input" /></span>
+                            <span className="flex flex-col gap-0.5"><label htmlFor="close-reason" className="text-[var(--muted)]">Reason (optional)</label>
+                              <input id="close-reason" value={closing.reason} maxLength={120} placeholder="e.g. Stop hit" onChange={(e) => setClosing({ ...closing, reason: e.target.value })} className="input w-48" /></span>
+                            <button className="btn btn-primary" disabled={busy} onClick={saveClose}>Save close</button>
+                            <button className="btn" onClick={() => setClosing(null)}>Cancel</button>
+                            {closing.err && <p role="alert" className="down">{closing.err}</p>}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <Empty>No open trades. Use Log trade to record a trade you placed; leave the exit empty while it&apos;s open.</Empty>}
+      </Panel>
+
       <Panel title="Trade log" className="mt-3" pad={false} right={
         <div className="flex flex-wrap gap-2">
           <select className="input" value={strategy} onChange={(e) => setStrategy(e.target.value)} aria-label="Strategy">{strategies.map((s) => <option key={s}>{s}</option>)}</select>
           <select className="input" value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Tag">{tags.map((s) => <option key={s}>{s}</option>)}</select>
-          <button className="btn btn-primary" onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "Log trade"}</button>
+          <button className="btn btn-primary" onClick={() => { setAdding(!adding); setErr(null); }}>{adding ? "Cancel" : "Log trade"}</button>
         </div>}>
         {adding && (
-          <div className="grid grid-cols-2 gap-2 border-b border-[var(--line)] bg-[var(--panel2)] p-3 sm:grid-cols-4 lg:grid-cols-9">
-            {([["Symbol", "ticker"], ["Date", "date"], ["Entry", "entry"], ["Exit", "exit"], ["Qty", "qty"], ["Initial stop", "stop"], ["Tags (comma)", "tags"], ["Notes", "notes"]] as const).map(([l, k]) => (
-              <label key={k} className={`text-[11px] ${k === "notes" ? "lg:col-span-2" : ""}`}><span className="text-[var(--muted)]">{l}</span>
-                <input type={k === "date" ? "date" : "text"} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="input mt-0.5 w-full" /></label>
-            ))}
-            <div className="flex items-end"><button className="btn btn-primary w-full" onClick={addTrade}>Add</button></div>
+          <div className="border-b border-[var(--line)] bg-[var(--panel2)] p-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+              {([["Symbol", "ticker", "e.g. RELIANCE"], ["Date opened", "date", ""], ["Entry", "entry", "e.g. 1450"], ["Qty", "qty", "e.g. 10"], ["Initial stop", "stop", "e.g. 1390"],
+                ["Target (optional)", "target", ""], ["Strategy name", "strategy", ""], ["Exit price (if closed)", "exit", ""], ["Date closed", "exitDate", ""], ["Tags (comma)", "tags", ""], ["Notes", "notes", ""]] as const).map(([l, k, ph]) => (
+                <label key={k} className={`text-[11px] ${k === "notes" ? "lg:col-span-2" : ""}`}><span className="text-[var(--muted)]">{l}</span>
+                  <input type={k === "date" || k === "exitDate" ? "date" : "text"} inputMode={["entry", "qty", "stop", "target", "exit"].includes(k) ? "decimal" : undefined}
+                    placeholder={ph} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="input mt-0.5 w-full" /></label>
+              ))}
+              <label className="text-[11px]"><span className="text-[var(--muted)]">Market</span>
+                <select value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value as Form["market"] })} className="input mt-0.5 w-full">
+                  <option value="IN">India</option><option value="US">US</option></select></label>
+              <label className="text-[11px]"><span className="text-[var(--muted)]">Side</span>
+                <select value={form.side} onChange={(e) => setForm({ ...form, side: e.target.value as Form["side"] })} className="input mt-0.5 w-full">
+                  <option value="LONG">Long</option><option value="SHORT">Short</option></select></label>
+              <div className="flex items-end"><button className="btn btn-primary w-full" disabled={busy} onClick={addTrade}>Save trade</button></div>
+            </div>
+            <p className="mt-2 text-[11px] text-[var(--muted)]">Leave the exit empty for a trade that&apos;s still open; close it later from Open trades. swingT records trades you placed with your broker; it never places them.</p>
+            {err && <p role="alert" className="mt-1 text-[12px] down">{err}</p>}
           </div>
         )}
+        {!adding && err && <p role="alert" className="px-4 py-2 text-[12px] down">{err}</p>}
         {shown.length ? (
           <div className="overflow-x-auto xl:overflow-visible">
             <table className="tbl">
-              <thead><tr><th>Date</th><th className="l">Symbol</th><th className="l">Strategy</th><th>Entry</th><th>Exit</th><th>Qty</th><th>P&L</th><th>P&L %</th><th><span title={term("r").title} className={term("r").className}>R-multiple</span></th><th><span title={term("held").title} className={term("held").className}>Held</span></th><th className="l">Tags</th></tr></thead>
+              <thead><tr><th>Date</th><th className="l">Symbol</th><th className="l">Strategy</th><th>Entry</th><th>Exit</th><th>Qty</th><th>P&L</th><th>P&L %</th><th><span title={term("r").title} className={term("r").className}>R-multiple</span></th><th><span title={term("held").title} className={term("held").className}>Held</span></th><th className="l">Tags</th><th /></tr></thead>
               <tbody>
                 {shown.map((t) => (
                   <tr key={t.id} onClick={() => setDay(t.date)} className="cursor-pointer">
@@ -162,12 +359,15 @@ export default function JournalClient({ trades: seed }: { trades: Trade[] }) {
                     <td className={`num ${tone(t.pnl)}`}>{money(t.pnl, "INR", 0)}</td><td className={`num ${tone(t.pnlPct)}`}>{pct(t.pnlPct)}</td>
                     <td className={`num font-medium ${tone(t.r)}`}>{num(t.r, 2)}R</td><td className="num">{t.holdDays}d</td>
                     <td className="l">{t.tags.map((g) => <span key={g} className="mr-1 rounded bg-[var(--chip)] px-1.5 py-0.5 text-[10px]">{g}</span>)}</td>
+                    <td>{(t.id.startsWith("S") || t.id.startsWith("M")) && (
+                      <button className="rounded px-1.5 text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${t.ticker} trade from ${dateShort(t.date)}`}
+                        onClick={(e) => { e.stopPropagation(); remove(t.id, t.ticker); }}>✕</button>)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : <Empty>{trades.length ? "No closed trades match these filters." : "No closed trades yet. Use Log trade to record a trade you placed; it is saved in this browser and starts your statistics."}</Empty>}
+        ) : <Empty>{trades.length ? "No closed trades match these filters." : live && canSave ? "No closed trades yet. Close an open trade, or log one with its exit, to start your statistics." : "No closed trades yet. Use Log trade to record a trade you placed; it starts your statistics."}</Empty>}
       </Panel>
     </>
   );
