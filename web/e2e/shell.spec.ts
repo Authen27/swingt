@@ -37,6 +37,15 @@ test.describe("app shell", { tag: "@shell" }, () => {
       for (const [label] of PAGES) await expect(page.getByRole("main").getByRole("link", { name: label, exact: true })).toBeVisible();
     });
 
+    // Regression (PR #26): the portfolio value read "₹5…" at 375 px (UX audit F15).
+    test("KPI values are not cut off", async ({ page }) => {
+      await open(page, "/portfolio", "Portfolio");
+      const values = page.getByRole("main").locator("section p.num");
+      await expect(values.first()).toBeVisible();
+      const clipped = await values.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+      expect(clipped).toEqual([]);
+    });
+
     test("every page opens from More", async ({ page }) => {
       for (const [label, heading] of PAGES) {
         await open(page, "/more", "More");

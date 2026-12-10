@@ -12,7 +12,7 @@ import { LiveChange, LivePrice } from "@/components/live/LiveQuotes";
 import { backTo } from "@/lib/links";
 
 function Row({ k, v, cls = "" }: { k: string; v: React.ReactNode; cls?: string }) {
-  return <div className="flex justify-between border-b border-[var(--line)] py-1.5 text-[13px] last:border-0"><span className="text-[var(--muted)]">{k}</span><span className={`num ${cls}`}>{v}</span></div>;
+  return <div className="flex justify-between border-b border-[var(--line)] py-1.5 text-body-sm last:border-0"><span className="text-[var(--muted)]">{k}</span><span className={`num ${cls}`}>{v}</span></div>;
 }
 
 type Props = { params: Promise<{ ticker: string }>; searchParams: Promise<{ from?: string | string[] }> };
@@ -44,7 +44,7 @@ export default async function StockPage({ params, searchParams }: Props) {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight">{s.name}</h1><SignalBadge s={s.signal} />
-            {s.setup && <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">{s.setup.toUpperCase()}</span>}
+            {s.setup && <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-caption font-semibold text-[var(--accent)]">{s.setup.toUpperCase()}</span>}
           </div>
           <p className="text-xs text-[var(--muted)]">{s.ticker} · {s.exchange} · {s.sector} · {s.industry}</p>
           <p className="num mt-1 text-2xl font-semibold">
@@ -71,15 +71,15 @@ export default async function StockPage({ params, searchParams }: Props) {
       <div className="mt-3 grid gap-3 xl:grid-cols-4">
         <Panel className="xl:col-span-3"><PriceChart bars={bars} levels={levels} ticker={s.ticker} /></Panel>
         <Panel title="Checklist">
-          <ul className="space-y-1.5 text-[13px]">
+          <ul className="space-y-1.5 text-body-sm">
             {checks.map(([k, ok]) => (
               <li key={k} className="flex items-center gap-2"><span className={ok == null ? "text-[var(--muted)]" : ok ? "up" : "down"}>{ok == null ? "○" : ok ? "✓" : "✕"}</span>{k}</li>
             ))}
           </ul>
-          <p className="mt-3 text-[11px] text-[var(--muted)]">{checks.filter(([, o]) => o).length} of {checks.length} pass.</p>
+          <p className="mt-3 text-caption text-[var(--muted)]">{checks.filter(([, o]) => o).length} of {checks.length} pass.</p>
           {mine.length > 0 && (
             <div className="mt-4 space-y-2 border-t border-[var(--line)] pt-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Active signals</p>
+              <p className="text-caption font-semibold uppercase tracking-wide text-[var(--muted)]">Active signals</p>
               {mine.map((m) => (
                 <div key={m.id} className="rounded-md bg-[var(--panel2)] p-2 text-xs">
                   <div className="flex justify-between"><span>{m.horizon} · {m.strategy}</span><SignalBadge s={m.side} /></div>
@@ -107,7 +107,7 @@ export default async function StockPage({ params, searchParams }: Props) {
           <Row k="Debt / equity" v={s.de == null ? "—" : `${num(s.de / 100, 2)}×`} />
         </Panel>
       </div>
-      {summary && <Panel title="Business" className="mt-3"><p className="text-[13px] leading-relaxed text-[var(--fg2)]">{summary}</p></Panel>}
+      {summary && <Panel title="Business" className="mt-3"><p className="text-body-sm leading-relaxed text-[var(--fg2)]">{summary}</p></Panel>}
     </>
   );
 }

@@ -37,7 +37,7 @@ export default function ScreenerClient({ rows }: { rows: StockRow[] }) {
 
   const sel = (v: string, set: (s: string) => void, opts: string[], name: string) => (
     <span className="flex items-center gap-1.5">
-      <label htmlFor={`filter-${name}`} className="text-[11px] text-[var(--muted)]">{name}</label>
+      <label htmlFor={`filter-${name}`} className="text-caption text-[var(--muted)]">{name}</label>
       <select id={`filter-${name}`} value={v} onChange={(e) => set(e.target.value)} className="input">{opts.map((o) => <option key={o}>{o}</option>)}</select>
     </span>
   );
@@ -60,16 +60,16 @@ export default function ScreenerClient({ rows }: { rows: StockRow[] }) {
           </div>
         </div>
         <div role="group" aria-label="Preset" className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-[var(--muted)]">Preset</span>
+          <span className="text-caption text-[var(--muted)]">Preset</span>
           {PRESETS.map((p) => (
             <button key={p.id} onClick={() => setPreset(p.id)} aria-pressed={preset === p.id}
-              className={`rounded-full border px-2.5 py-0.5 text-[11px] ${preset === p.id ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--muted)] hover:bg-[var(--chip)]"}`}>{p.name}</button>
+              className={`rounded-full border px-2.5 py-0.5 text-caption ${preset === p.id ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--muted)] hover:bg-[var(--chip)]"}`}>{p.name}</button>
           ))}
-          <span className="num ml-auto text-[11px] text-[var(--muted)]">{shown.length} of {rows.length} · <span className="up">{counts.BUY} BUY</span> · {counts.HOLD} HOLD · <span className="down">{counts.SELL} SELL</span></span>
+          <span className="num ml-auto text-caption text-[var(--muted)]">{shown.length} of {rows.length} · <span className="up">{counts.BUY} BUY</span> · {counts.HOLD} HOLD · <span className="down">{counts.SELL} SELL</span></span>
         </div>
       </div>
       <div className="card overflow-clip"><StockTable rows={shown} view={view} /></div>
-      <p className="mt-2 text-[11px] text-[var(--muted)]">Signal = composite score of trend, momentum, relative strength, RSI zone and quality (BUY ≥ 66, SELL ≤ 36). Decision support, not a recommendation.</p>
+      <p className="mt-2 text-caption text-[var(--muted)]">Signal = composite score of trend, momentum, relative strength, RSI zone and quality (BUY ≥ 66, SELL ≤ 36). Decision support, not a recommendation.</p>
     </>
   );
 }

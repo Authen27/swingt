@@ -81,8 +81,8 @@ export default function StockTable({ rows, view = "Overview", cols, initialSort 
               <tr key={r.ticker}>
                 <td>
                   <Link href={stockHref(r.ticker, from)} className="font-medium hover:text-[var(--accent)]">{r.ticker}</Link>
-                  <span className="ml-1.5 rounded bg-[var(--chip)] px-1 text-[10px] text-[var(--muted)]">{r.market}</span>
-                  <div className="max-w-[200px] truncate text-[11px] text-[var(--muted)]">{r.name} · {r.sector}</div>
+                  <span className="ml-1.5 rounded bg-[var(--chip)] px-1 text-caption text-[var(--muted)]">{r.market}</span>
+                  <div className="max-w-[200px] truncate text-caption text-[var(--muted)]">{r.name} · {r.sector}</div>
                 </td>
                 {columns.map((c) => {
                   const v = r[c.k];

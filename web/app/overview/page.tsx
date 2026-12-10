@@ -43,7 +43,7 @@ export default async function Overview() {
         {idx.length ? idx.map((i) => (
           <div key={i.name} className="card flex items-center justify-between p-3.5">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">{i.name}</p>
+              <p className="text-caption font-medium uppercase tracking-wide text-[var(--muted)]">{i.name}</p>
               <p className="num mt-0.5 text-lg font-semibold">{num(i.value, 2)}</p>
               <p className={`num text-xs ${tone(i.chgPct)}`}>{i.chg >= 0 ? "+" : ""}{num(i.chg, 2)} ({pct(i.chgPct, 2)})</p>
             </div>
@@ -63,10 +63,10 @@ export default async function Overview() {
               {pending.slice(0, 7).map((s) => (
                 <li key={s.id} className="flex items-center justify-between px-4 py-2">
                   <div className="min-w-0">
-                    <Link href={stockHref(s.ticker, "overview")} className="text-[13px] font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
-                    <p className="truncate text-[11px] text-[var(--muted)]">{s.horizon} · {s.strategy}</p>
+                    <Link href={stockHref(s.ticker, "overview")} className="text-body-sm font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
+                    <p className="truncate text-caption text-[var(--muted)]">{s.horizon} · {s.strategy}</p>
                   </div>
-                  <div className="text-right"><SignalBadge s={s.side} /><p className="num text-[11px] text-[var(--muted)]">{s.confidence}% confidence</p></div>
+                  <div className="text-right"><SignalBadge s={s.side} /><p className="num text-caption text-[var(--muted)]">{s.confidence}% confidence</p></div>
                 </li>
               ))}
             </ul>
@@ -99,7 +99,7 @@ export default async function Overview() {
             <div className="grid grid-cols-2 divide-x divide-[var(--line)]">
               {[movers.slice(0, 6), movers.slice(-6).reverse()].map((list, k) => (
                 <ul key={k} className="divide-y divide-[var(--line)]">
-                  <li className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">{k ? "Decliners" : "Gainers"}</li>
+                  <li className="px-3 py-1.5 text-caption font-semibold uppercase tracking-wide text-[var(--muted)]">{k ? "Decliners" : "Gainers"}</li>
                   {list.map((s) => (
                     <li key={s.ticker} className="flex justify-between px-3 py-1.5 text-xs">
                       <Link href={stockHref(s.ticker, "overview")} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>

@@ -11,7 +11,7 @@ export function EquityChart({ data, height = 260, bench = "Nifty 50" }: { data: 
   const tick = (d: string) => dateTick(d);
   return (
     <div>
-    <div className="mb-1 flex gap-4 text-[11px] text-[var(--muted)]">
+    <div className="mb-1 flex gap-4 text-caption text-[var(--muted)]">
       <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-[var(--accent)]" />Portfolio</span>
       <span className="flex items-center gap-1.5"><span className="w-4 border-t border-dashed border-[var(--chart-bench)]" />{bench}</span>
     </div>
@@ -24,8 +24,8 @@ export function EquityChart({ data, height = 260, bench = "Nifty 50" }: { data: 
             </linearGradient>
           </defs>
           <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-          <XAxis dataKey="d" tickFormatter={tick} minTickGap={40} tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
-          <YAxis orientation="right" domain={["auto", "auto"]} width={70} tick={{ fontSize: 11, fill: "var(--muted)" }} tickFormatter={(v) => big(v)} axisLine={false} tickLine={false} />
+          <XAxis dataKey="d" tickFormatter={tick} minTickGap={40} tick={{ fontSize: 12, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
+          <YAxis orientation="right" domain={["auto", "auto"]} width={70} tick={{ fontSize: 12, fill: "var(--muted)" }} tickFormatter={(v) => big(v)} axisLine={false} tickLine={false} />
           <Tooltip contentStyle={TT} labelFormatter={(d) => dateShort(String(d))}
             formatter={(v, n) => [`₹${num(Number(v), 0)}`, n === "equity" ? "Portfolio" : bench]} />
           <Area dataKey="equity" stroke="var(--accent)" strokeWidth={1.8} fill="url(#eqfill)" isAnimationActive={false} />
@@ -69,7 +69,7 @@ export function BarsH({ data, height = 220, suffix = "%" }: { data: { name: stri
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 56, left: 0, bottom: 0 }}>
           <XAxis type="number" hide />
-          <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
+          <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 12, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
           <Tooltip contentStyle={TT} formatter={(v) => [`${num(Number(v), 2)}${suffix}`, ""]} cursor={{ fill: "var(--chip)" }} />
           <Bar dataKey="value" isAnimationActive={false} radius={[0, 3, 3, 0]}>
             {data.map((d, i) => <Cell key={i} fill={d.value >= 0 ? "var(--up)" : "var(--down)"} />)}
@@ -77,7 +77,7 @@ export function BarsH({ data, height = 220, suffix = "%" }: { data: { name: stri
             <LabelList dataKey="value" content={(p) => {
               // Right of the bar's right end: the bar end for gains, the zero line for losses, clear of the sector names.
               const x = Number(p.x ?? 0), w = Number(p.width ?? 0), y = Number(p.y ?? 0), h = Number(p.height ?? 0), v = Number(p.value);
-              return <text x={Math.max(x, x + w) + 4} y={y + h / 2} dy={4} fontSize={11} fill="var(--fg2)">{`${v > 0 ? "+" : ""}${num(v, 2)}${suffix}`}</text>;
+              return <text x={Math.max(x, x + w) + 4} y={y + h / 2} dy={4} fontSize={12} fill="var(--fg2)">{`${v > 0 ? "+" : ""}${num(v, 2)}${suffix}`}</text>;
             }} />
           </Bar>
         </BarChart>

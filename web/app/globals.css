@@ -77,6 +77,15 @@ html[data-palette="cb"] {
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  /* Type scale (DESIGN.md): nothing on screen is smaller than 12px. */
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 20px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-title: 20px;
+  --text-title--line-height: 28px;
 }
 
 html, body { height: 100%; }
@@ -96,7 +105,7 @@ body {
 .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .tbl thead th {
   position: sticky; top: 0; z-index: 1; background: var(--panel2);
-  font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+  font-weight: 500; font-size: 12px;
   color: var(--muted); text-align: right; white-space: nowrap; padding: .55rem .75rem; border-bottom: 1px solid var(--line);
 }
 .tbl td { text-align: right; white-space: nowrap; padding: .5rem .75rem; border-bottom: 1px solid var(--line); }

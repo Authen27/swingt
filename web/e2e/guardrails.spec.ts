@@ -45,6 +45,26 @@ for (const [p, h] of ALL) {
   });
 }
 
+// Regression (PR #26): 69 of 188 text elements on Overview were 10–11 px (UX audit F9). DESIGN.md sets a 12 px floor.
+for (const [p, h] of [["/overview", "Overview"], ["/journal", "Journal"], ["/stock/TCS", "Tata Consultancy Services"]] as const) {
+  test(`${p}: no text under 12 px`, { tag: "@guardrail" }, async ({ page }) => {
+    await open(page, p, h);
+    const small = await page.evaluate(() => {
+      const out: string[] = [];
+      for (const el of Array.from(document.querySelectorAll("body *"))) {
+        const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent!.trim());
+        if (!own) continue;
+        const r = (el as HTMLElement).getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const size = parseFloat(getComputedStyle(el).fontSize);
+        if (size < 12) out.push(`${size}px: ${el.textContent!.trim().slice(0, 40)}`);
+      }
+      return out;
+    });
+    expect(small, "text under 12 px").toEqual([]);
+  });
+}
+
 test("trade page says the app never places orders", { tag: ["@guardrail", "@trade"] }, async ({ page }) => {
   await open(page, "/trade", "Trade");
   await expect(page.getByText(/swingT does not place orders/)).toBeVisible();

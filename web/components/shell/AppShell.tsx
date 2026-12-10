@@ -27,14 +27,14 @@ function Clock() {
   const inOpen = marketState("Asia/Kolkata", [9, 15], [15, 30]);
   const usOpen = marketState("America/New_York", [9, 30], [16, 0]);
   const pill = (on: boolean, l: string) => (
-    <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium ${on ? "bg-[var(--up-soft)] text-[var(--up)]" : "bg-[var(--chip)] text-[var(--muted)]"}`}>
+    <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-caption font-medium ${on ? "bg-[var(--up-soft)] text-[var(--up)]" : "bg-[var(--chip)] text-[var(--muted)]"}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${on ? "bg-[var(--up)]" : "bg-[var(--muted)]"}`} />{l} {on ? "OPEN" : "CLOSED"}
     </span>
   );
   return (
     <div className="hidden items-center gap-2 lg:flex">
       {pill(inOpen, "IN")}{pill(usOpen, "US")}
-      <span className="font-mono text-[11px] text-[var(--muted)]">{f("Asia/Kolkata")} IST · {f("America/New_York")} ET</span>
+      <span className="font-mono text-caption text-[var(--muted)]">{f("Asia/Kolkata")} IST · {f("America/New_York")} ET</span>
     </div>
   );
 }
@@ -44,7 +44,7 @@ function ModeToggle() {
   const router = useRouter();
   const set = (m: string) => { document.cookie = `swingt_mode=${m}; path=/; max-age=31536000; samesite=lax`; router.refresh(); };
   return (
-    <div className="flex overflow-hidden rounded-md border border-[var(--line)] text-[11px] font-semibold" role="group" aria-label="Data source">
+    <div className="flex overflow-hidden rounded-md border border-[var(--line)] text-caption font-semibold" role="group" aria-label="Data source">
       {(["demo", "live"] as const).map((m) => (
         <button key={m} onClick={() => set(m)} aria-pressed={mode === m}
           className={`px-2 py-1 ${mode === m ? (m === "demo" ? "bg-[var(--warn-soft)] text-[var(--warn)]" : "bg-[var(--up-soft)] text-[var(--up)]") : "text-[var(--muted)] hover:bg-[var(--chip)]"}`}>
@@ -61,7 +61,7 @@ function AutoToggle() {
   const flip = () => { const v = !auto; setAuto(v); try { localStorage.setItem("swingt.auto", v ? "1" : "0"); } catch {} };
   return (
     <button onClick={flip} title="Automatic paper loop: scans open and re-check simulated positions on schedule. Never places real orders."
-      className={`hidden rounded border px-1.5 py-0.5 text-[11px] font-semibold sm:inline ${auto ? "border-[var(--accent)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--muted)]"}`}>
+      className={`hidden rounded border px-1.5 py-0.5 text-caption font-semibold sm:inline ${auto ? "border-[var(--accent)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--muted)]"}`}>
       Paper loop: {auto ? "on" : "off"}
     </button>
   );
@@ -91,11 +91,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-dvh flex-col">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-[var(--line)] bg-[var(--panel)] px-3">
-        <button onClick={toggleNav} className="hidden rounded p-1 text-[var(--muted)] hover:bg-[var(--chip)] md:block" aria-label="Collapse navigation">
+        <button onClick={toggleNav} className="hidden min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--chip)] md:grid md:place-items-center" aria-label="Collapse navigation">
           <Icon name="collapse" className={`h-4 w-4 transition-transform ${collapsed ? "rotate-180" : ""}`} />
         </button>
         <Link href="/overview" className="flex items-center gap-2 font-semibold tracking-tight">
-          <span className="grid h-6 w-6 place-items-center rounded-md bg-[var(--accent)] text-[11px] font-bold text-white">sT</span>
+          <span className="grid h-6 w-6 place-items-center rounded-md bg-[var(--accent)] text-caption font-bold text-white">sT</span>
           <span>swingT</span>
         </Link>
         <Clock />
@@ -106,13 +106,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <ModeToggle />
           <button onClick={() => setAgentOpen(!agentOpen)} aria-pressed={agentOpen}
             className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${agentOpen ? "bg-[var(--accent)] text-white" : "border border-[var(--line)] hover:bg-[var(--chip)]"}`}>
-            <Icon name="agent" className="h-3.5 w-3.5" /> Ask agent <kbd className="hidden font-mono text-[10px] opacity-70 lg:inline">Ctrl J</kbd>
+            <Icon name="agent" className="h-3.5 w-3.5" /> Ask agent <kbd className="hidden font-mono text-caption opacity-70 lg:inline">Ctrl J</kbd>
           </button>
         </div>
       </header>
 
       {mode === "demo" && (
-        <div className="shrink-0 border-b border-[var(--line)] bg-[var(--warn-soft)] px-3 py-1 text-center text-[11px] text-[var(--warn)]">
+        <div className="shrink-0 border-b border-[var(--line)] bg-[var(--warn-soft)] px-3 py-1 text-center text-caption text-[var(--warn)]">
           Demo data — generated values for interface testing, not real prices. Switch to LIVE in the header for database data.
         </div>
       )}
@@ -121,11 +121,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <aside className={`hidden shrink-0 overflow-y-auto border-r border-[var(--line)] bg-[var(--panel)] py-3 md:block ${collapsed ? "w-14" : "w-52"}`}>
           {NAV.map((g, gi) => (
             <div key={gi} className="mb-3 px-2">
-              {g.group && !collapsed && <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">{g.group}</p>}
+              {g.group && !collapsed && <p className="mb-1 px-2 text-caption font-semibold uppercase tracking-wider text-[var(--muted)]">{g.group}</p>}
               {g.group === "" && <div className="mx-2 mb-2 border-t border-[var(--line)]" />}
               {g.items.map((i) => (
                 <Link key={i.href} href={i.href} title={i.label}
-                  className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] ${active(i.href) ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--fg2)] hover:bg-[var(--chip)]"} ${collapsed ? "justify-center" : ""}`}>
+                  className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 text-body-sm ${active(i.href) ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--fg2)] hover:bg-[var(--chip)]"} ${collapsed ? "justify-center" : ""}`}>
                   <Icon name={i.icon} />{!collapsed && i.label}
                 </Link>
               ))}
@@ -155,7 +155,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           const on = i === MORE ? path === MORE.href || !MOBILE_TABS.some(active) : active(i.href);
           return (
             <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined}
-              className={`flex flex-col items-center gap-0.5 py-2 text-[10px] ${on ? "text-[var(--accent)]" : "text-[var(--muted)]"}`}>
+              className={`flex flex-col items-center gap-0.5 py-2 text-caption ${on ? "text-[var(--accent)]" : "text-[var(--muted)]"}`}>
               <Icon name={i.icon} />{i.label}
             </Link>
           );

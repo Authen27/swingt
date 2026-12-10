@@ -62,7 +62,7 @@ export default function PriceChart({ bars, levels = [], ticker }: { bars: Bar[];
     return () => window.removeEventListener("keydown", esc);
   }, [tool]);
   const tick = (d: string) => dateTick(d);
-  const chip = (on: boolean) => `rounded px-2 py-0.5 text-[11px] ${on ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`;
+  const chip = (on: boolean) => `rounded px-2 py-0.5 text-caption ${on ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`;
   const last = data.at(-1);
   const tt = { background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12 };
   if (!data.length) return <div className="grid h-80 place-items-center text-sm text-[var(--muted)]">No price history.</div>;
@@ -80,15 +80,15 @@ export default function PriceChart({ bars, levels = [], ticker }: { bars: Bar[];
         ))}
         <span className="mx-1.5 h-4 w-px bg-[var(--line)]" />
         <DrawTools tool={tool} onTool={setTool} />
-        {last && <span className="num ml-auto text-[11px] text-[var(--muted)]">O {num(last.open)} H {num(last.high)} L {num(last.low)} C {num(last.close)}</span>}
+        {last && <span className="num ml-auto text-caption text-[var(--muted)]">O {num(last.open)} H {num(last.high)} L {num(last.low)} C {num(last.close)}</span>}
       </div>
-      {tool !== "none" && <p role="status" className="mb-1 text-[11px] text-[var(--accent)]">{TOOL_HINT[tool]}</p>}
+      {tool !== "none" && <p role="status" className="mb-1 text-caption text-[var(--accent)]">{TOOL_HINT[tool]}</p>}
       <div className="h-[340px]">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 6, right: 6, left: 0, bottom: 0 }} barCategoryGap={1}>
             <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-            <XAxis dataKey="d" tickFormatter={tick} minTickGap={48} tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
-            <YAxis yAxisId="p" orientation="right" domain={["auto", "auto"]} tick={{ fontSize: 11, fill: "var(--muted)" }} width={64} tickFormatter={(v) => num(v, v > 1000 ? 0 : 2)} axisLine={false} tickLine={false} />
+            <XAxis dataKey="d" tickFormatter={tick} minTickGap={48} tick={{ fontSize: 12, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
+            <YAxis yAxisId="p" orientation="right" domain={["auto", "auto"]} tick={{ fontSize: 12, fill: "var(--muted)" }} width={64} tickFormatter={(v) => num(v, v > 1000 ? 0 : 2)} axisLine={false} tickLine={false} />
             <YAxis yAxisId="v" hide domain={[0, (m: number) => m * 5]} />
             <Tooltip contentStyle={tt} labelFormatter={(d) => dateShort(String(d))}
               formatter={(v, n) => {
@@ -103,17 +103,17 @@ export default function PriceChart({ bars, levels = [], ticker }: { bars: Bar[];
             {show.e20 && <Line yAxisId="p" dataKey="e20" stroke="var(--chart-fast)" dot={false} strokeWidth={1.2} isAnimationActive={false} />}
             {show.e50 && <Line yAxisId="p" dataKey="e50" stroke="var(--chart-slow)" dot={false} strokeWidth={1.2} isAnimationActive={false} />}
             {show.s200 && <Line yAxisId="p" dataKey="s200" stroke="var(--chart-trend)" dot={false} strokeWidth={1.2} strokeDasharray="5 3" isAnimationActive={false} />}
-            {levels.map((l) => <ReferenceLine key={l.label} yAxisId="p" y={l.y} stroke={l.color} strokeDasharray="4 4" label={{ value: l.label, position: "insideTopLeft", fontSize: 10, fill: l.color }} />)}
+            {levels.map((l) => <ReferenceLine key={l.label} yAxisId="p" y={l.y} stroke={l.color} strokeDasharray="4 4" label={{ value: l.label, position: "insideTopLeft", fontSize: 12, fill: l.color }} />)}
             <DrawingLayer drawings={drawings} onChange={setDrawings} tool={tool} onToolDone={() => setTool("none")} days={days} start={all.length - data.length} count={data.length} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--muted)]"><span>RSI (14)</span><span className="num">{num(last?.rsi ?? null, 1)}</span></div>
+      <div className="mt-1 flex items-center justify-between text-caption text-[var(--muted)]"><span>RSI (14)</span><span className="num">{num(last?.rsi ?? null, 1)}</span></div>
       <div className="h-20">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 2, right: 6, left: 0, bottom: 0 }}>
             <XAxis dataKey="d" hide />
-            <YAxis orientation="right" domain={[0, 100]} ticks={[30, 70]} width={64} tick={{ fontSize: 10, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
+            <YAxis orientation="right" domain={[0, 100]} ticks={[30, 70]} width={64} tick={{ fontSize: 12, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
             <ReferenceLine y={70} stroke="var(--down)" strokeOpacity={0.4} strokeDasharray="3 3" />
             <ReferenceLine y={30} stroke="var(--up)" strokeOpacity={0.4} strokeDasharray="3 3" />
             <Tooltip contentStyle={tt} labelFormatter={(d) => dateShort(String(d))} formatter={(v) => [num(Number(v), 1), "RSI"]} />

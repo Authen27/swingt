@@ -20,7 +20,7 @@ export default async function PaperPage() {
         <Kpi label="Paper win rate" value={paper.length ? `${num(paper.filter((t) => t.pnl > 0).length / paper.length * 100, 0)}%` : "—"} sub={paper.length ? `${paper.length} closed paper trades` : "No closed paper trades yet"} />
         <Kpi label="Avg R" value={paper.length ? num(paper.reduce((a, t) => a + t.r, 0) / paper.length, 2) : "—"} sub="per closed paper trade" />
         <div className="card p-3.5">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">Paper track record</p>
+          <p className="text-caption font-medium uppercase tracking-wide text-[var(--muted)]">Paper track record</p>
           <p className="num mt-1 text-xl font-semibold">{started ? `Day ${day} / 30` : "Not started"}</p>
           <div className="mt-2 h-1.5 rounded bg-[var(--chip)]"><div className="h-1.5 rounded bg-[var(--accent)]" style={{ width: `${day / 30 * 100}%` }} /></div>
         </div>

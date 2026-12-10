@@ -8,7 +8,7 @@ export function SignalBadge({ s }: { s: SignalSide | "Pending" | "Executed" | "E
   const c = s === "BUY" || s === "Executed" ? "bg-[var(--up-soft)] text-[var(--up)]"
     : s === "SELL" ? "bg-[var(--down-soft)] text-[var(--down)]"
     : s === "Pending" ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--chip)] text-[var(--muted)]";
-  return <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide ${c}`}>{s}</span>;
+  return <span className={`inline-block rounded px-1.5 py-0.5 text-caption font-semibold tracking-wide ${c}`}>{s}</span>;
 }
 
 export function Spark({ data, className = "h-8 w-24", color }: { data: number[]; className?: string; color?: string }) {
@@ -29,11 +29,11 @@ export function PageHeader({ title, sub, right, asOf }: { title: string; sub?: s
   return (
     <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        {sub && <p className="mt-0.5 text-[13px] text-[var(--muted)]">{sub}</p>}
+        <h1 className="text-title font-semibold tracking-tight">{title}</h1>
+        {sub && <p className="mt-0.5 text-body-sm text-[var(--muted)]">{sub}</p>}
       </div>
       <div className="flex items-center gap-2">
-        {asOf !== undefined && <span className="text-[11px] text-[var(--muted)]">As of {istDateTime(asOf ?? new Date().toISOString())}</span>}
+        {asOf !== undefined && <span className="text-caption text-[var(--muted)]">As of {istDateTime(asOf ?? new Date().toISOString())}</span>}
         {right}
       </div>
     </header>
@@ -45,11 +45,11 @@ export function Kpi({ label, value, sub, cls = "", spark, hint }: { label: strin
   return (
     <div className="card flex items-end justify-between gap-2 p-3.5">
       <div className="min-w-0">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]"><span title={h?.title} className={h?.className}>{label}</span></p>
-        <p className={`num mt-1 truncate text-xl font-semibold ${cls}`}>{value}</p>
-        {sub && <p className="mt-0.5 text-[11px] text-[var(--muted)]">{sub}</p>}
+        <p className="text-caption font-medium text-[var(--muted)]"><span title={h?.title} className={h?.className}>{label}</span></p>
+        <p className={`num mt-1 truncate text-[clamp(1.05rem,4.6vw,1.25rem)] leading-7 font-semibold ${cls}`}>{value}</p>
+        {sub && <p className="mt-0.5 text-caption text-[var(--muted)]">{sub}</p>}
       </div>
-      {spark && <Spark data={spark} className="h-9 w-20 shrink-0" />}
+      {spark && <Spark data={spark} className="hidden h-9 w-20 shrink-0 sm:block" />}
     </div>
   );
 }
@@ -59,7 +59,7 @@ export function Panel({ title, right, children, className = "", pad = true }: { 
     <section className={`card overflow-clip ${className}`}>
       {title && (
         <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2.5">
-          <h2 className="text-[13px] font-semibold">{title}</h2>{right}
+          <h2 className="text-body-sm font-semibold">{title}</h2>{right}
         </div>
       )}
       <div className={pad ? "p-4" : ""}>{children}</div>
@@ -70,7 +70,7 @@ export function Panel({ title, right, children, className = "", pad = true }: { 
 /** An empty state: what's missing and why, and at most one next step. */
 export function Empty({ children, action }: { children: React.ReactNode; action?: { href: string; label: string } }) {
   return (
-    <div className="px-4 py-10 text-center text-[13px] text-[var(--muted)]">
+    <div className="px-4 py-10 text-center text-body-sm text-[var(--muted)]">
       <p>{children}</p>
       {action && <Link href={action.href} className="btn mt-3 inline-flex">{action.label}</Link>}
     </div>
@@ -88,7 +88,7 @@ export function ScoreBar({ v }: { v: number }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <span className="h-1.5 w-12 overflow-hidden rounded bg-[var(--chip)]"><span className="block h-1.5 rounded" style={{ width: `${v}%`, background: c }} /></span>
-      <span className="num w-6 text-right text-[11px]">{v}</span>
+      <span className="num w-6 text-right text-caption">{v}</span>
     </span>
   );
 }

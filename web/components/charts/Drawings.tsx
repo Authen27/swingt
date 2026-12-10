@@ -117,7 +117,7 @@ export function DrawingLayer({ drawings, onChange, tool, onToolDone, days, start
             return (
               <g key={d.id}>
                 <line x1={area.x} x2={right} y1={y} y2={y} stroke={c} strokeWidth={1.5} />
-                <text x={area.x + 4} y={y - 4} fontSize={10} fill={c}>{d.note ? `${d.note} · ` : ""}{num(d.p)}</text>
+                <text x={area.x + 4} y={y - 4} fontSize={12} fill={c}>{d.note ? `${d.note} · ` : ""}{num(d.p)}</text>
                 <rect x={area.x} y={y - 6} width={area.width} height={12} fill="transparent" {...hit(d, "line", `Move ${who(d)}`)} />
               </g>
             );
@@ -127,7 +127,7 @@ export function DrawingLayer({ drawings, onChange, tool, onToolDone, days, start
             return (
               <g key={d.id}>
                 <line x1={x} x2={x} y1={area.y} y2={bottom} stroke={c} strokeWidth={1.5} strokeDasharray="5 3" />
-                {d.note && <text x={x + 4} y={area.y + 12} fontSize={10} fill={c}>{d.note}</text>}
+                {d.note && <text x={x + 4} y={area.y + 12} fontSize={12} fill={c}>{d.note}</text>}
                 <rect x={x - 6} y={area.y} width={12} height={area.height} fill="transparent" {...hit(d, "line", `Move ${who(d)}`)} />
               </g>
             );
@@ -136,7 +136,7 @@ export function DrawingLayer({ drawings, onChange, tool, onToolDone, days, start
           return (
             <g key={d.id}>
               <line x1={ax} x2={bx} y1={ay} y2={by} stroke={c} strokeWidth={1.5} />
-              {d.note && <text x={bx + 4} y={by - 4} fontSize={10} fill={c}>{d.note}</text>}
+              {d.note && <text x={bx + 4} y={by - 4} fontSize={12} fill={c}>{d.note}</text>}
               <line x1={ax} x2={bx} y1={ay} y2={by} stroke="transparent" strokeWidth={12} {...hit(d, "line", `Move ${who(d)}`)} />
               <circle cx={ax} cy={ay} r={4} fill="var(--panel)" stroke={c} {...hit(d, "a", `Adjust start of ${who(d)}`)} />
               <circle cx={bx} cy={by} r={4} fill="var(--panel)" stroke={c} {...hit(d, "b", `Adjust end of ${who(d)}`)} />
@@ -157,7 +157,7 @@ export function DrawingLayer({ drawings, onChange, tool, onToolDone, days, start
 
 /** Tool buttons for the chart toolbar. */
 export function DrawTools({ tool, onTool }: { tool: Tool; onTool: (t: Tool) => void }) {
-  const chip = (on: boolean) => `rounded px-2 py-0.5 text-[11px] ${on ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`;
+  const chip = (on: boolean) => `rounded px-2 py-0.5 text-caption ${on ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`;
   return (
     <div role="group" aria-label="Draw" className="flex items-center gap-1">
       {(["h", "v", "t"] as const).map((k) => (
@@ -188,7 +188,7 @@ export function DrawingList({ drawings, onChange }: { drawings: Drawing[]; onCha
     </span>
   );
   return (
-    <div className="mt-3 border-t border-[var(--line)] pt-2 text-[11px]">
+    <div className="mt-3 border-t border-[var(--line)] pt-2 text-caption">
       <div className="mb-1 flex items-center justify-between">
         <span className="font-medium">Your lines</span>
         <span className="text-[var(--muted)]">Saved in this browser, for this symbol</span>

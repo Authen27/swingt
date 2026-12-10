@@ -28,38 +28,38 @@ export default async function BriefingPage() {
             <div className="grid gap-2 sm:grid-cols-2">
               {b.regimes.map((r) => (
                 <div key={r.market} className="rounded-md bg-[var(--panel2)] p-3">
-                  <p className="text-[11px] uppercase tracking-wide text-[var(--muted)]">{r.market}</p>
+                  <p className="text-caption uppercase tracking-wide text-[var(--muted)]">{r.market}</p>
                   <p className={`text-sm font-semibold ${r.state.startsWith("Above") ? "up" : "down"}`}>{r.state}</p>
                   <p className="text-xs text-[var(--muted)]">{r.note}</p>
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-[13px]">{b.regimes.every((r) => r.state.startsWith("Above")) ? "Both markets are in uptrends. New long entries are allowed under the Desk rules." : "At least one market is below its 200-day average. No new longs there. Manage exits only."}</p>
+            <p className="mt-3 text-body-sm">{b.regimes.every((r) => r.state.startsWith("Above")) ? "Both markets are in uptrends. New long entries are allowed under the Desk rules." : "At least one market is below its 200-day average. No new longs there. Manage exits only."}</p>
           </Panel>
           {b.sections.map((s) => (
             <section key={s.title} className={`card border-l-4 p-4 ${TONE[s.tone]}`}>
-              <h2 className="mb-1.5 text-[13px] font-semibold">{s.title}</h2>
-              <ul className="list-disc space-y-1 pl-5 text-[13px]">{s.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+              <h2 className="mb-1.5 text-body-sm font-semibold">{s.title}</h2>
+              <ul className="list-disc space-y-1 pl-5 text-body-sm">{s.lines.map((l) => <li key={l}>{l}</li>)}</ul>
             </section>
           ))}
         </div>
         <div className="space-y-3">
           <Panel title="Strongest BUY labels" pad={false}>
             {top.length ? <ul className="divide-y divide-[var(--line)]">{top.map((s) => (
-              <li key={s.ticker} className="flex items-center justify-between px-4 py-2 text-[13px]">
+              <li key={s.ticker} className="flex items-center justify-between px-4 py-2 text-body-sm">
                 <Link href={stockHref(s.ticker, "briefing")} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
                 <span className="flex items-center gap-2"><span className={`num text-xs ${tone(s.ret1m)}`}>{pct(s.ret1m)} 1M</span><SignalBadge s="BUY" /></span>
               </li>))}</ul> : <Empty>None.</Empty>}
           </Panel>
           <Panel title="Weakest SELL labels" pad={false}>
             {weak.length ? <ul className="divide-y divide-[var(--line)]">{weak.map((s) => (
-              <li key={s.ticker} className="flex items-center justify-between px-4 py-2 text-[13px]">
+              <li key={s.ticker} className="flex items-center justify-between px-4 py-2 text-body-sm">
                 <Link href={stockHref(s.ticker, "briefing")} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
                 <span className="flex items-center gap-2"><span className={`num text-xs ${tone(s.ret1m)}`}>{pct(s.ret1m)} 1M</span><SignalBadge s="SELL" /></span>
               </li>))}</ul> : <Empty>None.</Empty>}
           </Panel>
           <Panel title="Today's agenda">
-            <ol className="list-decimal space-y-1 pl-5 text-[13px]">
+            <ol className="list-decimal space-y-1 pl-5 text-body-sm">
               <li>Check stops on open positions (Portfolio).</li>
               <li>Review {sig.filter((s) => s.status === "Pending").length} pending signals.</li>
               <li>Run the intraday scan at 08:30 IST (Paper Loop).</li>
