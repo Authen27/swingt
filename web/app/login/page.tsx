@@ -26,7 +26,7 @@ export default function LoginPage() {
     setBusy(false);
     setPasscode("");
     if (error) setError(signInMessage(error.message));
-    else router.replace("/");
+    else { router.replace("/"); router.refresh(); } // drop pages cached while signed out
   }
 
   async function sendCode(e: React.FormEvent) {
@@ -46,7 +46,7 @@ export default function LoginPage() {
     const { error } = await createClient().auth.verifyOtp({ email, token: code, type: "email" });
     setBusy(false);
     if (error) setError(signInMessage(error.message));
-    else router.replace("/");
+    else { router.replace("/"); router.refresh(); } // drop pages cached while signed out
   }
 
   const input = "w-full rounded-md border border-neutral-300 bg-transparent px-3 py-2 dark:border-neutral-700";

@@ -55,6 +55,19 @@ test.describe("app shell", { tag: "@shell" }, () => {
     });
   });
 
+  // Regression (PR #28): every revisit re-rendered on the server (0.3–0.5 s); visited pages now stay for 30 s.
+  test("a page revisited within 30 seconds comes from the cache", async ({ page }) => {
+    await open(page, "/screener", "Screener");
+    const sidebar = page.locator("aside");
+    await sidebar.getByRole("link", { name: "Signals", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Signals" })).toBeVisible();
+    const fetched: string[] = [];
+    page.on("request", (r) => { if (new URL(r.url()).pathname === "/screener") fetched.push(r.url()); });
+    await sidebar.getByRole("link", { name: "Screener", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Screener" })).toBeVisible();
+    expect(fetched, "Screener was fetched again").toEqual([]);
+  });
+
   test("Ctrl+J toggles the agent panel", { tag: "@agent" }, async ({ page }) => {
     await open(page, "/overview", "Overview");
     await page.keyboard.press("Control+j");

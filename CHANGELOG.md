@@ -9,6 +9,9 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ### Added
 - **Chart lines follow you across devices** (`@drawings`, plan step 12.3, PR #27). In LIVE, signed in, the lines you draw on a stock's chart are saved to your account (new `chart_drawings` table, owner only, migration `0006_chart_drawings`). The list under the chart says where your lines are kept and shows when they're saving. Lines kept in this browser can be moved to your account with one click. DEMO, and LIVE when signed out, keep lines in the browser as before.
 
+### Changed
+- Pages render in Mumbai (`bom1`), next to you and the database, no longer in Washington, D.C. (`iad1`), and a visited page is kept for 30 seconds, so going back to it is instant (interaction audit I1 and I4, plan step 17.1, PR #28). Signing in clears that cache so signed-in pages show at once.
+
 ### Fixed
 - Much of the text was 10–11 px, and figures were cut off on phones (UX audit F9 and F15, plan step 11.6, PR #26):
   - A new `DESIGN.md` sets a four-size type scale: caption 12, body-small 13, body 14 and title 20. It lives in `globals.css` under `@theme` as `text-caption`, `text-body-sm`, `text-body` and `text-title`, and nothing on screen is smaller than 12 px. All 8–13 px literals and chart font sizes moved onto the scale.
