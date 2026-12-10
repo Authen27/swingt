@@ -9,6 +9,7 @@ import AgentPanel from "@/components/agent/AgentPanel";
 import { FeedStatus } from "@/components/live/LiveQuotes";
 
 import { MOBILE_TABS, MORE, NAV } from "./nav";
+import PaletteToggle from "./PaletteToggle";
 
 function marketState(tz: string, open: [number, number], close: [number, number]) {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
@@ -101,6 +102,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="ml-auto flex items-center gap-2">
           <FeedStatus />
           <AutoToggle />
+          <PaletteToggle className="hidden sm:inline-flex" />
           <ModeToggle />
           <button onClick={() => setAgentOpen(!agentOpen)} aria-pressed={agentOpen}
             className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${agentOpen ? "bg-[var(--accent)] text-white" : "border border-[var(--line)] hover:bg-[var(--chip)]"}`}>

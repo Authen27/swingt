@@ -471,7 +471,7 @@ Patterns found in `web/` on 2026-12-09 (these decide how each step is built):
     - `@overview`: the chart shows the "Portfolio" and "Nifty 50" labels.
     - `@paper`: the verdict text shows once per row.
 
-- [ ] **11.5 Colour is never the only signal** (audit F10, severity 2).
+- [x] **11.5 Colour is never the only signal** (PR #25) (audit F10, severity 2).
   - Build:
     - Sector bars print their value.
     - Every change keeps its sign (`pct` already signs; check the callers that pass `signed = false`).
