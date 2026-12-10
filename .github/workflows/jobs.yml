@@ -50,10 +50,10 @@ jobs:
         id: plan
         run: |
           case "${{ github.event_name }}:${{ github.event.schedule }}" in
-            "schedule:0 2 * * 2-6")  echo "cmds=refresh_prices|compute|news" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
+            "schedule:0 2 * * 2-6")  echo "cmds=refresh_prices|compute|news|news_measure" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
             "schedule:0 2 * * 0,1")  echo "cmds=refresh_prices|compute" >> $GITHUB_OUTPUT; echo "markets=CRYPTO" >> $GITHUB_OUTPUT ;;
             "schedule:15 2 * * *")   echo "cmds=brief" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
-            "schedule:0 11 * * 1-5") echo "cmds=refresh_prices|compute|news" >> $GITHUB_OUTPUT; echo "markets=IN,METALS" >> $GITHUB_OUTPUT ;;
+            "schedule:0 11 * * 1-5") echo "cmds=refresh_prices|compute|news|news_measure" >> $GITHUB_OUTPUT; echo "markets=IN,METALS" >> $GITHUB_OUTPUT ;;
             "schedule:0 18 * * *")   echo "cmds=refresh_mf|compute_funds|prune" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
             "schedule:30 3 * * 6")   echo "cmds=refresh_fundamentals" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
             "schedule:0 6 * * *")    echo "cmds=keepalive" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
