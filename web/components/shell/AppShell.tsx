@@ -73,6 +73,29 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [width, setWidth] = useState(440);
   const drag = useRef(false);
+  // The page the owner just clicked: shown as current at once, before the server answers (interaction audit I2).
+  const [pending, setPending] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { setPending(null); setSlow(false); }, [path]);
+  useEffect(() => {
+    if (!pending) return;
+    const t = setTimeout(() => setSlow(true), 150); // a progress bar only when the change isn't instant
+    const giveUp = setTimeout(() => { setPending(null); setSlow(false); }, 15000); // a navigation that never lands
+    return () => { clearTimeout(t); clearTimeout(giveUp); };
+  }, [pending]);
+  useEffect(() => {
+    // Any same-site link click, in the menu or on a page, starts the pending state.
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target || a.hasAttribute("download")) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || url.pathname === location.pathname) return;
+      setPending(url.pathname);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
 
   useEffect(() => {
     try { const w = Number(localStorage.getItem("swingt.agentW")); if (w >= 340 && w <= 900) setWidth(w); setCollapsed(localStorage.getItem("swingt.nav") === "c"); } catch {}
@@ -85,11 +108,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [width]);
 
   if (path.startsWith("/login")) return <>{children}</>;
-  const active = (h: string) => path === h || path.startsWith(h + "/") || (h === "/screener" && path.startsWith("/stock"));
+  const here = pending ?? path;
+  const active = (h: string) => here === h || here.startsWith(h + "/") || (h === "/screener" && here.startsWith("/stock"));
   const toggleNav = () => { const c = !collapsed; setCollapsed(c); try { localStorage.setItem("swingt.nav", c ? "c" : "e"); } catch {} };
 
   return (
     <div className="flex h-dvh flex-col">
+      {slow && <div role="progressbar" aria-label="Loading page" className="page-progress" />}
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-[var(--line)] bg-[var(--panel)] px-3">
         <button onClick={toggleNav} className="hidden min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--chip)] md:grid md:place-items-center" aria-label="Collapse navigation">
           <Icon name="collapse" className={`h-4 w-4 transition-transform ${collapsed ? "rotate-180" : ""}`} />
@@ -124,7 +149,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               {g.group && !collapsed && <p className="mb-1 px-2 text-caption font-semibold uppercase tracking-wider text-[var(--muted)]">{g.group}</p>}
               {g.group === "" && <div className="mx-2 mb-2 border-t border-[var(--line)]" />}
               {g.items.map((i) => (
-                <Link key={i.href} href={i.href} title={i.label}
+                <Link key={i.href} href={i.href} title={i.label} aria-current={active(i.href) ? "page" : undefined}
                   className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 text-body-sm ${active(i.href) ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--fg2)] hover:bg-[var(--chip)]"} ${collapsed ? "justify-center" : ""}`}>
                   <Icon name={i.icon} />{!collapsed && i.label}
                 </Link>
@@ -152,7 +177,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <nav aria-label="Pages" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[var(--line)] bg-[var(--panel)] md:hidden">
         {[...NAV.flatMap((g) => g.items).filter((i) => MOBILE_TABS.includes(i.href)), MORE].map((i) => {
           // More is the current tab on /more and on any page the bar has no tab for.
-          const on = i === MORE ? path === MORE.href || !MOBILE_TABS.some(active) : active(i.href);
+          const on = i === MORE ? here === MORE.href || !MOBILE_TABS.some(active) : active(i.href);
           return (
             <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined}
               className={`flex flex-col items-center gap-0.5 py-2 text-caption ${on ? "text-[var(--accent)]" : "text-[var(--muted)]"}`}>

@@ -608,7 +608,12 @@ The main cause: pages render at `iad1` (Washington, D.C.) while requests enter a
   - `web/vercel.json` sets `regions: ["bom1"]` (Hobby allows one function region).
   - `next.config.ts` sets `experimental.staleTimes.dynamic: 30`. Writes already call `router.refresh()` or `revalidatePath`, and sign-in now refreshes too, so nothing stale shows after a change.
   - Done when: `x-vercel-id` reads `bom1::bom1`; first byte under 0.25 s in DEMO; LIVE pages roughly halve; revisits within 30 s make no request.
-- [ ] **17.2 Feedback within 100 ms on every page change** (I2, I5): a `loading.tsx` skeleton per page, the clicked nav item active on pointer-down, a top progress bar after 150 ms, and `app/error.tsx`.
+- [x] **17.2 Feedback within 100 ms on every page change** (I2, I5; PR #29).
+  - `components/PageSkeleton.tsx`, re-exported as `loading.tsx` by each page folder. Not used by `/stock/[ticker]`: a loading boundary streams the page before `notFound()` can set a 404.
+  - `AppShell` marks the clicked link current at once and shows a top progress bar after 150 ms, giving up after 15 s.
+  - `app/error.tsx` has Try again and Open overview.
+  - Reduced motion stops the skeleton pulse, the progress bar and the dot.
+  - Follow-up: React hydration error #418 was seen once on `/system` in a full e2e run on this branch. It wasn't reproduced in 208 repeat runs. Find the cause if it recurs (CLAUDE.md: a flaky test is a bug).
 - [ ] **17.3 Pending and success states for server actions, Undo instead of confirm** (I3, I8, I9): `useTransition`, optimistic switches, "Saving…" / "Saved", a 5 s Undo toast, highlighting a new trade row, and the R result when a trade is closed.
 - [ ] **17.4 Motion tokens, button states and reduced motion** (I6, I10, I11): `:active`, `:disabled` and `:focus-visible` styles; token durations; the agent panel slide and step fade.
 - [ ] **17.5 Price tick flash** (I7): up or down tint fading over 600 ms, respecting the palette and reduced motion.

@@ -10,6 +10,11 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 - **Chart lines follow you across devices** (`@drawings`, plan step 12.3, PR #27). In LIVE, signed in, the lines you draw on a stock's chart are saved to your account (new `chart_drawings` table, owner only, migration `0006_chart_drawings`). The list under the chart says where your lines are kept and shows when they're saving. Lines kept in this browser can be moved to your account with one click. DEMO, and LIVE when signed out, keep lines in the browser as before.
 
 ### Changed
+- Every click to another page is answered at once (interaction audit I2 and I5, plan step 17.2, PR #29):
+  - The clicked page shows as current in the menu immediately, not when it arrives.
+  - A loading skeleton in the page's usual shape appears while the server works. If a change takes longer than 150 ms without one (the stock page), a thin progress bar runs at the top.
+  - A page that fails to load shows "This page didn't load" with **Try again** and **Open overview**, no longer the framework's error screen.
+  - Animations stop under the system's reduced-motion setting, including the pulsing dot.
 - Pages render in Mumbai (`bom1`), next to you and the database, no longer in Washington, D.C. (`iad1`), and a visited page is kept for 30 seconds, so going back to it is instant (interaction audit I1 and I4, plan step 17.1, PR #28). Signing in clears that cache so signed-in pages show at once.
 
 ### Fixed

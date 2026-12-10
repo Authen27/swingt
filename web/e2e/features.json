@@ -7,7 +7,7 @@
   ],
   "features": [
     { "tag": "@shell", "name": "App shell: navigation, DEMO/LIVE switch, market clock, feed label", "since": "0.3.0", "status": "live",
-      "paths": ["components/shell/", "app/layout.tsx", "app/page.tsx", "app/more/", "app/not-found.tsx"] },
+      "paths": ["components/shell/", "app/layout.tsx", "app/page.tsx", "app/more/", "app/not-found.tsx", "app/error.tsx", "components/PageSkeleton.tsx"] },
     { "tag": "@overview", "name": "Overview: KPIs, indices, equity curve, signals, trades, movers", "since": "0.3.0", "status": "live",
       "paths": ["app/overview/", "components/charts/Charts.tsx"] },
     { "tag": "@briefing", "name": "Morning briefing: regime, action, risk, compliance", "since": "0.3.0", "status": "live",
