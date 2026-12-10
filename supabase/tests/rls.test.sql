@@ -2,7 +2,7 @@
 -- Every table must have RLS enabled; anon may read market data only while sign-in is disabled;
 -- nobody but the service role may write quotes_live.
 begin;
-select plan(18);
+select plan(22);
 
 -- RLS is on for every table in public.
 select is(
@@ -56,6 +56,15 @@ select is((select count(*)::int from public.chart_drawings), 0, 'a non-owner see
 select throws_ok($$ insert into public.chart_drawings (symbol, drawings) values ('TCS', '[]') $$, '42501', null, 'a non-owner cannot save chart lines');
 reset role;
 select throws_ok($$ insert into public.chart_drawings (symbol, drawings) values ('TCS', '{}') $$, '23514', null, 'drawings must be a list');
+
+-- news_items, news_price_marks (0007): worker-written; owner reads; nobody but the service role writes.
+select ok((select relrowsecurity from pg_class where oid = 'public.news_items'::regclass), 'news_items has RLS');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"intruder@example.com"}', true);
+select is((select count(*)::int from public.news_items), 0, 'a non-owner sees no news');
+select throws_ok($$ insert into public.news_items (url_hash, source, kind, url, headline, published_at) values ('x', 'rss', 'news', 'https://e.x', 'h', now()) $$, '42501', null, 'signed-in users cannot write news');
+reset role;
+select throws_ok($$ insert into public.news_items (url_hash, source, kind, url, headline, published_at) values ('y', 'rss', 'news', 'http://e.x', 'h', now()) $$, '23514', null, 'news links must be https');
 
 select * from finish();
 rollback;

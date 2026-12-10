@@ -1,0 +1,32 @@
+# Themes link market-wide news to the sectors it usually touches (plan step 18.1). Keywords are matched
+# case-insensitively as whole words or phrases. Sector names follow universe.csv. Aliases add the names a company
+# goes by in headlines, keyed by its symbol without the exchange suffix.
+themes:
+  crude-oil:   { keywords: [crude, brent, wti, opec, oil prices, oil price], sectors: [Energy] }
+  rupee:       { keywords: [rupee, inr, usd/inr, dollar index], sectors: [IT, Pharma] }
+  rates:       { keywords: [repo rate, rate cut, rate hike, rbi policy, monetary policy, fed, fomc, bond yields, yields], sectors: [Financials, Realty] }
+  inflation:   { keywords: [inflation, cpi, wpi, consumer prices], sectors: [Consumer, Financials] }
+  monsoon:     { keywords: [monsoon, rainfall, kharif, rabi], sectors: [Consumer, Auto] }
+  metals:      { keywords: [steel prices, aluminium, copper, iron ore, metal prices], sectors: [Metals] }
+  gold:        { keywords: [gold prices, gold price, bullion], sectors: [Consumer] }
+  defence:     { keywords: [defence order, defense contract, ministry of defence], sectors: [Industrials] }
+  ai-chips:    { keywords: [semiconductor, chips, gpu, artificial intelligence, ai chips], sectors: [Technology, IT] }
+  budget-tax:  { keywords: [union budget, gst, tax cut, tariff, tariffs, customs duty], sectors: [Consumer, Industrials, Auto] }
+  china:       { keywords: [china stimulus, beijing], sectors: [Metals] }
+  pharma-us:   { keywords: [usfda, fda approval, fda warning, warning letter], sectors: [Pharma] }
+aliases:
+  TCS: [Tata Consultancy]
+  INFY: [Infosys]
+  HDFCBANK: [HDFC Bank]
+  ICICIBANK: [ICICI Bank]
+  SBIN: [State Bank of India, SBI]
+  RELIANCE: [Reliance Industries, RIL]
+  M&M: [Mahindra & Mahindra, Mahindra]
+  BHARTIARTL: [Bharti Airtel, Airtel]
+  HINDUNILVR: [Hindustan Unilever, HUL]
+  LT: [Larsen & Toubro, L&T]
+  GOOGL: [Alphabet, Google]
+  META: [Meta Platforms, Facebook]
+  NVDA: [Nvidia, NVIDIA]
+  MSFT: [Microsoft]
+  AMZN: [Amazon]

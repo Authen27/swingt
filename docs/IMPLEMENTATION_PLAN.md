@@ -640,7 +640,14 @@ Design rules:
 - Cost: the analyst is the one paid part, using the existing Claude API key. It runs on a small model set by `NEWS_MODEL`, with a daily cap on headlines and tokens. Actual cost is measured in the first week and reported on System.
 - Storage: news, views and scores have retention in `public.prune` (60 days for raw headlines; scores kept as monthly aggregates), staying under 350 MB.
 
-- [ ] **18.1 News ingestion and linking (worker and bridge).**
+- [x] **18.1 News ingestion and linking (worker and bridge)** (PR #32).
+  - Built: `worker/swingt/news.py` (parsers for Finnhub, SEC EDGAR submissions and RSS, a linker, price marks), `news_themes.yaml`, `jobs news` (daily Actions at 07:30 and 16:30 IST), `live.py --news-every`, and migration `0007_news`.
+  - Source status (2026-12-11):
+    - Finnhub waits for `FINNHUB_API_KEY` (not yet in `worker/.env` or Actions).
+    - SEC EDGAR waits for `SEC_USER_AGENT` (contact required by the SEC's fair-access policy: at most 10 requests/s, a declared User-Agent).
+    - The terms of Economic Times, Moneycontrol and Business Standard RSS, and of the NSE and BSE announcements, could not be read (blocked or timed out), so those sources stay off. The owner can check them in a browser and list allowed feeds under `news.rss`.
+  - Follow-up: Indian coverage is thin until an Indian source is cleared, since Finnhub's free news is mostly US.
+
   - Migration: `news_items` (source, url, headline, short summary, published and fetched times, kind, linked symbols, sectors and themes) and `news_price_marks` (each linked symbol's and the index's last price at publication, from `quotes_live`). Owner-only RLS and RLS tests; the migration is applied only after approval.
   - Fetchers: NSE and BSE announcements, SEC EDGAR, Finnhub company and market news, RSS. De-duplicated by URL hash.
   - Linker: ticker, company name and alias matching, then sector and industry peers from `instruments`, then the themes map (`worker/swingt/news_themes.yaml`).
