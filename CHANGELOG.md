@@ -6,6 +6,8 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-10
+
 ### Added
 - **Passcode sign-in** (`@signin`, owner request, plan step 12.2a, PR #22). `/login` takes your email and passcode, with a one-time email code as the fallback. The System page shows whether you're signed in, lets you **Set passcode** (8 to 72 characters) and **Sign out**. The passcode is handled by Supabase Auth only; swingT never stores or logs it. Sign-in errors never say whether the email or the passcode was wrong.
 - **Chart drawings** (`@drawings`, owner request, plan step 12.1, PR #19). On a stock's price chart you can draw horizontal lines (support, resistance), vertical lines (an event date) and trend lines between two clicked points. Lines can be dragged into place, or set exactly in a list under the chart, which also takes a note and a colour. They're saved per symbol in this browser.
@@ -52,6 +54,15 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - Paper Loop's schedule is a plain list instead of chips that looked like buttons.
   - A new `@guardrail` check opens every page, with the agent panel open, and fails if any button, select, input or text box has no name a screen reader can say. A title or placeholder alone doesn't count.
 - An unknown symbol or address showed the framework's default 404 with no way back. Now: "We couldn't find that symbol. Check it or search the screener." with **Open screener**, and "Page not found" with **Open overview** (PR #16).
+
+### Database
+- Migration `0005_swing_positions_journal` was applied to the live database on 2026-12-10, before PR #23 merged.
+
+### Rolled out
+- `@drawings`: chart drawings on the stock page, saved per symbol in the browser, live (PR #19).
+- `@signin`: passcode sign-in, live (PR #22). The owner gate stays off until you remove `AUTH_DISABLED` in Vercel.
+- `@journal` and `@portfolio`: open trades are saved to your account and Portfolio lists them in LIVE. Live once you're signed in (PR #23).
+- UX audit fixes 11.1–11.4 and 11.7, live (PRs #16, #17, #18, #20, #21).
 
 ## [0.7.0] - 2026-12-09
 
