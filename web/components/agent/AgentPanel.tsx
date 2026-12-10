@@ -102,8 +102,8 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
       <div className="flex items-center gap-2 border-b border-[var(--line)] px-3 py-2">
         <Icon name="agent" className="h-4 w-4 text-[var(--accent)]" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold leading-tight">Agent desk</p>
-          <p className="truncate text-[10px] text-[var(--muted)]">Desk agents · {mode === "demo" ? "demo data" : "live data"} · context: {path}</p>
+          <p className="text-body-sm font-semibold leading-tight">Agent desk</p>
+          <p className="truncate text-caption text-[var(--muted)]">Desk agents · {mode === "demo" ? "demo data" : "live data"} · context: {path}</p>
         </div>
         {turns.length > 0 && <button className="btn" onClick={() => setTurns([])}>New</button>}
         <button onClick={onClose} className="rounded p-1 text-[var(--muted)] hover:bg-[var(--chip)]" aria-label="Close agent"><Icon name="close" /></button>
@@ -112,7 +112,7 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
       <div className="flex gap-1 overflow-x-auto border-b border-[var(--line)] px-3 py-2">
         {AGENTS.map((x) => (
           <button key={x.id} onClick={() => setAgent(x.id)} title={x.short}
-            className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] ${x.id === agent ? "bg-[var(--accent)] text-white" : "bg-[var(--chip)] text-[var(--fg2)] hover:brightness-95"}`}>
+            className={`whitespace-nowrap rounded-full px-2.5 py-1 text-caption ${x.id === agent ? "bg-[var(--accent)] text-white" : "bg-[var(--chip)] text-[var(--fg2)] hover:brightness-95"}`}>
             {x.name}
           </button>
         ))}
@@ -122,10 +122,10 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
         {turns.length === 0 && (
           <div className="space-y-3">
             <div className="rounded-lg border border-[var(--line)] bg-[var(--panel2)] p-3">
-              <p className="text-[13px] font-medium">{a.name}</p>
+              <p className="text-body-sm font-medium">{a.name}</p>
               <p className="text-xs text-[var(--muted)]">{a.short}{a.influences.length ? ` · draws on ${a.influences.join(", ")}` : ""}</p>
             </div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Try</p>
+            <p className="text-caption font-semibold uppercase tracking-wide text-[var(--muted)]">Try</p>
             {starters.map((s) => (
               <button key={s} onClick={() => send(s)} className="block w-full rounded-md border border-[var(--line)] px-3 py-2 text-left text-xs hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]">{s}</button>
             ))}
@@ -133,21 +133,21 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
         )}
 
         {turns.map((t) => t.role === "user" ? (
-          <div key={t.id} className="ml-8 rounded-lg bg-[var(--accent)] px-3 py-2 text-[13px] text-white">{t.text}</div>
+          <div key={t.id} className="ml-8 rounded-lg bg-[var(--accent)] px-3 py-2 text-body-sm text-white">{t.text}</div>
         ) : (
           <div key={t.id} className="space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">{getAgent(t.agent).name}{t.intent ? ` · ${t.intent}` : ""}</p>
+            <p className="text-caption font-semibold uppercase tracking-wide text-[var(--muted)]">{getAgent(t.agent).name}{t.intent ? ` · ${t.intent}` : ""}</p>
             {t.steps.length > 0 && (
               <div className="space-y-0.5 rounded-md border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-1.5">
                 {t.steps.map((s) => (
-                  <p key={s.id} className="flex items-center gap-2 text-[11px] text-[var(--muted)]">
+                  <p key={s.id} className="flex items-center gap-2 text-caption text-[var(--muted)]">
                     <span className={s.done ? "up" : "dot text-[var(--accent)]"}>{s.done ? "✓" : "●"}</span>
-                    {s.agent && <span className="w-[74px] shrink-0 text-[9px] font-semibold uppercase tracking-wide text-[var(--accent)]">{s.agent}</span>}<span className="flex-1">{s.text}</span>{s.detail && <span className="num text-[10px]">{s.detail}</span>}
+                    {s.agent && <span className="w-[74px] shrink-0 text-caption font-semibold uppercase tracking-wide text-[var(--accent)]">{s.agent}</span>}<span className="flex-1">{s.text}</span>{s.detail && <span className="num text-caption">{s.detail}</span>}
                   </p>
                 ))}
               </div>
             )}
-            {t.text && <p className="text-[13px] leading-relaxed"><Markdownish text={t.text} /></p>}
+            {t.text && <p className="text-body-sm leading-relaxed"><Markdownish text={t.text} /></p>}
             {t.cards.map((c, i) => <Card key={i} card={c} />)}
             {t.error && <p className="text-xs down">{t.error}</p>}
             {!t.done && !t.steps.length && <p className="text-xs text-[var(--muted)]"><span className="dot">●</span> Thinking…</p>}
@@ -155,7 +155,7 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
               <div className="flex flex-wrap gap-1.5">
                 {t.followups.map((f) => (
                   <button key={f} onClick={() => send(f)} disabled={busy}
-                    className="rounded-full border border-[var(--line)] px-2.5 py-1 text-[11px] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50">{f}</button>
+                    className="rounded-full border border-[var(--line)] px-2.5 py-1 text-caption hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50">{f}</button>
                 ))}
               </div>
             )}
@@ -168,12 +168,12 @@ export default function AgentPanel({ onClose }: { onClose: () => void }) {
         <div className="flex items-end gap-2 rounded-lg border border-[var(--line)] bg-[var(--panel2)] p-1.5 focus-within:border-[var(--accent)]">
           <textarea aria-label="Message to the agent" value={input} onChange={(e) => setInput(e.target.value)} rows={2} maxLength={4000} placeholder={`Ask ${a.name}…`}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input); } }}
-            className="min-h-[2.5rem] flex-1 resize-none bg-transparent px-1.5 py-1 text-[13px] outline-none" />
+            className="min-h-[2.5rem] flex-1 resize-none bg-transparent px-1.5 py-1 text-body-sm outline-none" />
           <button disabled={busy || !input.trim()} className="btn-primary btn flex items-center gap-1 disabled:opacity-40" aria-label="Send">
             <Icon name="send" className="h-3.5 w-3.5" />
           </button>
         </div>
-        <p className="mt-1.5 text-[10px] text-[var(--muted)]">Decision support, not licensed advice. You place all orders. Every number comes from a tool and is verified; Amazon Bedrock interprets requests when configured.</p>
+        <p className="mt-1.5 text-caption text-[var(--muted)]">Decision support, not licensed advice. You place all orders. Every number comes from a tool and is verified; Amazon Bedrock interprets requests when configured.</p>
       </form>
     </div>
   );

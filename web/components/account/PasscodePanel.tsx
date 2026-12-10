@@ -46,26 +46,26 @@ export default function PasscodePanel() {
 
   return (
     <Panel title="Sign-in" className="mt-3">
-      {state === "loading" ? <p className="text-[13px] text-[var(--muted)]">Checking…</p>
+      {state === "loading" ? <p className="text-body-sm text-[var(--muted)]">Checking…</p>
         : state === "out" ? (
-          <p className="text-[13px] text-[var(--muted)]">You&apos;re not signed in. <Link href="/login" className="text-[var(--accent)] hover:underline">Sign in</Link> to set or change your passcode.</p>
+          <p className="text-body-sm text-[var(--muted)]">You&apos;re not signed in. <Link href="/login" className="text-[var(--accent)] hover:underline">Sign in</Link> to set or change your passcode.</p>
         ) : (
-          <div className="space-y-3 text-[13px]">
+          <div className="space-y-3 text-body-sm">
             <div className="flex items-center justify-between">
               <span>Signed in as the owner.</span>
               <button type="button" className="btn" onClick={signOut}>Sign out</button>
             </div>
             <form onSubmit={save} className="flex flex-wrap items-end gap-2">
               <span className="flex flex-col gap-1">
-                <label htmlFor="pc-new" className="text-[11px] text-[var(--muted)]">New passcode</label>
+                <label htmlFor="pc-new" className="text-caption text-[var(--muted)]">New passcode</label>
                 <input id="pc-new" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className="input w-48" />
               </span>
               <span className="flex flex-col gap-1">
-                <label htmlFor="pc-confirm" className="text-[11px] text-[var(--muted)]">Repeat passcode</label>
+                <label htmlFor="pc-confirm" className="text-caption text-[var(--muted)]">Repeat passcode</label>
                 <input id="pc-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="input w-48" />
               </span>
               <button className="btn btn-primary" disabled={busy}>Set passcode</button>
-              <span className="text-[11px] text-[var(--muted)]">At least {PASSCODE_MIN} characters. Swap it for the email code any time.</span>
+              <span className="text-caption text-[var(--muted)]">At least {PASSCODE_MIN} characters. Swap it for the email code any time.</span>
             </form>
             {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "up" : "down"}>{msg.text}</p>}
           </div>

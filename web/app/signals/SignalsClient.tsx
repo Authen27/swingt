@@ -19,7 +19,7 @@ export default function SignalsClient({ signals }: { signals: Signal[] }) {
     .sort((a, b) => b.confidence - a.confidence), [signals, tab, market, status]);
   const seg = <T extends string>(name: string, v: T, set: (x: T) => void, opts: T[], labels?: Record<string, string>) => (
     <div role="group" aria-label={name} className="flex items-center gap-1.5">
-      <span className="text-[11px] text-[var(--muted)]">{name}</span>
+      <span className="text-caption text-[var(--muted)]">{name}</span>
       <div className="flex overflow-hidden rounded-md border border-[var(--line)]">
       {opts.map((o) => <button key={o} onClick={() => set(o)} aria-pressed={v === o} className={`px-3 py-1.5 text-xs ${v === o ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`}>{labels?.[o] ?? o}</button>)}
       </div>
@@ -33,7 +33,7 @@ export default function SignalsClient({ signals }: { signals: Signal[] }) {
         {seg("Horizon", tab, setTab, ["All", "Intraday", "Swing", "Longterm"], HORIZON_LABEL)}
         {seg("Market", market, setMarket, ["All", "IN", "US"], { IN: "India", US: "US" })}
         {seg("Status", status, setStatus, ["Pending", "Executed", "Expired", "All"])}
-        <span className="ml-auto text-[11px] text-[var(--muted)]">{rows.length} signals</span>
+        <span className="ml-auto text-caption text-[var(--muted)]">{rows.length} signals</span>
       </div>
       <div className="card overflow-x-auto">
         {rows.length ? (
@@ -44,12 +44,12 @@ export default function SignalsClient({ signals }: { signals: Signal[] }) {
                 <Fragment key={s.id}>
                   <tr className="cursor-pointer" onClick={() => setOpen(open === s.id ? null : s.id)}>
                     <td><Link href={stockHref(s.ticker, "signals")} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
-                      <div className="max-w-[160px] truncate text-[11px] text-[var(--muted)]">{s.name}</div></td>
+                      <div className="max-w-[160px] truncate text-caption text-[var(--muted)]">{s.name}</div></td>
                     <td className="l">{HORIZON_LABEL[s.horizon] ?? s.horizon}</td><td className="l text-[var(--muted)]">{s.strategy}</td><td><SignalBadge s={s.side} /></td>
                     <td className="num">{money(s.entry, s.currency)}</td><td className="num down">{money(s.stop, s.currency)}</td><td className="num up">{money(s.target, s.currency)}</td>
                     <td className="num">{num(s.rr, 1)}</td>
-                    <td><span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-14 rounded bg-[var(--chip)]"><span className="block h-1.5 rounded bg-[var(--accent)]" style={{ width: `${s.confidence}%` }} /></span><span className="num text-[11px]">{s.confidence}%</span></span></td>
-                    <td className="l"><SignalBadge s={s.status} /></td><td className="num text-[11px] text-[var(--muted)]">{istDateTime(s.createdAt)}</td>
+                    <td><span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-14 rounded bg-[var(--chip)]"><span className="block h-1.5 rounded bg-[var(--accent)]" style={{ width: `${s.confidence}%` }} /></span><span className="num text-caption">{s.confidence}%</span></span></td>
+                    <td className="l"><SignalBadge s={s.status} /></td><td className="num text-caption text-[var(--muted)]">{istDateTime(s.createdAt)}</td>
                     <td className="text-[var(--muted)]">{open === s.id ? "▴" : "▾"}</td>
                   </tr>
                   {open === s.id && (

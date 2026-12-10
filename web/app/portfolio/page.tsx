@@ -42,13 +42,13 @@ export default async function PortfolioPage() {
                   const near = p.ltp <= p.stop * 1.03;
                   return (
                     <tr key={p.ticker}>
-                      <td><Link href={stockHref(p.ticker, "portfolio")} className="font-medium hover:text-[var(--accent)]">{p.ticker}</Link><div className="text-[11px] text-[var(--muted)]">{p.name}</div></td>
+                      <td><Link href={stockHref(p.ticker, "portfolio")} className="font-medium hover:text-[var(--accent)]">{p.ticker}</Link><div className="text-caption text-[var(--muted)]">{p.name}</div></td>
                       <td className="l text-[var(--muted)]">{p.exchange}</td><td className="num">{num(p.qty, 0)}</td>
                       <td className="num">{money(p.avg, p.currency)}</td><td className="num">{money(p.ltp, p.currency)}</td>
                       <td className={`num ${tone(p.pnl)}`}>{money(p.pnl, p.currency, 0)}</td><td className={`num ${tone(p.pnlPct)}`}>{pct(p.pnlPct, 2)}</td>
                       <td className="l text-[var(--muted)]">{p.strategy}</td>
                       <td className={`num ${near ? "font-semibold down" : ""}`}>{money(p.stop, p.currency)}</td><td className="num up">{money(p.target, p.currency)}</td><td className="num">{p.days}</td>
-                      <td><span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${near ? "bg-[var(--down-soft)] text-[var(--down)]" : p.pnlPct > 15 ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--chip)] text-[var(--muted)]"}`}>
+                      <td><span className={`rounded px-1.5 py-0.5 text-caption font-semibold ${near ? "bg-[var(--down-soft)] text-[var(--down)]" : p.pnlPct > 15 ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--chip)] text-[var(--muted)]"}`}>
                         {near ? "NEAR STOP" : p.pnlPct > 15 ? "TRAIL STOP" : "HOLD"}</span></td>
                     </tr>
                   );
@@ -64,7 +64,7 @@ export default async function PortfolioPage() {
           <Panel title="By strategy"><Donut data={group((p) => p.strategy)} /></Panel>
         </div>
         <Panel title="Equity curve vs benchmark — 90 days" className="mt-3"
-          right={eq.length > 0 && <span className="text-[11px] text-[var(--muted)]">Portfolio <span className={tone(eq.at(-1)!.equity - eq[0].equity)}>{pct((eq.at(-1)!.equity / eq[0].equity - 1) * 100)}</span> · Nifty 50 <span className={tone(eq.at(-1)!.bench - eq[0].bench)}>{pct((eq.at(-1)!.bench / eq[0].bench - 1) * 100)}</span></span>}>
+          right={eq.length > 0 && <span className="text-caption text-[var(--muted)]">Portfolio <span className={tone(eq.at(-1)!.equity - eq[0].equity)}>{pct((eq.at(-1)!.equity / eq[0].equity - 1) * 100)}</span> · Nifty 50 <span className={tone(eq.at(-1)!.bench - eq[0].bench)}>{pct((eq.at(-1)!.bench / eq[0].bench - 1) * 100)}</span></span>}>
           <EquityChart data={eq} height={280} />
         </Panel>
       </>)}

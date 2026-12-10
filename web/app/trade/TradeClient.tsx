@@ -65,18 +65,18 @@ export default function TradeClient({ init }: { init: { ticker?: string; entry?:
             {field("Entry", entry, setEntry, "e.g. 1450")}
             <div>
               {field("Stop-loss", stop, setStop, side === "LONG" ? "e.g. 1390" : "e.g. 1510")}
-              {stopError && <p role="alert" className="mt-1 text-[11px] text-[var(--down)]">{stopError}</p>}
+              {stopError && <p role="alert" className="mt-1 text-caption text-[var(--down)]">{stopError}</p>}
             </div>
             {field("Reward : risk", rr, setRr, "e.g. 2.5")}
           </div>
           {r ? (
             <div className="mt-4">
               <div className="grid grid-cols-3 gap-3 rounded-lg bg-[var(--panel2)] p-4 text-center">
-                <div><p className="text-[11px] text-[var(--muted)]">Max quantity at your limits</p><p className="num text-2xl font-semibold">{num(r.qty, 0)}</p></div>
-                <div><p className="text-[11px] text-[var(--muted)]">Loss if stopped</p><p className="num text-2xl font-semibold down">{money(r.risk, g.currency, 0)}</p></div>
-                <div><p className="text-[11px] text-[var(--muted)]">Position value</p><p className="num text-2xl font-semibold">{money(r.value, g.currency, 0)}</p></div>
+                <div><p className="text-caption text-[var(--muted)]">Max quantity at your limits</p><p className="num text-2xl font-semibold">{num(r.qty, 0)}</p></div>
+                <div><p className="text-caption text-[var(--muted)]">Loss if stopped</p><p className="num text-2xl font-semibold down">{money(r.risk, g.currency, 0)}</p></div>
+                <div><p className="text-caption text-[var(--muted)]">Position value</p><p className="num text-2xl font-semibold">{money(r.value, g.currency, 0)}</p></div>
               </div>
-              <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-3">
+              <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-body-sm sm:grid-cols-3">
                 {[["Target", money(r.target, g.currency)], ["Stop distance", `${num(r.stopPct, 2)}%`], ["Risk per share", money(r.per, g.currency)],
                   ["Share of capital", `${num(r.pct, 1)}%`], ["Qty by risk", num(r.byRisk, 0)], ["Qty by position cap", num(r.byCap, 0)]].map(([k, v]) => (
                   <div key={k} className="flex justify-between border-b border-[var(--line)] py-1"><dt className="text-[var(--muted)]">{k}</dt><dd className="num">{v}</dd></div>
@@ -89,19 +89,19 @@ export default function TradeClient({ init }: { init: { ticker?: string; entry?:
                 {ticker && <AskButton prompt={`Analyze ${ticker}`} agent="risk" label="Sanity-check with Risk Manager" />}
               </div>
             </div>
-          ) : !stopError && <p className="mt-4 text-[13px] text-[var(--muted)]">Enter an entry and a stop-loss {side === "LONG" ? "below" : "above"} it to see the most you can hold within your limits.</p>}
-          <p className="mt-4 rounded-md border border-[var(--line)] p-2.5 text-[11px] text-[var(--muted)]">swingT does not place orders. Place them yourself with your broker (Upstox for NSE/BSE; your US broker for US stocks), then log the trade in the Journal.</p>
+          ) : !stopError && <p className="mt-4 text-body-sm text-[var(--muted)]">Enter an entry and a stop-loss {side === "LONG" ? "below" : "above"} it to see the most you can hold within your limits.</p>}
+          <p className="mt-4 rounded-md border border-[var(--line)] p-2.5 text-caption text-[var(--muted)]">swingT does not place orders. Place them yourself with your broker (Upstox for NSE/BSE; your US broker for US stocks), then log the trade in the Journal.</p>
         </Panel>
 
         <Panel title="Capital & guardrails" className="lg:col-span-2" right={<button className="btn" onClick={() => setEdit(!edit)}>{edit ? "Done" : "Edit"}</button>}>
           {([["Planning capital", "capital", money(g.capital, g.currency, 0)], ["Risk per trade (%)", "riskPct", `${g.riskPct}%`], ["Max single position (%)", "maxPosPct", `${g.maxPosPct}%`], ["Max portfolio heat (%)", "maxHeatPct", `${g.maxHeatPct}%`]] as const).map(([l, k, v]) => (
-            <div key={k} className="flex items-center justify-between border-b border-[var(--line)] py-2 text-[13px] last:border-0">
+            <div key={k} className="flex items-center justify-between border-b border-[var(--line)] py-2 text-body-sm last:border-0">
               <span className="text-[var(--muted)]">{l}</span>
               {edit ? <input aria-label={l} className="input num w-32 text-right" value={g[k]} inputMode="decimal" onChange={(e) => save({ ...g, [k]: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })} />
                 : <span className="num font-medium">{v}</span>}
             </div>
           ))}
-          <p className="mt-3 text-[11px] text-[var(--muted)]">Saved in this browser. Planning capital is the amount you size trades against; it is separate from your current portfolio value. Defaults follow the Desk rules: 1% risk per trade, 20% max position, 6% max heat.</p>
+          <p className="mt-3 text-caption text-[var(--muted)]">Saved in this browser. Planning capital is the amount you size trades against; it is separate from your current portfolio value. Defaults follow the Desk rules: 1% risk per trade, 20% max position, 6% max heat.</p>
         </Panel>
       </div>
     </>

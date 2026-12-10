@@ -17,7 +17,7 @@ export default async function SystemPage() {
     <>
       <PageHeader title="System" sub="Data source, worker jobs and agent provider status."
         right={<a href="https://github.com/Authen27/swingt/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer"
-          className="rounded border border-[var(--line)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--muted)] hover:text-[var(--accent)]"
+          className="rounded border border-[var(--line)] px-1.5 py-0.5 font-mono text-caption text-[var(--muted)] hover:text-[var(--accent)]"
           title="Release notes">Version {pkg.version}</a>} />
       <section className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Data mode" value={mode === "demo" ? "Demo" : "Live"} sub={mode === "demo" ? "Generated values" : "Supabase"} cls={mode === "demo" ? "text-[var(--warn)]" : "up"} />

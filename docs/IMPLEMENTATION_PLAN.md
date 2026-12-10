@@ -479,7 +479,7 @@ Patterns found in `web/` on 2026-12-09 (these decide how each step is built):
     - A colour-blind-safe pair (blue/orange) replaces red/green for up and down, as a header setting kept in a cookie like `swingt_mode` (question Q2).
   - Tests: `@research`: the sector bars show values. Vitest for the palette switch.
 
-- [ ] **11.6 Type floor and phone figures** (audit F9 and F15, severity 2 and 1). This needs a type scale first, so a short `DESIGN.md` comes before any size change (question Q3).
+- [x] **11.6 Type floor and phone figures** (PR #26) (audit F9 and F15, severity 2 and 1). This needs a type scale first, so a short `DESIGN.md` comes before any size change (question Q3).
   - Build:
     - `DESIGN.md` names 4 text sizes and puts them in `@theme` (proposed: 12 caption, 13 body-small, 14 body, 20 title). The 9, 10 and 11 px literals move to the 12 px caption size. Table headers become 12 px sentence case, no longer 11 px uppercase.
     - Icon buttons reach at least 32 px.

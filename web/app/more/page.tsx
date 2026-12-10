@@ -18,7 +18,7 @@ export default function MorePage() {
             <ul>
               {g.items.map((i) => (
                 <li key={i.href} className="border-b border-[var(--line)] last:border-0">
-                  <Link href={i.href} className="flex min-h-11 items-center gap-3 px-4 py-2.5 text-[13px] text-[var(--fg2)] hover:bg-[var(--chip)]">
+                  <Link href={i.href} className="flex min-h-11 items-center gap-3 px-4 py-2.5 text-body-sm text-[var(--fg2)] hover:bg-[var(--chip)]">
                     <Icon name={i.icon} />{i.label}
                   </Link>
                 </li>
@@ -28,7 +28,7 @@ export default function MorePage() {
         ))}
       </div>
       <Panel title="Display" className="mt-3">
-        <div className="flex flex-wrap items-center gap-3 text-[13px]">
+        <div className="flex flex-wrap items-center gap-3 text-body-sm">
           <PaletteToggle className="inline-flex min-h-11 px-3" />
           <span className="text-[var(--muted)]">Shows gains and losses in blue and orange instead of green and red.</span>
         </div>

@@ -25,7 +25,7 @@ export default function PaletteToggle({ className = "" }: { className?: string }
   return (
     <button type="button" onClick={flip} aria-pressed={cb}
       title="Show gains and losses in blue and orange instead of green and red"
-      className={`items-center rounded border px-1.5 py-0.5 text-[11px] font-semibold ${cb ? "border-[var(--accent)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--muted)]"} ${className}`}>
+      className={`items-center rounded border px-1.5 py-0.5 text-caption font-semibold ${cb ? "border-[var(--accent)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--muted)]"} ${className}`}>
       Colour-blind colours
     </button>
   );

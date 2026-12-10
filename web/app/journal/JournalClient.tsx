@@ -211,10 +211,10 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
       <div className="mt-3 grid gap-3 xl:grid-cols-3">
         <Panel title={monthLabel(month)} right={
           <div className="flex gap-1">
-            <button className="btn" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">‹</button>
-            <button className="btn" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">›</button>
+            <button className="btn min-h-8 min-w-8" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">‹</button>
+            <button className="btn min-h-8 min-w-8" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">›</button>
           </div>}>
-          <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-[var(--muted)]">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d}>{d}</div>)}</div>
+          <div className="grid grid-cols-7 gap-1 text-center text-caption text-[var(--muted)]">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d}>{d}</div>)}</div>
           <div className="mt-1 grid grid-cols-7 gap-1">
             {cells.map((k) => {
               const v = byDay.get(k), inMonth = k.startsWith(month);
@@ -222,10 +222,10 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
               return (
                 <button key={k} onClick={() => setDay(k)} title={v ? `${dateShort(k)}: ${money(v, "INR", 0)}` : dateShort(k)}
                   style={v ? { background: `color-mix(in srgb, ${v > 0 ? "var(--up)" : "var(--down)"} ${a}%, var(--panel))` } : undefined}
-                  className={`aspect-square rounded-md border p-0.5 text-left text-[10px] ${day === k ? "border-[var(--accent)] ring-1 ring-[var(--accent)]" : "border-[var(--line)]"} ${inMonth ? "" : "opacity-35"}`}>
+                  className={`aspect-square rounded-md border p-0.5 text-left text-caption ${day === k ? "border-[var(--accent)] ring-1 ring-[var(--accent)]" : "border-[var(--line)]"} ${inMonth ? "" : "opacity-35"}`}>
                   <time dateTime={k} className="block">{Number(k.slice(8))}</time>
-                  {v != null && <span className="num block truncate text-[9px] font-semibold">{signedInrK(v)}</span>}
-                  {notes[k] && <span className="block text-[8px] text-[var(--accent)]">●</span>}
+                  {v != null && <span className="num block truncate text-caption font-semibold">{signedInrK(v)}</span>}
+                  {notes[k] && <span className="block text-caption text-[var(--accent)]">●</span>}
                 </button>
               );
             })}
@@ -249,8 +249,8 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={curve} margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-                  <XAxis dataKey="d" hide /><YAxis orientation="right" width={56} tick={{ fontSize: 11, fill: "var(--muted)" }} tickFormatter={(v) => `${num(Number(v), 0)}R`} axisLine={false} tickLine={false}
-                    label={{ value: "R, cumulative", angle: 90, position: "insideRight", fontSize: 11, fill: "var(--muted)" }} />
+                  <XAxis dataKey="d" hide /><YAxis orientation="right" width={56} tick={{ fontSize: 12, fill: "var(--muted)" }} tickFormatter={(v) => `${num(Number(v), 0)}R`} axisLine={false} tickLine={false}
+                    label={{ value: "R, cumulative", angle: 90, position: "insideRight", fontSize: 12, fill: "var(--muted)" }} />
                   <Tooltip contentStyle={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12 }} formatter={(v) => [`${num(Number(v), 2)}R`, "Cumulative"]} />
                   <Area dataKey="r" stroke="var(--accent)" fill="var(--accent-soft)" strokeWidth={1.6} isAnimationActive={false} />
                 </AreaChart>
@@ -261,13 +261,13 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
       </div>
 
       {toMove > 0 && (
-        <div className="card mt-3 flex flex-wrap items-center justify-between gap-2 p-3 text-[13px]">
+        <div className="card mt-3 flex flex-wrap items-center justify-between gap-2 p-3 text-body-sm">
           <span>{toMove} trade{toMove > 1 ? "s are" : " is"} saved only in this browser. Move {toMove > 1 ? "them" : "it"} to your account to see {toMove > 1 ? "them" : "it"} on every device.</span>
           <button className="btn btn-primary" disabled={busy} onClick={moveToAccount}>Move to my account</button>
         </div>
       )}
       {live && !canSave && (
-        <p className="mt-3 text-[13px] text-[var(--muted)]"><Link href="/login" className="text-[var(--accent)] hover:underline">Sign in</Link> to save trades to your account and see them on every device. Until then, trades you log stay in this browser.</p>
+        <p className="mt-3 text-body-sm text-[var(--muted)]"><Link href="/login" className="text-[var(--accent)] hover:underline">Sign in</Link> to save trades to your account and see them on every device. Until then, trades you log stay in this browser.</p>
       )}
 
       <Panel title={`Open trades · ${open.length}`} className="mt-3" pad={false}>
@@ -279,7 +279,7 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
                 {open.map((t) => (
                   <Fragment key={t.id}>
                     <tr>
-                      <td><Link href={stockHref(t.ticker, "journal")} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link><div className="text-[11px] text-[var(--muted)]">{t.strategy}</div></td>
+                      <td><Link href={stockHref(t.ticker, "journal")} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link><div className="text-caption text-[var(--muted)]">{t.strategy}</div></td>
                       <td className="l">{t.side === "LONG" ? "Long" : "Short"}</td>
                       <td className="num text-[var(--muted)]"><time dateTime={t.entryDate}>{dateShort(t.entryDate)}</time></td>
                       <td className="num">{money(t.entry, t.currency)}</td><td className="num">{num(t.qty, 0)}</td>
@@ -290,13 +290,13 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
                       <td className="num">{t.days}d</td>
                       <td><div className="flex justify-end gap-1">
                         <button className="btn" aria-label={`Close ${t.ticker}`} onClick={() => setClosing({ id: t.id, exit: "", date: istToday(), reason: "", err: null })}>Close</button>
-                        <button className="rounded px-1.5 text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${t.ticker}`} onClick={() => remove(t.id, t.ticker)}>✕</button>
+                        <button className="min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${t.ticker}`} onClick={() => remove(t.id, t.ticker)}>✕</button>
                       </div></td>
                     </tr>
                     {closing?.id === t.id && (
                       <tr className="bg-[var(--panel2)]">
                         <td colSpan={12} className="l">
-                          <div className="flex flex-wrap items-end gap-2 py-1 text-[11px]">
+                          <div className="flex flex-wrap items-end gap-2 py-1 text-caption">
                             <span className="flex flex-col gap-0.5"><label htmlFor="close-exit" className="text-[var(--muted)]">Exit price</label>
                               <input id="close-exit" inputMode="decimal" value={closing.exit} onChange={(e) => setClosing({ ...closing, exit: e.target.value.replace(/[^\d.]/g, ""), err: null })} className="input num w-28" /></span>
                             <span className="flex flex-col gap-0.5"><label htmlFor="close-date" className="text-[var(--muted)]">Date closed</label>
@@ -329,23 +329,23 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
               {([["Symbol", "ticker", "e.g. RELIANCE"], ["Date opened", "date", ""], ["Entry", "entry", "e.g. 1450"], ["Qty", "qty", "e.g. 10"], ["Initial stop", "stop", "e.g. 1390"],
                 ["Target (optional)", "target", ""], ["Strategy name", "strategy", ""], ["Exit price (if closed)", "exit", ""], ["Date closed", "exitDate", ""], ["Tags (comma)", "tags", ""], ["Notes", "notes", ""]] as const).map(([l, k, ph]) => (
-                <label key={k} className={`text-[11px] ${k === "notes" ? "lg:col-span-2" : ""}`}><span className="text-[var(--muted)]">{l}</span>
+                <label key={k} className={`text-caption ${k === "notes" ? "lg:col-span-2" : ""}`}><span className="text-[var(--muted)]">{l}</span>
                   <input type={k === "date" || k === "exitDate" ? "date" : "text"} inputMode={["entry", "qty", "stop", "target", "exit"].includes(k) ? "decimal" : undefined}
                     placeholder={ph} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="input mt-0.5 w-full" /></label>
               ))}
-              <label className="text-[11px]"><span className="text-[var(--muted)]">Market</span>
+              <label className="text-caption"><span className="text-[var(--muted)]">Market</span>
                 <select value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value as Form["market"] })} className="input mt-0.5 w-full">
                   <option value="IN">India</option><option value="US">US</option></select></label>
-              <label className="text-[11px]"><span className="text-[var(--muted)]">Side</span>
+              <label className="text-caption"><span className="text-[var(--muted)]">Side</span>
                 <select value={form.side} onChange={(e) => setForm({ ...form, side: e.target.value as Form["side"] })} className="input mt-0.5 w-full">
                   <option value="LONG">Long</option><option value="SHORT">Short</option></select></label>
               <div className="flex items-end"><button className="btn btn-primary w-full" disabled={busy} onClick={addTrade}>Save trade</button></div>
             </div>
-            <p className="mt-2 text-[11px] text-[var(--muted)]">Leave the exit empty for a trade that&apos;s still open; close it later from Open trades. swingT records trades you placed with your broker; it never places them.</p>
-            {err && <p role="alert" className="mt-1 text-[12px] down">{err}</p>}
+            <p className="mt-2 text-caption text-[var(--muted)]">Leave the exit empty for a trade that&apos;s still open; close it later from Open trades. swingT records trades you placed with your broker; it never places them.</p>
+            {err && <p role="alert" className="mt-1 text-caption down">{err}</p>}
           </div>
         )}
-        {!adding && err && <p role="alert" className="px-4 py-2 text-[12px] down">{err}</p>}
+        {!adding && err && <p role="alert" className="px-4 py-2 text-caption down">{err}</p>}
         {shown.length ? (
           <div className="overflow-x-auto xl:overflow-visible">
             <table className="tbl">
@@ -358,9 +358,9 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
                     <td className="l text-[var(--muted)]">{t.strategy}</td><td className="num">{money(t.entry, t.currency)}</td><td className="num">{money(t.exit, t.currency)}</td><td className="num">{num(t.qty, 0)}</td>
                     <td className={`num ${tone(t.pnl)}`}>{money(t.pnl, "INR", 0)}</td><td className={`num ${tone(t.pnlPct)}`}>{pct(t.pnlPct)}</td>
                     <td className={`num font-medium ${tone(t.r)}`}>{num(t.r, 2)}R</td><td className="num">{t.holdDays}d</td>
-                    <td className="l">{t.tags.map((g) => <span key={g} className="mr-1 rounded bg-[var(--chip)] px-1.5 py-0.5 text-[10px]">{g}</span>)}</td>
+                    <td className="l">{t.tags.map((g) => <span key={g} className="mr-1 rounded bg-[var(--chip)] px-1.5 py-0.5 text-caption">{g}</span>)}</td>
                     <td>{(t.id.startsWith("S") || t.id.startsWith("M")) && (
-                      <button className="rounded px-1.5 text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${t.ticker} trade from ${dateShort(t.date)}`}
+                      <button className="min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${t.ticker} trade from ${dateShort(t.date)}`}
                         onClick={(e) => { e.stopPropagation(); remove(t.id, t.ticker); }}>✕</button>)}</td>
                   </tr>
                 ))}

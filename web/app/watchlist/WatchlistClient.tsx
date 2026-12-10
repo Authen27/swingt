@@ -37,8 +37,8 @@ export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
         <input list="sym" value={add} onChange={(e) => setAdd(e.target.value.toUpperCase())} placeholder="Add symbol (e.g. INFY)" aria-label="Symbol to add" className="input w-56" aria-describedby="sym-hint" />
         <datalist id="sym">{options.map((o) => <option key={o.ticker} value={o.ticker}>{o.name}</option>)}</datalist>
         <button type="submit" className="btn btn-primary" disabled={!known || dup}>Add symbol</button>
-        <span id="sym-hint" className="text-[11px] text-[var(--muted)]" aria-live="polite">{hint}</span>
-        <span className="ml-auto text-[11px] text-[var(--muted)]">Saved in this browser · {items.length} symbols</span>
+        <span id="sym-hint" className="text-caption text-[var(--muted)]" aria-live="polite">{hint}</span>
+        <span className="ml-auto text-caption text-[var(--muted)]">Saved in this browser · {items.length} symbols</span>
         <AskButton prompt={`Compare ${items[0]?.ticker ?? "TCS"} vs ${items[1]?.ticker ?? "INFY"}`} label="Compare top two" />
       </form>
       <div className="card overflow-x-auto">
@@ -48,14 +48,14 @@ export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
             <tbody>
               {items.map((r) => (
                 <tr key={r.ticker}>
-                  <td><Link href={stockHref(r.ticker, "watchlist")} className="font-medium hover:text-[var(--accent)]">{r.ticker}</Link><div className="text-[11px] text-[var(--muted)]">{r.name}</div></td>
+                  <td><Link href={stockHref(r.ticker, "watchlist")} className="font-medium hover:text-[var(--accent)]">{r.ticker}</Link><div className="text-caption text-[var(--muted)]">{r.name}</div></td>
                   <td className="l text-[var(--muted)]">{r.exchange}</td>
                   <td className="num"><LivePrice ticker={r.ticker} price={r.price} chgPct={r.chgPct} currency={r.currency} /></td>
                   <td className="num"><LiveChange abs ticker={r.ticker} price={r.price} chgPct={r.chgPct} /></td>
                   <td className="num"><LiveChange ticker={r.ticker} price={r.price} chgPct={r.chgPct} /></td><td className={`num ${tone(r.ret1m)}`}>{pct(r.ret1m)}</td>
                   <td className="num">{num(r.rsi, 0)}</td><td><ScoreBar v={r.score} /></td><td><SignalBadge s={r.signal} /></td>
                   <td><div className="flex justify-end gap-1"><AskButton compact prompt={`Analyze ${r.ticker}`} />
-                    <button className="rounded px-1.5 text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Remove ${r.ticker}`} onClick={() => writeWatch(list.filter((t) => !sameSymbol(t, r.ticker)))}>✕</button></div></td>
+                    <button className="min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Remove ${r.ticker}`} onClick={() => writeWatch(list.filter((t) => !sameSymbol(t, r.ticker)))}>✕</button></div></td>
                 </tr>
               ))}
             </tbody>

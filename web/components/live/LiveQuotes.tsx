@@ -100,7 +100,7 @@ export function FeedStatus() {
   const { mode } = useShell();
   const { quotes, now, connected } = useContext(LiveCtx);
   if (mode === "demo") {
-    return <span className="hidden rounded border border-[var(--line)] px-1.5 py-0.5 text-[11px] text-[var(--muted)] md:inline" title="Demo mode simulates small price moves every 5 seconds">Prices: simulated</span>;
+    return <span className="hidden rounded border border-[var(--line)] px-1.5 py-0.5 text-caption text-[var(--muted)] md:inline" title="Demo mode simulates small price moves every 5 seconds">Prices: simulated</span>;
   }
   const s = feedSummary(quotes, now || Date.now());
   const on = connected && s.live > 0;
@@ -108,7 +108,7 @@ export function FeedStatus() {
   const title = s.lastAgeS == null ? "No quotes yet. Start the bridge: python -m swingt.live"
     : `${s.count} symbols · last update ${s.lastAgeS}s ago${on ? "" : " · bridge stopped or market closed"}`;
   return (
-    <span title={title} className={`hidden items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium md:inline-flex ${on ? "bg-[var(--up-soft)] text-[var(--up)]" : "bg-[var(--chip)] text-[var(--muted)]"}`}>
+    <span title={title} className={`hidden items-center gap-1 rounded px-1.5 py-0.5 text-caption font-medium md:inline-flex ${on ? "bg-[var(--up-soft)] text-[var(--up)]" : "bg-[var(--chip)] text-[var(--muted)]"}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${on ? "bg-[var(--up)]" : "bg-[var(--muted)]"}`} />{text}
     </span>
   );

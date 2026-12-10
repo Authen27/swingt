@@ -34,8 +34,8 @@ export default async function ResearchPage() {
             {[...rows].sort((a, b) => (b.mcap ?? 0) - (a.mcap ?? 0)).map((r) => (
               <Link key={r.ticker} href={stockHref(r.ticker, "research")} style={{ background: heat(r.chgPct) }}
                 className="rounded px-1.5 py-2 text-center hover:ring-2 hover:ring-[var(--accent)]" title={`${r.name} ${pct(r.chgPct, 2)}`}>
-                <p className="truncate text-[11px] font-semibold">{r.ticker}</p>
-                <p className="num text-[10px]">{pct(r.chgPct, 2)}</p>
+                <p className="truncate text-caption font-semibold">{r.ticker}</p>
+                <p className="num text-caption">{pct(r.chgPct, 2)}</p>
               </Link>
             ))}
           </div>
@@ -63,7 +63,7 @@ export default async function ResearchPage() {
           {[["swing", "Trend-template leaders", "Show breakouts"], ["value", "Quality at a fair price", "Show value stocks with quality"],
             ["risk", "Portfolio stress check", "Check my portfolio heat"], ["macro", "Market regime and breadth", "Summarize today's market"]].map(([a, t, p]) => (
             <div key={t} className="rounded-md border border-[var(--line)] p-3">
-              <p className="text-[13px] font-medium">{t}</p><p className="mb-2 text-xs text-[var(--muted)]">{p}</p>
+              <p className="text-body-sm font-medium">{t}</p><p className="mb-2 text-xs text-[var(--muted)]">{p}</p>
               <AskButton prompt={p} agent={a} label="Run deep dive" />
             </div>
           ))}

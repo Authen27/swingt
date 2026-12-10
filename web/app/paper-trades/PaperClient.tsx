@@ -29,12 +29,12 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
   return (
     <>
       <PageContext data={{ page: "paper", open: positions.map((p) => p.ticker) }} />
-      <Panel title="Today's loop" right={<span className="text-[11px] text-[var(--muted)]">IST · simulated, no orders sent</span>}>
+      <Panel title="Today's loop" right={<span className="text-caption text-[var(--muted)]">IST · simulated, no orders sent</span>}>
         <ol className="flex flex-wrap gap-x-4 gap-y-1">
           {SCHEDULE.map((s) => {
             const [h, m] = s.slice(0, 5).split(":").map(Number);
             const past = h * 60 + m <= nowMin;
-            return <li key={s} className={`text-[11px] ${past ? "text-[var(--up)]" : "text-[var(--muted)]"}`}>{past ? "✓ " : ""}{s.length > 5 ? s : `${s} re-check`}</li>;
+            return <li key={s} className={`text-caption ${past ? "text-[var(--up)]" : "text-[var(--muted)]"}`}>{past ? "✓ " : ""}{s.length > 5 ? s : `${s} re-check`}</li>;
           })}
         </ol>
       </Panel>
@@ -50,8 +50,8 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
               <ul className="divide-y divide-[var(--line)]">
                 {picks.map((p) => (
                   <li key={p.ticker} className="flex items-center justify-between py-2">
-                    <div><Link href={stockHref(p.ticker, "paper-trades")} className="text-[13px] font-medium hover:text-[var(--accent)]">{p.ticker}</Link>
-                      <p className="text-[11px] text-[var(--muted)]">{scan} · vol {num(p.volX, 1)}× · RSI {num(p.rsi, 0)}</p></div>
+                    <div><Link href={stockHref(p.ticker, "paper-trades")} className="text-body-sm font-medium hover:text-[var(--accent)]">{p.ticker}</Link>
+                      <p className="text-caption text-[var(--muted)]">{scan} · vol {num(p.volX, 1)}× · RSI {num(p.rsi, 0)}</p></div>
                     <div className="flex items-center gap-2">
                       <span className={`num text-xs ${tone(p.chgPct)}`}>{pct(p.chgPct, 2)}</span>
                       <button className={`btn ${taken.includes(p.ticker) ? "text-[var(--up)]" : "btn-primary"}`} disabled={taken.includes(p.ticker)} onClick={() => setTaken([...taken, p.ticker])}>
@@ -79,7 +79,7 @@ export default function PaperClient({ positions, candidates }: { positions: Pape
                       <td className={`num ${tone(p.pnlPct)}`}>{pct(p.pnlPct, 2)}</td>
                       <td className="num down">{money(p.stop, p.currency)}</td><td className="num up">{money(p.target, p.currency)}</td>
                       <td className={`l font-medium ${p.verdict === "Hold" ? "" : p.verdict === "Exit on stop" ? "down" : "up"}`}>{p.verdict}</td>
-                      <td className="num text-[11px] text-[var(--muted)]">{istDateTime(p.lastCheck)}</td>
+                      <td className="num text-caption text-[var(--muted)]">{istDateTime(p.lastCheck)}</td>
                     </tr>
                   ))}
                 </tbody>

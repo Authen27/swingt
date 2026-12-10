@@ -7,6 +7,11 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Fixed
+- Much of the text was 10–11 px, and figures were cut off on phones (UX audit F9 and F15, plan step 11.6, PR #26):
+  - A new `DESIGN.md` sets a four-size type scale: caption 12, body-small 13, body 14 and title 20. It lives in `globals.css` under `@theme` as `text-caption`, `text-body-sm`, `text-body` and `text-title`, and nothing on screen is smaller than 12 px. All 8–13 px literals and chart font sizes moved onto the scale.
+  - Table headers and KPI labels are sentence case at 12 px, no longer 11 px capitals.
+  - Icon-only buttons (Ask, remove, delete, month arrows, collapse menu) are at least 32 × 32 px.
+  - KPI values shrink with the screen, and sparklines hide on phones, so "₹5,82,591" no longer reads "₹5…" at 375 px.
 - Colour was the only signal for gains and losses (UX audit F10, plan step 11.5, PR #25):
   - **Colour-blind colours**, a toggle in the header (and under More → Display on phones), shows gains in blue and losses in orange instead of green and red. The 50-day line on the stock chart turns green so it can't be mistaken for a loss. The choice is kept in a cookie, like the DEMO/LIVE switch, so pages load in the chosen colours.
   - Research's sector bars print their value with its sign ("+5.78%", "−6.88%"), placed clear of the sector names.
