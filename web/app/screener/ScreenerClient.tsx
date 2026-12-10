@@ -68,7 +68,7 @@ export default function ScreenerClient({ rows }: { rows: StockRow[] }) {
           <span className="num ml-auto text-[11px] text-[var(--muted)]">{shown.length} of {rows.length} · <span className="up">{counts.BUY} BUY</span> · {counts.HOLD} HOLD · <span className="down">{counts.SELL} SELL</span></span>
         </div>
       </div>
-      <div className="card overflow-hidden"><StockTable rows={shown} view={view} /></div>
+      <div className="card overflow-clip"><StockTable rows={shown} view={view} /></div>
       <p className="mt-2 text-[11px] text-[var(--muted)]">Signal = composite score of trend, momentum, relative strength, RSI zone and quality (BUY ≥ 66, SELL ≤ 36). Decision support, not a recommendation.</p>
     </>
   );

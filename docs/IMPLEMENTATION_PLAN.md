@@ -460,7 +460,7 @@ Patterns found in `web/` on 2026-12-09 (these decide how each step is built):
     - The Journal calendar's "-2.4k" becomes "−₹2.4k".
   - Tests: vitest for the three date helpers (IST boundary at 18:30 UTC) and `big` in lakh crore. This touches `lib/format.ts`, so the full suite runs.
 
-- [ ] **11.4 Tables and charts** (audit F12 and F13, severity 2).
+- [x] **11.4 Tables and charts** (PR #21) (audit F12 and F13, severity 2).
   - Build:
     - `StockTable` and the Journal log drop their inner `max-h`, so the page scrolls, and their header row becomes `sticky top-0`.
     - Paper Loop's open positions take the full width, with Last check visible. The verdict shows once ("Hold").

@@ -10,6 +10,11 @@ export const PALETTE = ["var(--accent)", "var(--chart-slow)", "var(--chart-trend
 export function EquityChart({ data, height = 260, bench = "Nifty 50" }: { data: EquityPoint[]; height?: number; bench?: string }) {
   const tick = (d: string) => dateTick(d);
   return (
+    <div>
+    <div className="mb-1 flex gap-4 text-[11px] text-[var(--muted)]">
+      <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-[var(--accent)]" />Portfolio</span>
+      <span className="flex items-center gap-1.5"><span className="w-4 border-t border-dashed border-[var(--chart-bench)]" />{bench}</span>
+    </div>
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 8, right: 6, left: 0, bottom: 0 }}>
@@ -27,6 +32,7 @@ export function EquityChart({ data, height = 260, bench = "Nifty 50" }: { data: 
           <Line dataKey="bench" stroke="var(--chart-bench)" strokeDasharray="4 3" dot={false} strokeWidth={1.2} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
+    </div>
     </div>
   );
 }

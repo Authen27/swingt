@@ -62,7 +62,7 @@ export default function StockTable({ rows, view = "Overview", cols, initialSort 
   if (!rows.length) return <Empty>No symbols match.</Empty>;
   return (
     <>
-      <div className="max-h-[70vh] overflow-auto">
+      <div className="overflow-x-auto xl:overflow-visible">
         <table className="tbl">
           <thead>
             <tr>

@@ -17,6 +17,11 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - The stock page's back link returns to the page you came from ("← Watchlist"), using a `?from=` value on links into it. Only nav pages are accepted; anything else falls back to Screener.
 
 ### Fixed
+- Tables and charts (UX audit F12 and F13, plan step 11.4, PR #21):
+  - Screener, Swing Leaders and Journal tables scroll with the page instead of inside a fixed-height card (two scrollbars). Their header row stays in view on desktop. Panels clip with `overflow: clip`, so a sticky header works inside them; on narrow screens wide tables still scroll sideways.
+  - Paper Loop's open positions take the full width, so Last check is no longer cut off, and the verdict shows once ("Hold", not "HOLD Hold"), coloured by meaning.
+  - The equity charts on Overview and Portfolio name their lines ("Portfolio", "Nifty 50"), and the Overview card no longer leaves an empty band under the chart.
+  - The Journal's Cumulative R chart titles its axis "R, cumulative", with ticks such as "4R".
 - Dates and money were written several ways (UX audit F11, plan step 11.3, PR #20):
   - `lib/format.ts` has three IST date helpers: `dateShort` (8 Dec 2026) for tables, logs and chart tooltips, `dateHeading` (Tue, 8 Dec) for headings, and `dateTick` (08 Dec) for chart axes. They replace six local formats, including the raw `2026-12-08` in the Overview and Journal trade lists.
   - Market cap of a lakh crore or more reads "₹13.26 lakh Cr", no longer "₹13,26,000 Cr".

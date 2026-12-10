@@ -52,7 +52,7 @@ export default async function Overview() {
         )) : <div className="card col-span-full"><Empty>{LIVE_EMPTY}</Empty></div>}
       </section>
 
-      <div className="mt-3 grid gap-3 xl:grid-cols-3">
+      <div className="mt-3 grid gap-3 xl:grid-cols-3 xl:items-start">
         <Panel title="Equity curve — last 30 days" className="xl:col-span-2"
           right={eqChg != null && <span className={`num text-xs ${tone(eqChg)}`}>{pct(eqChg, 2)} vs start</span>}>
           {eq.length ? <EquityChart data={eq} /> : <Empty>No portfolio history yet. It starts once positions are recorded.</Empty>}
