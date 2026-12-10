@@ -619,6 +619,59 @@ The main cause: pages render at `iad1` (Washington, D.C.) while requests enter a
 - [ ] **17.5 Price tick flash** (I7): up or down tint fading over 600 ms, respecting the palette and reduced motion.
 - [ ] **17.6 Chart line hover, selection, undo, and keyboard shortcuts** (I12, I13).
 
+## Phase 18 — Movers & news, with a news analyst that forecasts, measures and learns (owner request 2026-12-11)
+
+Goal: when swingT opens, the first panel answers two questions.
+- **Movers → why:** what moved, and what news or filing is linked to it.
+- **News → impact:** what's breaking, which stocks, sectors and connected names it touches, and which way the analyst expects them to move.
+
+Then, as time passes, it checks whether each view was right, and learns from the misses.
+
+Owner decisions (2026-12-11):
+- The news analyst may forecast direction (guardrail 10 amendment in CLAUDE.md). Other modules keep the no-prediction rule.
+- Sources: exchange filings (NSE and BSE announcements, SEC EDGAR), Finnhub news (the existing key), and Indian market news RSS. Each feed's terms are checked before it's switched on.
+- Freshness: the local live bridge polls in market hours and stamps prices at publication; a daily Actions run catches up overnight.
+- Coverage: whatever the news links to. That means the named companies, their industry and sector peers, and connected names through a themes map (crude oil → oil marketers, paints, aviation; rupee → IT and pharma exporters; rates → banks, NBFCs, realty), plus the index.
+
+Design rules:
+- The worker fetches, links, measures and scores (guardrail 4). Pages only read.
+- The analyst runs in the worker or bridge, never on Vercel.
+- The language model gives only a category and a direction. Every number is computed by code.
+- Cost: the analyst is the one paid part, using the existing Claude API key. It runs on a small model set by `NEWS_MODEL`, with a daily cap on headlines and tokens. Actual cost is measured in the first week and reported on System.
+- Storage: news, views and scores have retention in `public.prune` (60 days for raw headlines; scores kept as monthly aggregates), staying under 350 MB.
+
+- [ ] **18.1 News ingestion and linking (worker and bridge).**
+  - Migration: `news_items` (source, url, headline, short summary, published and fetched times, kind, linked symbols, sectors and themes) and `news_price_marks` (each linked symbol's and the index's last price at publication, from `quotes_live`). Owner-only RLS and RLS tests; the migration is applied only after approval.
+  - Fetchers: NSE and BSE announcements, SEC EDGAR, Finnhub company and market news, RSS. De-duplicated by URL hash.
+  - Linker: ticker, company name and alias matching, then sector and industry peers from `instruments`, then the themes map (`worker/swingt/news_themes.yaml`).
+  - Done when a dry run links real headlines to symbols, peers and themes, and pytest covers the linker.
+- [ ] **18.2 Measure the move.** For each linked symbol, the worker computes:
+  - the move since publication (now, after 1 session, after 5 sessions);
+  - the move against the index, and how large it is for this stock (60-session typical move).
+
+  Each link gets a label: "Large move after the news", "Moved before the news", or "Within its usual range". pytest covers it.
+- [ ] **18.3 Movers & news on Overview, a News page, and a stock News tab (web).**
+  - Movers: your watchlist and open trades first, then the biggest movers, each with its linked headlines.
+  - A news feed showing linked names, sectors and themes, the measured move and its label, and a source link.
+  - Tagged e2e specs `@news` (DEMO sample data).
+- [ ] **18.4 News analyst views.**
+  - For each new headline, the analyst gives:
+    - an event type (results, order or contract, rating, regulation, management, macro);
+    - a direction per linked symbol, sector or theme (up, down or flat);
+    - a horizon (1 or 5 sessions), a confidence (low, medium or high), and a one-line reason that cites the headline.
+  - It reads the headline and summary, the linked names, the measured context, and its own track record.
+  - Stored in `news_views` (migration, RLS). Shown with the guardrail 10 label.
+  - Tests: output schema validation, a refusal path, the cost cap, and no numbers allowed in the reason.
+- [ ] **18.5 Score and learn.**
+  - After each view's horizon, the worker scores it against the measured move relative to the index and the stock's usual range: hit, miss or flat, plus the size of the error.
+  - It builds a track record by event type, sector, theme, source and confidence, with sample sizes.
+  - That track record is fed back into the analyst's instructions. For example: "results headlines: your high-confidence views were right 9 of 20 times; use medium unless…".
+  - Sources and themes that keep misleading are down-weighted by rule.
+  - The UI shows each view's live hit rate, and "Not enough history yet" below 10 cases.
+  - Tests: scoring maths, track-record aggregation, and that no score can be edited.
+- [ ] **18.6 First thing on launch.**
+  - Movers & news becomes Overview's first panel, with an "Updated 4 min ago" freshness line.
+  - An optional Telegram digest at 08:30 IST, shared with 16.3.
 ## Effort and order of risk
 
 | Phase | Sessions | Biggest risk | Kill-switch |

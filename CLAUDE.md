@@ -177,6 +177,12 @@ Rules:
 9. **Plain-language UI labels.** No internal field names (`chg_1d_pct`) on screen; use `web/lib/labels.ts`.
 10. **Copy is factual and unemotional** ("No new longs. Manage exits only."). No hype, no price predictions.
     - Owner decision (2026-11-21): rule-based **BUY / HOLD / SELL labels**, confidence scores and an automatic **paper** loop are allowed, mirroring AlphaForge. They come from `web/lib/scoring.ts` and the worker rules, and the UI calls them decision support, not advice. The paper loop never sends real orders (guardrail 7 still holds).
+    - Owner decision (2026-12-11): the **News analyst** (plan Phase 18) may give a **directional view** on how a headline could move linked stocks, sectors or the market. This is the only place a forecast is allowed. Conditions:
+      - It is shown only on the News surfaces (Overview "Movers & news", the News page, the stock page's News tab). Never on Signals, Screener, Picks, Trade, the Journal or the paper loop, and it never feeds their rules or scores.
+      - Every view is labelled "Analyst view, a forecast, not advice". It states its horizon (1 or 5 sessions), its confidence (low, medium or high) and a one-line reason citing the source. Beside it is the view's own measured track record.
+      - A view is direction and confidence only. The model never produces a price or a number; every move, hit rate and error is computed by the worker from stored prices.
+      - Every view is scored automatically after its horizon against the measured move (relative to the index and the stock's usual range). The scores feed back into the analyst's instructions. Views are never edited after the fact.
+      - Guardrail 7 is unchanged: nothing here places or suggests placing orders.
 
 ## Interface notes
 - **Data mode:** the header DEMO/LIVE switch sets the `swingt_mode` cookie. `web/lib/repo.ts` is the only data entry point for pages: demo → `web/lib/mock`, live → Supabase.
