@@ -2,7 +2,7 @@
 -- Every table must have RLS enabled; anon may read market data only while sign-in is disabled;
 -- nobody but the service role may write quotes_live.
 begin;
-select plan(8);
+select plan(13);
 
 -- RLS is on for every table in public.
 select is(
@@ -29,6 +29,21 @@ reset role;
 set local role authenticated;
 select throws_ok($$ delete from public.quotes_live $$, '42501', null, 'authenticated cannot delete quotes');
 reset role;
+
+-- swing_positions: the Journal's trades (0005). Owner only; nobody else can read or log one.
+set local role anon;
+select throws_ok($$ select 1 from public.swing_positions $$, '42501', null, 'anon cannot read trades');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"intruder@example.com"}', true);
+select is((select count(*)::int from public.swing_positions), 0, 'a non-owner sees no trades');
+select throws_ok($$ insert into public.swing_positions (ticker, market, setup, entry_date, entry, qty, stop, initial_stop)
+                   values ('X.NS', 'IN', 'test', current_date, 100, 1, 90, 90) $$, '42501', null, 'a non-owner cannot log a trade');
+reset role;
+select throws_ok($$ insert into public.swing_positions (ticker, market, setup, entry_date, entry, qty, stop, initial_stop, status)
+                   values ('X.NS', 'IN', 'test', current_date, 100, 1, 90, 90, 'closed') $$, '23514', null, 'a closed trade needs its exit');
+select throws_ok($$ insert into public.swing_positions (ticker, market, setup, entry_date, entry, qty, stop, initial_stop, side)
+                   values ('X.NS', 'IN', 'test', current_date, 100, 1, 90, 90, 'CALL') $$, '23514', null, 'side is only LONG or SHORT');
 
 select * from finish();
 rollback;

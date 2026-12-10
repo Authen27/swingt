@@ -18,6 +18,14 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - The stock page's back link returns to the page you came from ("← Watchlist"), using a `?from=` value on links into it. Only nav pages are accepted; anything else falls back to Screener.
 
 ### Fixed
+- **The Journal couldn't log a trade that was still open** (plan step 12.2b, PR #23). Add silently did nothing without an exit price, logged trades lived in one browser only, and nothing tracked open trades.
+  - Log a trade you placed with its market, side, entry, quantity, initial stop and optional target. Leave the exit empty while it's open.
+  - **Open trades** lists each trade with its last price, P&L, distance to the stop and days held. **Close** it later with the exit price, date and reason, or delete it.
+  - Any problem is stated in plain words, for example "Enter the quantity." or "For a short trade, the stop must be above the entry."
+  - **LIVE, signed in:** trades are saved to your account (`swing_positions`) and appear on every device. Portfolio lists your open trades at the latest close. Trades you kept in this browser can be moved to your account in one click.
+  - **LIVE, signed out:** trades stay in the browser, and the page says so.
+  - **DEMO:** unchanged; trades are kept in this browser.
+  - **Database (migration `0005_swing_positions_journal`):** `target` is optional; `side`, `notes`, `tags` and `created_at` are added; checks ensure a closed trade has its exit and prices are positive. RLS is unchanged (owner only), and new pgTAP tests cover it.
 - Tables and charts (UX audit F12 and F13, plan step 11.4, PR #21):
   - Screener, Swing Leaders and Journal tables scroll with the page instead of inside a fixed-height card (two scrollbars). Their header row stays in view on desktop. Panels clip with `overflow: clip`, so a sticky header works inside them; on narrow screens wide tables still scroll sideways.
   - Paper Loop's open positions take the full width, so Last check is no longer cut off, and the verdict shows once ("Hold", not "HOLD Hold"), coloured by meaning.

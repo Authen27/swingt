@@ -4,6 +4,8 @@ import { getMode } from "./mode";
 import { createClient } from "./supabase/server";
 import type { Bar, Briefing, EquityPoint, IndexQuote, JobRun, Market, PaperPosition, Position, Signal, StockRow, Trade } from "./model";
 import { label, score } from "./scoring";
+import { openToPosition, rowToOpen, rowToTrade, type OpenTrade, type PositionRow } from "./journal";
+import { istToday } from "./dates";
 
 const CUR: Record<string, string> = { IN: "INR", US: "USD", UK: "GBP", JP: "JPY", CRYPTO: "USD", METALS: "USD" };
 const BENCH_NAME: Record<string, string> = { IN: "NIFTY 50", US: "S&P 500", UK: "FTSE 100", JP: "NIKKEI 225", CRYPTO: "Bitcoin", METALS: "Gold" };
@@ -88,9 +90,38 @@ export async function signals(): Promise<Signal[]> {
   }));
 }
 
-export async function positions(): Promise<Position[]> { return (await getMode()) === "demo" ? mock.positions() : []; }
+/** LIVE positions are the owner's open Journal trades valued at the latest close (rupees; US at USD/INR). */
+export async function positions(): Promise<Position[]> {
+  if ((await getMode()) === "demo") return mock.positions();
+  const [open, fx] = await Promise.all([openTrades(), usdInr()]);
+  return open.flatMap((t) => { const p = openToPosition(t, fx ?? 0); return p && (t.market !== "US" || fx) ? [p] : []; });
+}
+
+/** Latest USD/INR close from prices_daily, or null before the first data run. */
+async function usdInr(): Promise<number | null> {
+  const { data } = await (await createClient()).from("prices_daily").select("close").eq("ticker", "USDINR=X").order("d", { ascending: false }).limit(1).maybeSingle();
+  return typeof data?.close === "number" && data.close > 0 ? data.close : null;
+}
+
+/** The owner's open trades (LIVE only; DEMO keeps them in the browser). Readable only when signed in (RLS). */
+export async function openTrades(): Promise<OpenTrade[]> {
+  if ((await getMode()) === "demo") return [];
+  const sb = await createClient();
+  const { data } = await sb.from("swing_positions").select("*").eq("status", "open").order("entry_date", { ascending: false }).limit(500);
+  const rows = (data ?? []) as PositionRow[];
+  if (!rows.length) return [];
+  const { data: px } = await sb.from("v_screener").select("ticker, close").in("ticker", [...new Set(rows.map((r) => r.ticker))]);
+  const last = new Map((px ?? []).map((p) => [String(p.ticker), typeof p.close === "number" ? p.close : null]));
+  const today = istToday();
+  return rows.map((r) => rowToOpen(r, last.get(r.ticker) ?? null, today));
+}
 export async function paperPositions(): Promise<PaperPosition[]> { return (await getMode()) === "demo" ? mock.paperPositions() : []; }
-export async function trades(): Promise<Trade[]> { return (await getMode()) === "demo" ? mock.trades() : []; }
+/** Closed trades: DEMO sample data, or the owner's closed Journal trades in LIVE (empty unless signed in). */
+export async function trades(): Promise<Trade[]> {
+  if ((await getMode()) === "demo") return mock.trades();
+  const { data } = await (await createClient()).from("swing_positions").select("*").eq("status", "closed").order("exit_date", { ascending: false }).limit(1000);
+  return ((data ?? []) as PositionRow[]).map(rowToTrade);
+}
 export async function equityCurve(days = 90): Promise<EquityPoint[]> { return (await getMode()) === "demo" ? mock.equityCurve(days) : []; }
 
 export async function jobs(): Promise<JobRun[]> {

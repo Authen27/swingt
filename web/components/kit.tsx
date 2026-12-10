@@ -81,7 +81,7 @@ export function Empty({ children, action }: { children: React.ReactNode; action?
 export const LIVE_EMPTY = "No market data yet. Prices and scores load after the daily data run. Switch the header to DEMO to explore with sample data.";
 
 /** Pages that need positions, which LIVE doesn't track yet. */
-export const NO_POSITIONS = "No open positions recorded. Live position tracking isn't connected yet; trades you log in the Journal build your statistics.";
+export const NO_POSITIONS = "No open trades. Log a trade you placed in the Journal, leaving the exit empty, and it appears here at the latest price.";
 
 export function ScoreBar({ v }: { v: number }) {
   const c = v >= 66 ? "var(--up)" : v <= 36 ? "var(--down)" : "var(--warn)";
