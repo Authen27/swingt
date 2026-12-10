@@ -120,6 +120,16 @@ test.describe("screener", { tag: "@screener" }, () => {
 });
 
 test.describe("watchlist", { tag: "@watchlist" }, () => {
+  // Regression (PR #30): removing a symbol had no way back (audit I8).
+  test("a removed symbol can be put back", async ({ page }) => {
+    await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("swingt.watchlist", JSON.stringify(["TCS", "INFY"])); sessionStorage.setItem("seeded", "1"); } });
+    await open(page, "/watchlist", "Watchlist");
+    await page.getByRole("button", { name: "Remove INFY" }).click();
+    await expect(page.getByRole("main").getByRole("link", { name: "INFY" })).toHaveCount(0);
+    await page.getByRole("status").filter({ hasText: "Removed INFY" }).getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("main").getByRole("link", { name: "INFY" })).toBeVisible();
+  });
+
   // Regression (PR #3): Enter did not submit, duplicates concatenated, and "empty" flashed before load.
   test("adds with Enter, rejects duplicates, removes", async ({ page }) => {
     await open(page, "/watchlist", "Watchlist");

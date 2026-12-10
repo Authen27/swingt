@@ -10,6 +10,11 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 - **Chart lines follow you across devices** (`@drawings`, plan step 12.3, PR #27). In LIVE, signed in, the lines you draw on a stock's chart are saved to your account (new `chart_drawings` table, owner only, migration `0006_chart_drawings`). The list under the chart says where your lines are kept and shows when they're saving. Lines kept in this browser can be moved to your account with one click. DEMO, and LIVE when signed out, keep lines in the browser as before.
 
 ### Changed
+- Saving and deleting say what's happening, and deleting can be undone (interaction audit I3, I8 and I9, plan step 17.3, PR #30):
+  - The DEMO/LIVE switch flips the moment you click and shows "Switching to LIVE…" while the other data loads, no longer a silent 1.5 s.
+  - Journal buttons read "Saving…" while they work. A saved trade shows "Saved RELIANCE · open" and its row briefly highlights. Closing a trade states its result, for example "Closed RELIANCE · +1.17R · +₹700".
+  - Deleting a trade, removing a watchlist symbol or deleting a chart line happens at once, with a 5-second **Undo**, replacing the browser's confirmation box. A trade saved to your account is only deleted when the notice expires.
+  - Notices appear bottom-right (above the tab bar on phones), are read out politely by screen readers, and rise in over 200 ms unless reduced motion is on.
 - Every click to another page is answered at once (interaction audit I2 and I5, plan step 17.2, PR #29):
   - The clicked page shows as current in the menu immediately, not when it arrives.
   - A loading skeleton in the page's usual shape appears while the server works. If a change takes longer than 150 ms without one (the stock page), a thin progress bar runs at the top.

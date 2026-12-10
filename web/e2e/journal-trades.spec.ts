@@ -37,11 +37,28 @@ test.describe("journal trades", { tag: "@journal" }, () => {
     await expect(openSection(page).getByRole("row", { name: /RELIANCE/ })).toHaveCount(0);
   });
 
-  test("an open trade can be deleted", async ({ page }) => {
-    page.on("dialog", (d) => d.accept());
+  // Regression (PR #30): delete asked with a blocking browser dialog; it now happens at once with Undo (audit I8).
+  test("an open trade is deleted at once and can be undone", async ({ page }) => {
+    page.on("dialog", () => { throw new Error("no confirmation dialog expected"); });
     await open(page, "/journal?log=1&ticker=INFY&entry=1600&stop=1550&qty=5", "Journal");
     await page.getByRole("button", { name: "Save trade" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Saved INFY" })).toBeVisible();
     await openSection(page).getByRole("button", { name: "Delete INFY" }).click();
     await expect(openSection(page).getByRole("row", { name: /INFY/ })).toHaveCount(0);
+    const toast = page.getByRole("status").filter({ hasText: "Deleted INFY" });
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect(openSection(page).getByRole("row", { name: /INFY/ })).toBeVisible();
+    await page.reload();
+    await expect(openSection(page).getByRole("row", { name: /INFY/ })).toBeVisible();
+  });
+
+  // Regression (PR #30): closing a trade ended with the form vanishing; it now states the result (audit I9).
+  test("closing a trade says how it went", async ({ page }) => {
+    await open(page, "/journal?log=1&ticker=RELIANCE&entry=1450&stop=1390&qty=10", "Journal");
+    await page.getByRole("button", { name: "Save trade" }).click();
+    await openSection(page).getByRole("button", { name: "Close RELIANCE" }).click();
+    await openSection(page).getByLabel("Exit price").fill("1520");
+    await openSection(page).getByRole("button", { name: "Save close" }).click();
+    await expect(page.getByRole("status").filter({ hasText: /Closed RELIANCE · \+1\.17R/ })).toBeVisible();
   });
 });

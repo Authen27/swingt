@@ -173,8 +173,10 @@ export const TOOL_HINT: Record<Tool, string> = {
 };
 
 /** The owner's lines as an editable list: exact values, a note, a colour, delete. */
-export function DrawingList({ drawings, onChange, where = "browser", save }: {
+export function DrawingList({ drawings, onChange, onDelete, where = "browser", save }: {
   drawings: Drawing[]; onChange: (next: Drawing[]) => void;
+  /** Delete one line (the chart offers Undo). Falls back to removing it from the list. */
+  onDelete?: (d: Drawing) => void;
   /** Where the lines are kept, shown so the owner knows whether they follow to other devices. */
   where?: "browser" | "account"; save?: { state: "idle" | "saving" | "saved" | "error"; text?: string };
 }) {
@@ -223,7 +225,7 @@ export function DrawingList({ drawings, onChange, where = "browser", save }: {
               </select>
             </span>
             <button className="ml-auto rounded px-1.5 text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${who(d)}`}
-              onClick={() => onChange(drawings.filter((x) => x.id !== d.id))}>Delete</button>
+              onClick={() => (onDelete ? onDelete(d) : onChange(drawings.filter((x) => x.id !== d.id)))}>Delete</button>
           </li>
         ))}
       </ul>
