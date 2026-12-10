@@ -552,7 +552,10 @@ Source: a review of the `tradeos:analyze`, `lseg` (swap curve, macro rates, FX c
 
 Order: finish Phase 11, then 12.2 (open trades in `swing_positions`), then 12.3. Phases 13 to 16 follow, one PR per step.
 
-- [ ] **12.3 Chart lines and saved checks in the database.** A new `user_drawings` table with RLS and an RLS test; the migration needs the owner's approval first.
+- [x] **12.3 Chart lines in the database** (PR #27). Saved checks move to 14.3 with their alerts.
+  - Migration `0006_chart_drawings` adds one row per symbol, holding that symbol's lines as a JSON list of at most 50. It has a symbol-format check, RLS `owner_all` (`is_owner()`), revokes all from anon, and has pgTAP tests.
+  - Server Action `saveChartLines` (`app/stock/[ticker]/actions.ts`): zod-validates the symbol and the list, requires `getOwner()`, writes with the owner's session (upsert, or delete when empty).
+  - Stock page: in LIVE when signed in, lines load from and save to the account (saving 0.7 s after the last change, so a drag is one write), with "Saving…" / "Saved to your account" / error status. Otherwise the browser keeps them as before, and the list says where they're kept. Lines saved in the browser can be moved to the account with one click.
 
 ### Phase 13 — Chart intelligence (from TradeOS)
 - [ ] **13.1 Indicator toggles** on the stock chart: Bollinger, ATR bands, SuperTrend, pivots and Z-score. Computed in the browser from the stored bars the chart already receives, so there are no market calls.

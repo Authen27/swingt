@@ -2,7 +2,7 @@ import { z } from "zod";
 import { baseSymbol } from "./symbols";
 
 /** Lines the owner draws on a stock's price chart: their own reference for support, resistance and events.
- *  Saved per symbol in this browser for now (plan step 12.1); the database move is a follow-up. */
+ *  Saved per symbol in this browser (plan step 12.1), or in the owner's account when signed in (12.3, chart_drawings). */
 
 export const DRAW_COLORS = {
   accent: { label: "Blue", css: "var(--accent)" },
@@ -28,6 +28,16 @@ export type DrawPoint = z.infer<typeof point>;
 
 export const KIND_NAME: Record<Drawing["kind"], string> = { h: "Horizontal line", v: "Vertical line", t: "Trend line" };
 export const MAX_DRAWINGS = 50;
+/** A symbol's whole list, as the Server Action accepts it. */
+export const DrawingsSchema = z.array(DrawingSchema).max(MAX_DRAWINGS);
+
+/** Lines read back from the database: anything malformed is dropped, as with browser storage. */
+export function cleanDrawings(data: unknown): Drawing[] {
+  return Array.isArray(data) ? data.flatMap((d) => { const r = DrawingSchema.safeParse(d); return r.success ? [r.data] : []; }).slice(0, MAX_DRAWINGS) : [];
+}
+
+/** The database key for a symbol: the same row for TCS and TCS.NS. */
+export const drawingsSymbol = (ticker: string) => baseSymbol(ticker);
 
 /** One list per symbol, the same in DEMO (TCS) and LIVE (TCS.NS). */
 export const drawingsKey = (ticker: string) => `swingt.drawings.${baseSymbol(ticker)}`;

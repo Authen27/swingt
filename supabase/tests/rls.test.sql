@@ -2,7 +2,7 @@
 -- Every table must have RLS enabled; anon may read market data only while sign-in is disabled;
 -- nobody but the service role may write quotes_live.
 begin;
-select plan(13);
+select plan(18);
 
 -- RLS is on for every table in public.
 select is(
@@ -44,6 +44,18 @@ select throws_ok($$ insert into public.swing_positions (ticker, market, setup, e
                    values ('X.NS', 'IN', 'test', current_date, 100, 1, 90, 90, 'closed') $$, '23514', null, 'a closed trade needs its exit');
 select throws_ok($$ insert into public.swing_positions (ticker, market, setup, entry_date, entry, qty, stop, initial_stop, side)
                    values ('X.NS', 'IN', 'test', current_date, 100, 1, 90, 90, 'CALL') $$, '23514', null, 'side is only LONG or SHORT');
+
+-- chart_drawings (0006): the owner's chart lines. Owner only.
+select ok((select relrowsecurity from pg_class where oid = 'public.chart_drawings'::regclass), 'chart_drawings has RLS');
+set local role anon;
+select throws_ok($$ select 1 from public.chart_drawings $$, '42501', null, 'anon cannot read chart lines');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"intruder@example.com"}', true);
+select is((select count(*)::int from public.chart_drawings), 0, 'a non-owner sees no chart lines');
+select throws_ok($$ insert into public.chart_drawings (symbol, drawings) values ('TCS', '[]') $$, '42501', null, 'a non-owner cannot save chart lines');
+reset role;
+select throws_ok($$ insert into public.chart_drawings (symbol, drawings) values ('TCS', '{}') $$, '23514', null, 'drawings must be a list');
 
 select * from finish();
 rollback;

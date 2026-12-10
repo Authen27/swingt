@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Bar as RBar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Bar } from "@/lib/model";
 import { dateShort, dateTick, num } from "@/lib/format";
-import { loadDrawings, saveDrawings, type Drawing } from "@/lib/drawings";
+import { loadDrawings, MAX_DRAWINGS, saveDrawings, type Drawing } from "@/lib/drawings";
+import { saveChartLines } from "@/app/stock/[ticker]/actions";
 import { DrawingLayer, DrawingList, DrawTools, TOOL_HINT, type Tool } from "./Drawings";
 
 function ema(v: number[], n: number) { const k = 2 / (n + 1); let p: number | null = null; return v.map((x, i) => { if (i < n - 1) return null; p = p === null ? v.slice(0, n).reduce((a, b) => a + b, 0) / n : x * k + p * (1 - k); return p; }); }
@@ -39,7 +40,12 @@ function Candle(props: any) {
 
 const RANGES = { "1M": 22, "3M": 63, "6M": 126, "1Y": 252, Max: 10000 } as const;
 
-export default function PriceChart({ bars, levels = [], ticker }: { bars: Bar[]; levels?: { y: number; label: string; color: string }[]; /** Symbol the owner's lines are saved under. */ ticker: string }) {
+export default function PriceChart({ bars, levels = [], ticker, account = null }: {
+  bars: Bar[]; levels?: { y: number; label: string; color: string }[];
+  /** Symbol the owner's lines are saved under. */ ticker: string;
+  /** LIVE and signed in: the lines saved in the owner's account. null: lines are kept in this browser. */
+  account?: { lines: Drawing[] } | null;
+}) {
   const [range, setRange] = useState<keyof typeof RANGES>("6M");
   const [kind, setKind] = useState<"candles" | "line">("candles");
   const [show, setShow] = useState({ e20: true, e50: true, s200: true, vol: true });
@@ -53,8 +59,30 @@ export default function PriceChart({ bars, levels = [], ticker }: { bars: Bar[];
   const [drawings, setDrawings] = useState<Drawing[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [tool, setTool] = useState<Tool>("none");
-  useEffect(() => { setDrawings(loadDrawings(ticker)); setLoaded(true); }, [ticker]);
-  useEffect(() => { if (loaded) saveDrawings(ticker, drawings); }, [ticker, drawings, loaded]);
+  const [save, setSave] = useState<{ state: "idle" | "saving" | "saved" | "error"; text?: string }>({ state: "idle" });
+  const [localOnly, setLocalOnly] = useState<Drawing[]>([]);
+  const dirty = useRef(false);
+  const inAccount = account != null;
+  useEffect(() => {
+    dirty.current = false;
+    if (inAccount) { setDrawings(account.lines); setLocalOnly(loadDrawings(ticker)); }
+    else setDrawings(loadDrawings(ticker));
+    setLoaded(true);
+  }, [ticker, inAccount]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Browser: save on every change. Account: save shortly after the last change (a drag sends many).
+  useEffect(() => {
+    if (!loaded || !dirty.current) return;
+    if (!inAccount) { saveDrawings(ticker, drawings); return; }
+    setSave({ state: "saving" });
+    const t = setTimeout(async () => {
+      const r = await saveChartLines(ticker, drawings);
+      setSave(r.ok ? { state: "saved" } : { state: "error", text: r.error });
+    }, 700);
+    return () => clearTimeout(t);
+  }, [ticker, drawings, loaded, inAccount]);
+  const change = (next: Drawing[]) => { dirty.current = true; setDrawings(next); };
+  /** Signed in: bring lines kept in this browser into the account, then forget the browser copy. */
+  const moveLocal = () => { change([...drawings, ...localOnly].slice(0, MAX_DRAWINGS)); saveDrawings(ticker, []); setLocalOnly([]); };
   useEffect(() => {
     if (tool === "none") return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setTool("none"); };
@@ -104,7 +132,7 @@ export default function PriceChart({ bars, levels = [], ticker }: { bars: Bar[];
             {show.e50 && <Line yAxisId="p" dataKey="e50" stroke="var(--chart-slow)" dot={false} strokeWidth={1.2} isAnimationActive={false} />}
             {show.s200 && <Line yAxisId="p" dataKey="s200" stroke="var(--chart-trend)" dot={false} strokeWidth={1.2} strokeDasharray="5 3" isAnimationActive={false} />}
             {levels.map((l) => <ReferenceLine key={l.label} yAxisId="p" y={l.y} stroke={l.color} strokeDasharray="4 4" label={{ value: l.label, position: "insideTopLeft", fontSize: 12, fill: l.color }} />)}
-            <DrawingLayer drawings={drawings} onChange={setDrawings} tool={tool} onToolDone={() => setTool("none")} days={days} start={all.length - data.length} count={data.length} />
+            <DrawingLayer drawings={drawings} onChange={change} tool={tool} onToolDone={() => setTool("none")} days={days} start={all.length - data.length} count={data.length} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -121,7 +149,13 @@ export default function PriceChart({ bars, levels = [], ticker }: { bars: Bar[];
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <DrawingList drawings={drawings} onChange={setDrawings} />
+      {inAccount && localOnly.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--line)] p-2 text-caption">
+          <span>{localOnly.length} line{localOnly.length > 1 ? "s" : ""} for this symbol {localOnly.length > 1 ? "are" : "is"} saved only in this browser.</span>
+          <button className="btn" onClick={moveLocal}>Move to my account</button>
+        </div>
+      )}
+      <DrawingList drawings={drawings} onChange={change} where={inAccount ? "account" : "browser"} save={save} />
     </div>
   );
 }

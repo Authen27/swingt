@@ -35,3 +35,15 @@ describe("drawings", () => {
     expect(nearestIndex(days, "2027-01-01")).toBe(3);
   });
 });
+
+describe("drawings in the account (12.3)", () => {
+  it("accepts a valid list and rejects more than 50 lines or a malformed one", async () => {
+    const { DrawingsSchema, cleanDrawings, drawingsSymbol } = await import("./drawings");
+    expect(DrawingsSchema.safeParse([h, v, t]).success).toBe(true);
+    expect(DrawingsSchema.safeParse(Array.from({ length: 51 }, (_, i) => ({ ...h, id: String(i) }))).success).toBe(false);
+    expect(DrawingsSchema.safeParse([{ ...h, p: -1 }]).success).toBe(false);
+    expect(cleanDrawings([h, { nope: 1 }, v])).toEqual([h, v]);
+    expect(cleanDrawings("x")).toEqual([]);
+    expect(drawingsSymbol("tcs.ns")).toBe("TCS");
+  });
+});

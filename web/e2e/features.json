@@ -39,7 +39,7 @@
     { "tag": "@watchcheck", "name": "Assistant watchlist check: moves against the home index and each name's usual range", "since": "0.6.0", "status": "live",
       "paths": ["lib/agent/watchlist.ts", "lib/agent/desk-provider.ts", "components/agent/Cards.tsx", "lib/repo.ts"] },
     { "tag": "@drawings", "name": "Chart drawings: horizontal, vertical and trend lines on a stock's chart, saved per symbol", "since": "0.8.0", "status": "live",
-      "paths": ["components/charts/Drawings.tsx", "components/charts/PriceChart.tsx", "lib/drawings.ts"] },
+      "paths": ["components/charts/Drawings.tsx", "components/charts/PriceChart.tsx", "lib/drawings.ts", "app/stock/[ticker]/actions.ts"] },
     { "tag": "@signin", "name": "Owner sign-in: email and passcode, one-time email code as fallback, set passcode on System", "since": "0.8.0", "status": "live",
       "paths": ["app/login/", "components/account/", "lib/passcode.ts"] },
     { "tag": "@guardrail", "name": "Guardrail copy: decision support only, no order placement, no internal field names", "since": "0.1.0", "status": "live",

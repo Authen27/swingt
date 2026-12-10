@@ -6,6 +6,7 @@ import type { Bar, Briefing, EquityPoint, IndexQuote, JobRun, Market, PaperPosit
 import { label, score } from "./scoring";
 import { openToPosition, rowToOpen, rowToTrade, type OpenTrade, type PositionRow } from "./journal";
 import { istToday } from "./dates";
+import { cleanDrawings, drawingsSymbol, type Drawing } from "./drawings";
 
 const CUR: Record<string, string> = { IN: "INR", US: "USD", UK: "GBP", JP: "JPY", CRYPTO: "USD", METALS: "USD" };
 const BENCH_NAME: Record<string, string> = { IN: "NIFTY 50", US: "S&P 500", UK: "FTSE 100", JP: "NIKKEI 225", CRYPTO: "Bitcoin", METALS: "Gold" };
@@ -147,4 +148,10 @@ export async function briefing(): Promise<Briefing | null> {
       note: r.stale ? "Data stale" : `${(r.chg_1d_pct ?? 0).toFixed(2)}% last session` })),
     sections: [{ title: "Setups", tone: "watch", lines: [trig.length ? `Triggered: ${trig.join(", ")}` : "No setups triggered at the last close."] }],
   };
+}
+
+/** The owner's chart lines for a symbol from their account (LIVE, signed in). Empty when none are saved. */
+export async function chartDrawings(ticker: string): Promise<Drawing[]> {
+  const { data } = await (await createClient()).from("chart_drawings").select("drawings").eq("symbol", drawingsSymbol(ticker)).maybeSingle();
+  return cleanDrawings(data?.drawings);
 }
