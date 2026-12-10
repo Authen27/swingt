@@ -310,6 +310,7 @@ def _news_loop(minutes: float, stop: threading.Event, log, any_hours: bool = Fal
         if any_hours or india_session_open():
             try:
                 jobs.main(["news"])
+                jobs.main(["news_measure"])
             except Exception as e:  # a failed fetch must not stop the price feeds
                 log(f"news: {type(e).__name__}")
         stop.wait(minutes * 60)

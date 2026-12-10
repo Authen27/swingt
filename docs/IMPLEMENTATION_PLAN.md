@@ -652,7 +652,12 @@ Design rules:
   - Fetchers: NSE and BSE announcements, SEC EDGAR, Finnhub company and market news, RSS. De-duplicated by URL hash.
   - Linker: ticker, company name and alias matching, then sector and industry peers from `instruments`, then the themes map (`worker/swingt/news_themes.yaml`).
   - Done when a dry run links real headlines to symbols, peers and themes, and pytest covers the linker.
-- [ ] **18.2 Measure the move.** For each linked symbol, the worker computes:
+- [x] **18.2 Measure the move** (PR #33).
+  - `worker/swingt/news_measure.py` and `jobs news_measure`, with migration `0008_news_impacts`.
+  - The base is the price mark when the bridge has one; otherwise the last close before publication, in which case a large move is labelled "around" the news, not "after" it, because its timing is unknown.
+  - "Before" uses the move beyond the index from the last close to the price mark.
+  - Frozen (`final`) once the 1- or 5-session close is in.
+  - Original spec: For each linked symbol, the worker computes:
   - the move since publication (now, after 1 session, after 5 sessions);
   - the move against the index, and how large it is for this stock (60-session typical move).
 

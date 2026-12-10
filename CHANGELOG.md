@@ -7,6 +7,12 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **The move after the news, measured** (worker, plan step 18.2, PR #33). A new `news_measure` job measures each stock linked to a news item:
+  - its move from the price at publication (the bridge's price mark, or else the last close before publication) to now, the next close and the fifth;
+  - the same for its index, and the excess move;
+  - that excess in units of the stock's usual move (the 60-session standard deviation, scaled by the sessions elapsed).
+
+  Labels: "Large move after the news" (at least 2 usual moves, timed from the price at publication), "Large move around the news" (the same, but timed from a daily close), "Moved before the news" and "Within its usual range". A horizon is frozen once its close is in. It runs after `news` in the daily runs and in the bridge. Migration `0008_news_impacts` (owner read, worker writes; deleted with its news item).
 - **News ingestion and linking** (worker, plan step 18.1, PR #32). A new `news` job fetches headlines and filings and links each one to the companies it names (by name, alias or symbol, plus the symbols the source attaches), their sectors, and themes from `worker/swingt/news_themes.yaml` (crude oil, rupee, rates, inflation, monsoon, metals, gold, defence, AI chips, budget and tax, China, US FDA). When a fresh live quote exists it also stamps each linked stock's price, and its index's, at publication. It runs in the daily 07:30 and 16:30 IST Actions runs, and every few minutes from the live bridge with `--news-every 5`. Sources switch on by key: Finnhub (`FINNHUB_API_KEY`) and SEC EDGAR (`SEC_USER_AGENT`). RSS and NSE/BSE announcements stay off until their terms are confirmed. Migration `0007_news` adds `news_items` and `news_price_marks` (owner read, worker writes, 60-day retention).
 - **Chart lines follow you across devices** (`@drawings`, plan step 12.3, PR #27). In LIVE, signed in, the lines you draw on a stock's chart are saved to your account (new `chart_drawings` table, owner only, migration `0006_chart_drawings`). The list under the chart says where your lines are kept and shows when they're saving. Lines kept in this browser can be moved to your account with one click. DEMO, and LIVE when signed out, keep lines in the browser as before.
 

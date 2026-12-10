@@ -297,6 +297,53 @@ def job_news(db, cfg, a, detail):
     detail.update(saved=len(saved), price_marks=len(marks))
 
 
+def _in(values) -> str:
+    """PostgREST in-list with quoted values (symbols contain ^, & and dots)."""
+    return "in.(" + ",".join('"' + str(v).replace('"', "") + '"' for v in values) + ")"
+
+
+def job_news_measure(db, cfg, a, detail):
+    """Measure how each stock linked to recent news moved, against its index and usual range (18.2)."""
+    from . import news_measure as nm
+    now = dt.datetime.now(dt.timezone.utc)
+    since = (now - dt.timedelta(days=9)).isoformat()
+    items = [r for r in db.select("news_items", {"select": "id,published_at,symbols", "published_at": f"gte.{since}"}) if r["symbols"]]
+    detail["items"] = len(items)
+    if not items:
+        return
+    ids = [r["id"] for r in items]
+    final = {(r["news_id"], r["symbol"], r["horizon"]) for r in
+             db.select("news_impacts", {"select": "news_id,symbol,horizon", "final": "eq.true", "news_id": _in(ids)})}
+    marks = {}
+    for m in db.select("news_price_marks", {"select": "news_id,symbol,ltp,index_symbol,index_ltp", "news_id": _in(ids)}):
+        marks.setdefault(m["news_id"], {})[m["symbol"]] = (m["ltp"], m["index_symbol"], m["index_ltp"])
+    inst = _instruments(db, None)
+    bench = {m: c["benchmark"] for m, c in cfg["markets"].items()}
+    market_of = dict(zip(inst["ticker"], inst["market"]))
+    index_of = {t: bench.get(m) for t, m in market_of.items()}
+    tickers = sorted({s for r in items for s in r["symbols"]} | {index_of[s] for r in items for s in r["symbols"] if index_of.get(s)})
+    px = pd.DataFrame(db.select("prices_daily", {"select": "ticker,d,close", "ticker": _in(tickers),
+                                                 "d": f"gte.{(now - dt.timedelta(days=140)).date()}", "order": "d"}))
+    closes = {}
+    if not px.empty:
+        px["d"] = pd.to_datetime(px["d"]).dt.date
+        closes = {t: g.set_index("d")["close"].astype(float) for t, g in px.groupby("ticker")}
+    live = {q["ticker"]: (q["ltp"], dt.datetime.fromisoformat(q["ts"])) for q in db.select("quotes_live", {"select": "ticker,ltp,ts"})}
+    rows = []
+    for r in items:
+        pub = dt.datetime.fromisoformat(r["published_at"])
+        for row in nm.measure(pub, r["symbols"], marks.get(r["id"], {}), closes, live, index_of, market_of, now):
+            if (r["id"], row["symbol"], row["horizon"]) not in final:
+                rows.append({"news_id": r["id"], **row, "measured_at": now.isoformat()})
+    detail.update(measured=len(rows), large=sum(1 for x in rows if x["label"].startswith("large")))
+    if a.dry_run:
+        for x in rows[:15]:
+            print(x)
+        return
+    if rows:
+        db.upsert("news_impacts", rows, "news_id,symbol,horizon")
+
+
 def job_prune(db, cfg, a, detail):
     if not a.dry_run:
         db.rpc("prune")
@@ -314,6 +361,7 @@ JOBS = {
     "compute": job_compute,
     "prune": job_prune,
     "news": job_news,
+    "news_measure": job_news_measure,
     "keepalive": job_keepalive,
 }
 
