@@ -243,6 +243,60 @@ def job_refresh_fundamentals(db, cfg, a, detail):
         db.upsert("fundamentals", rows, "ticker")
 
 
+def job_news(db, cfg, a, detail):
+    """Fetch news and filings, link them to stocks, sectors and themes, and stamp prices at publication (18.1).
+
+    Sources switch on by configuration and keys: Finnhub with FINNHUB_API_KEY, SEC EDGAR with SEC_USER_AGENT (the
+    SEC asks for a descriptive User-Agent), RSS feeds listed under news.rss once their terms are checked.
+    """
+    from . import news
+    ncfg = cfg.get("news") or {}
+    hours = int(ncfg.get("lookback_hours", 48))
+    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=hours)
+    inst = _instruments(db, None)
+    us = inst.loc[(inst["market"] == "US") & inst["asset_class"].isin(["equity", "etf"]), "ticker"].tolist()
+    items, used = [], []
+    if ncfg.get("finnhub", True) and os.environ.get("FINNHUB_API_KEY"):
+        items += news.fetch_finnhub(us, since.date(), os.environ["FINNHUB_API_KEY"]); used.append("finnhub")
+    if ncfg.get("sec", True) and os.environ.get("SEC_USER_AGENT"):
+        items += news.fetch_sec(us, since, os.environ["SEC_USER_AGENT"]); used.append("sec")
+    if ncfg.get("rss"):
+        items += news.fetch_rss(ncfg["rss"]); used.append("rss")
+    items = [i for i in items if i.published_at >= since]
+
+    themes = news.load_themes()
+    index = news.build_index(inst.to_dict("records"), themes)
+    seen = {r["url_hash"] for r in db.select("news_items", {"select": "url_hash", "published_at": f"gte.{since.isoformat()}"})} \
+        if not a.dry_run else set()
+    rows, keep = {}, []
+    for it in items:
+        ln = news.link(it.headline, it.summary, it.hints, index, themes)
+        if not (ln.symbols or ln.themes):
+            continue  # unlinked headlines are noise here
+        row = news.to_row(it, ln)
+        if row["url_hash"] in seen or row["url_hash"] in rows:
+            continue
+        rows[row["url_hash"]] = row
+        keep.append((it, ln))
+    detail.update(sources=",".join(used) or "none", fetched=len(items), linked=len(rows))
+    if a.dry_run:
+        for it, ln in keep[:15]:
+            print(f"{it.published_at:%d %b %H:%M} {it.source:<12} {it.headline[:80]!r} -> {ln.symbols} {ln.sectors} {ln.themes}")
+        return
+    if not rows:
+        return
+    saved = db.insert("news_items", list(rows.values()), returning=True)
+    bench = {m: c["benchmark"] for m, c in cfg["markets"].items()}
+    index_of = {r["ticker"]: bench.get(r["market"]) for r in inst.to_dict("records")}
+    quotes = {q["ticker"]: (q["ltp"], dt.datetime.fromisoformat(q["ts"])) for q in db.select("quotes_live", {"select": "ticker,ltp,ts"})}
+    marks = []
+    for r in saved:
+        marks += news.price_marks(r["id"], dt.datetime.fromisoformat(r["published_at"]), r["symbols"], quotes, index_of)
+    if marks:
+        db.upsert("news_price_marks", marks, "news_id,symbol")
+    detail.update(saved=len(saved), price_marks=len(marks))
+
+
 def job_prune(db, cfg, a, detail):
     if not a.dry_run:
         db.rpc("prune")
@@ -259,6 +313,7 @@ JOBS = {
     "refresh_fundamentals": job_refresh_fundamentals,
     "compute": job_compute,
     "prune": job_prune,
+    "news": job_news,
     "keepalive": job_keepalive,
 }
 

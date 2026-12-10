@@ -303,6 +303,18 @@ def pick_tickers(universe: pd.DataFrame, feeds: list[str], explicit: list[str] |
     return out
 
 
+def _news_loop(minutes: float, stop: threading.Event, log, any_hours: bool = False) -> None:
+    """Run the news job on a timer while the market is open, so prices are stamped near publication (18.1)."""
+    from . import jobs
+    while not stop.is_set():
+        if any_hours or india_session_open():
+            try:
+                jobs.main(["news"])
+            except Exception as e:  # a failed fetch must not stop the price feeds
+                log(f"news: {type(e).__name__}")
+        stop.wait(minutes * 60)
+
+
 def run(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="swingt.live", description="Live price bridge -> quotes_live")
     ap.add_argument("--feeds", default="upstox,finnhub,binance")
@@ -313,6 +325,8 @@ def run(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="print rows instead of writing")
     ap.add_argument("--max-ticks", type=int, default=0, help="stop after this many written rows (0 = run until Ctrl+C)")
     ap.add_argument("--any-hours", action="store_true", help="poll Upstox outside NSE hours (to check the token)")
+    ap.add_argument("--news-every", type=float, default=0,
+                    help="also fetch and link news every N minutes in market hours (plan 18.1; 0 = off)")
     ap.add_argument("--env-file", default=os.path.join(os.path.dirname(__file__), "..", ".env"),
                     help="KEY=VALUE file loaded first; shell values win (default: worker/.env)")
     a = ap.parse_args(argv)
@@ -347,6 +361,8 @@ def run(argv=None) -> int:
                                 daemon=True, name=f) for f in feeds]
     for th in threads:
         th.start()
+    if a.news_every > 0 and not a.dry_run:
+        threading.Thread(target=_news_loop, args=(a.news_every, stop, log, a.any_hours), daemon=True, name="news").start()
 
     throttle, written = Throttle(a.min_interval, a.heartbeat), 0
     # The session shows as one job_runs row on the System page; a crash marks it failed.

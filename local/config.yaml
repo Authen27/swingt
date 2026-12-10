@@ -139,3 +139,9 @@ policy:
     lrs_limit_usd: 250000
     tcs_free_threshold_inr: 1000000
     us_estate_threshold_usd: 60000
+
+news:                            # plan step 18.1: worker/swingt/news.py
+  lookback_hours: 48             # how far back each run looks; duplicates are skipped by URL
+  finnhub: true                  # needs FINNHUB_API_KEY
+  sec: true                      # needs SEC_USER_AGENT, e.g. "swingT personal research <your contact>"
+  rss: {}                        # name: https URL; add a feed only after checking its terms allow automated reading
