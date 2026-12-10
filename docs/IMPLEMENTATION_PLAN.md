@@ -517,9 +517,22 @@ Owner decisions (2026-12-09):
   - Not yet: saving in the database so lines follow the owner across devices. It needs the app's first database-write path, which the Journal's open-trade fix needs too, so both are planned together (12.2).
   - Tests: vitest for `lib/drawings.ts`; e2e `@drawings` places, notes, reloads, drags and deletes lines, draws vertical and trend lines, and keeps lines per symbol.
 
-- [ ] **12.2 Log open trades and keep the owner's data in the database** (found 2026-12-09).
-  - Seen: the Journal's Add silently does nothing without an exit price, so an open trade can't be logged. Logged trades and chart lines live in one browser only. Nothing tracks open positions, though PRD R26–R27 ask for it and `swing_positions` (owner-write RLS) exists unused.
-  - Waiting on the owner's choice: store in the database (recommended) or a browser-only quick fix.
+- [x] **12.2a Passcode sign-in** (owner request 2026-12-10, PR #22).
+  - Why: production runs with `AUTH_DISABLED=1`, so nothing can be saved to the owner's database rows (RLS needs a signed-in owner). The owner asked for a passcode instead of an email code each time.
+  - Build:
+    - `/login` asks for email and passcode (Supabase email-and-password sign-in, sign-ups still off), with "Email me a one-time code instead" as the fallback.
+    - The System page shows sign-in status, **Set passcode** (8 to 72 characters, entered twice) and **Sign out**.
+    - The passcode goes straight to Supabase Auth; swingT never stores or logs it.
+    - Error messages never say whether the email or the passcode was wrong.
+  - Owner steps after merge:
+    1. Sign in once with the email code.
+    2. Set a passcode on System.
+    3. Remove `AUTH_DISABLED` in Vercel and redeploy, which restores the owner gate (guardrail 3).
+  - Tests: vitest for the passcode rules and messages; e2e `@signin` for the forms and the signed-out state. The sign-in itself is checked by hand on production.
+
+- [ ] **12.2b Log open trades and keep them in the database** (found 2026-12-09; migration 0005 approved 2026-12-10).
+  - Seen: the Journal's Add silently does nothing without an exit price, so an open trade can't be logged. Logged trades live in one browser only. Nothing tracks open positions, though PRD R26–R27 ask for it and `swing_positions` (owner-write RLS) exists unused.
+  - Build: migration `0005` makes `target` optional and adds side, notes, tags and `created_at`. Server Actions (zod, owner-checked) log, close and delete trades in LIVE; DEMO keeps browser storage. The Journal shows open and closed trades, and Portfolio shows open positions in LIVE.
 
 ## Roadmap Phases 13–16 — ideas from the TradeOS, LSEG and earnings-research plugins (approved 2026-12-09)
 

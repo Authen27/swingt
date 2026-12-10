@@ -7,6 +7,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **Passcode sign-in** (`@signin`, owner request, plan step 12.2a, PR #22). `/login` takes your email and passcode, with a one-time email code as the fallback. The System page shows whether you're signed in, lets you **Set passcode** (8 to 72 characters) and **Sign out**. The passcode is handled by Supabase Auth only; swingT never stores or logs it. Sign-in errors never say whether the email or the passcode was wrong.
 - **Chart drawings** (`@drawings`, owner request, plan step 12.1, PR #19). On a stock's price chart you can draw horizontal lines (support, resistance), vertical lines (an event date) and trend lines between two clicked points. Lines can be dragged into place, or set exactly in a list under the chart, which also takes a note and a colour. They're saved per symbol in this browser.
 
 ### Changed
