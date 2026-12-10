@@ -83,6 +83,25 @@ test.describe("app shell", { tag: "@shell" }, () => {
     await expect(feedback).toHaveCount(0);
   });
 
+  // Regression (PR #30): DEMO→LIVE waited 1.5 s with the switch unchanged (audit I3).
+  test.describe("data switch", () => {
+    // LIVE opens the live-price connection; the e2e lane has no Supabase, so that one connection error is expected here.
+    // One pattern: Playwright reads a two-item array option as [value, options].
+    test.use({ allowConsole: [/WebSocket connection to 'wss:\/\/example\.supabase\.co|Failed to load resource: net::ERR_NAME_NOT_RESOLVED/] });
+  test("the data switch flips at once and says it is switching", async ({ page }) => {
+    await open(page, "/overview", "Overview");
+    await page.route((url) => url.pathname === "/overview", async (route) => {
+      if (route.request().headers()["rsc"]) await new Promise((r) => setTimeout(r, 1500)); // a slow server, not a test wait
+      await route.continue();
+    });
+    const live = page.getByRole("button", { name: "LIVE", exact: true });
+    await live.click();
+    await expect(live).toHaveAttribute("aria-pressed", "true", { timeout: 300 });
+    await expect(page.getByRole("status").filter({ hasText: "Switching to LIVE…" })).toBeVisible({ timeout: 300 });
+    // The lane runs DEMO only: it has no database to render LIVE with, so it stops at the immediate response.
+  });
+  });
+
   test("Ctrl+J toggles the agent panel", { tag: "@agent" }, async ({ page }) => {
     await open(page, "/overview", "Overview");
     await page.keyboard.press("Control+j");

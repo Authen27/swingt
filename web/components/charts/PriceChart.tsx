@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bar as RBar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Bar } from "@/lib/model";
 import { dateShort, dateTick, num } from "@/lib/format";
-import { loadDrawings, MAX_DRAWINGS, saveDrawings, type Drawing } from "@/lib/drawings";
+import { KIND_NAME, loadDrawings, MAX_DRAWINGS, saveDrawings, type Drawing } from "@/lib/drawings";
 import { saveChartLines } from "@/app/stock/[ticker]/actions";
+import { toast } from "@/lib/toast";
 import { DrawingLayer, DrawingList, DrawTools, TOOL_HINT, type Tool } from "./Drawings";
 
 function ema(v: number[], n: number) { const k = 2 / (n + 1); let p: number | null = null; return v.map((x, i) => { if (i < n - 1) return null; p = p === null ? v.slice(0, n).reduce((a, b) => a + b, 0) / n : x * k + p * (1 - k); return p; }); }
@@ -81,6 +82,15 @@ export default function PriceChart({ bars, levels = [], ticker, account = null }
     return () => clearTimeout(t);
   }, [ticker, drawings, loaded, inAccount]);
   const change = (next: Drawing[]) => { dirty.current = true; setDrawings(next); };
+  /** Delete a line at once; Undo puts it back (audit I8). */
+  const removeLine = (d: Drawing) => {
+    dirty.current = true;
+    setDrawings((cur) => cur.filter((x) => x.id !== d.id));
+    toast({ text: `Deleted ${KIND_NAME[d.kind].toLowerCase()}${d.note ? ` ${d.note}` : ""}`, action: { label: "Undo", run: () => {
+      dirty.current = true;
+      setDrawings((cur) => (cur.some((x) => x.id === d.id) ? cur : [...cur, d]));
+    } } });
+  };
   /** Signed in: bring lines kept in this browser into the account, then forget the browser copy. */
   const moveLocal = () => { change([...drawings, ...localOnly].slice(0, MAX_DRAWINGS)); saveDrawings(ticker, []); setLocalOnly([]); };
   useEffect(() => {
@@ -155,7 +165,7 @@ export default function PriceChart({ bars, levels = [], ticker, account = null }
           <button className="btn" onClick={moveLocal}>Move to my account</button>
         </div>
       )}
-      <DrawingList drawings={drawings} onChange={change} where={inAccount ? "account" : "browser"} save={save} />
+      <DrawingList drawings={drawings} onChange={change} onDelete={removeLine} where={inAccount ? "account" : "browser"} save={save} />
     </div>
   );
 }

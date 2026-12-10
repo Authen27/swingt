@@ -140,3 +140,11 @@ body {
 @keyframes page-progress { 0% { transform: scaleX(0); opacity: 1 } 70% { transform: scaleX(.85); opacity: 1 } 100% { transform: scaleX(1); opacity: 0 } }
 @keyframes sk-pulse { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+
+/* Notices and new rows (interaction audit I3, I9): a short rise-in and a fading highlight, both off under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .toast-in { animation: toast-in 200ms cubic-bezier(.2,0,0,1); }
+  .row-new td { animation: row-new 1.2s ease-out; }
+}
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes row-new { from { background: var(--accent-soft) } to { background: transparent } }

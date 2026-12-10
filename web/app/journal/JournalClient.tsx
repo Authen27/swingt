@@ -16,6 +16,7 @@ import { stockHref } from "@/lib/links";
 import { baseSymbol } from "@/lib/symbols";
 import { outcome, tradeProblem, type OpenTrade, type TradeInput } from "@/lib/journal";
 import { closeTrade, deleteTrade, logTrade } from "./actions";
+import { toast } from "@/lib/toast";
 
 const NOTES = "swingt.journalNotes";
 const MINE = "swingt.myTrades";
@@ -48,6 +49,10 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
   const [mineOpen, setMineOpen] = useState<OpenTrade[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Rows deleted but still undoable (database trades; browser trades are restored directly) and the just-saved symbol.
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  const [fresh, setFresh] = useState<string | null>(null);
+  useEffect(() => { if (!fresh) return; const t = setTimeout(() => setFresh(null), 1500); return () => clearTimeout(t); }, [fresh]);
   const [closing, setClosing] = useState<{ id: string; exit: string; date: string; reason: string; err: string | null } | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   // IST date strings so the UTC server and the IST browser render the same calendar (see lib/dates.ts).
@@ -79,14 +84,14 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
 
   // In LIVE with sign-in, trades still in this browser are offered for moving to the account instead of mixed in.
   const local = !(live && canSave);
-  const trades = useMemo(() => [...(local ? mine : []), ...seed].sort((a, b) => b.date.localeCompare(a.date)), [mine, seed, local]);
+  const trades = useMemo(() => [...(local ? mine : []), ...seed].filter((t) => !hidden.has(t.id)).sort((a, b) => b.date.localeCompare(a.date)), [mine, seed, local, hidden]);
   const price = (t: string): number | null => lastPrices[t] ?? Object.entries(lastPrices).find(([k]) => baseSymbol(k) === baseSymbol(t))?.[1] ?? null;
   const open: OpenTrade[] = useMemo(() => (local ? mineOpen.map((t): OpenTrade => {
     const ltp = price(t.ticker);
     const o = ltp == null ? null : outcome({ side: t.side, entry: t.entry, at: ltp, qty: t.qty, stop: t.stop });
     const toStopPct = ltp == null ? null : ((t.side === "LONG" ? ltp - t.stop : t.stop - ltp) / ltp) * 100;
     return { ...t, ltp, pnl: o?.pnl ?? null, pnlPct: o?.pnlPct ?? null, toStopPct };
-  }) : []).concat(live ? serverOpen : []), [mineOpen, serverOpen, local, live]); // eslint-disable-line react-hooks/exhaustive-deps
+  }) : []).concat(live ? serverOpen : []).filter((t) => !hidden.has(t.id)), [mineOpen, serverOpen, local, live, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
   const toMove = live && canSave ? mine.length + mineOpen.length : 0;
   const strategies = ["All strategies", ...new Set(trades.map((t) => t.strategy))];
   const tags = ["All tags", ...new Set(trades.flatMap((t) => t.tags))];
@@ -132,6 +137,9 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
       if (!r.ok) { setErr(r.error); return; }
       router.refresh();
     } else keepLocally(input);
+    const shownTicker = input.ticker.toUpperCase();
+    setFresh(shownTicker);
+    toast({ text: `Saved ${shownTicker} · ${input.exitPrice != null ? "closed" : "open"}`, tone: "ok", ms: 3000 });
     setAdding(false); setForm(blank());
   };
 
@@ -154,18 +162,38 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
         stop: t.stop, target: t.target, exitPrice: exit, exitDate: closing.date, notes: [t.notes, closing.reason].filter(Boolean).join(" · ").slice(0, 500), tags: t.tags });
     }
     setClosing(null);
+    // The ending of the trade's story: its result in plain numbers, no praise or blame (audit I9, guardrail 10).
+    const o = outcome({ side: t.side, entry: t.entry, at: exit, qty: t.qty, stop: t.stop });
+    toast({ text: `Closed ${t.ticker} · ${o.r > 0 ? "+" : ""}${num(o.r, 2)}R · ${o.pnl > 0 ? "+" : ""}${money(o.pnl, t.currency, 0)}`, tone: "ok", ms: 6000 });
+    setFresh(t.ticker);
   };
 
-  const remove = async (id: string, ticker: string) => {
-    if (!window.confirm(`Delete the ${ticker} trade? This can't be undone.`)) return;
+  /** Delete at once with a 5-second Undo, never a blocking dialog (audit I8). */
+  const remove = (id: string, ticker: string) => {
     if (id.startsWith("S")) {
-      const r = await deleteTrade(Number(id.slice(1)));
-      if (!r.ok) { setErr(r.error); return; }
-      router.refresh();
-    } else {
-      const no = mineOpen.filter((x) => x.id !== id); setMineOpen(no); save(MINE_OPEN, no);
-      const nc = mine.filter((x) => x.id !== id); setMine(nc); save(MINE, nc);
+      // Database trade: hide it now, delete it when the notice expires unless Undo is pressed.
+      setHidden((h) => new Set(h).add(id));
+      toast({
+        text: `Deleted ${ticker}`, action: { label: "Undo", run: () => setHidden((h) => { const n = new Set(h); n.delete(id); return n; }) },
+        onExpire: async () => {
+          const r = await deleteTrade(Number(id.slice(1)));
+          if (!r.ok) { setHidden((h) => { const n = new Set(h); n.delete(id); return n; }); toast({ text: r.error, tone: "error" }); return; }
+          router.refresh();
+        },
+      });
+      return;
     }
+    // Browser trade: remove it now and put it back on Undo.
+    const wasOpen = mineOpen.find((x) => x.id === id), wasClosed = mine.find((x) => x.id === id);
+    const no = mineOpen.filter((x) => x.id !== id); setMineOpen(no); save(MINE_OPEN, no);
+    const nc = mine.filter((x) => x.id !== id); setMine(nc); save(MINE, nc);
+    toast({
+      text: `Deleted ${ticker}`,
+      action: { label: "Undo", run: () => {
+        if (wasOpen) setMineOpen((cur) => { const n = cur.some((x) => x.id === id) ? cur : [wasOpen, ...cur]; save(MINE_OPEN, n); return n; });
+        if (wasClosed) setMine((cur) => { const n = cur.some((x) => x.id === id) ? cur : [wasClosed, ...cur]; save(MINE, n); return n; });
+      } },
+    });
   };
 
   /** LIVE, signed in: move trades kept in this browser to the account, then forget the browser copies. */
@@ -278,7 +306,7 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
               <tbody>
                 {open.map((t) => (
                   <Fragment key={t.id}>
-                    <tr>
+                    <tr className={fresh && t.ticker.toUpperCase().startsWith(fresh) ? "row-new" : undefined}>
                       <td><Link href={stockHref(t.ticker, "journal")} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link><div className="text-caption text-[var(--muted)]">{t.strategy}</div></td>
                       <td className="l">{t.side === "LONG" ? "Long" : "Short"}</td>
                       <td className="num text-[var(--muted)]"><time dateTime={t.entryDate}>{dateShort(t.entryDate)}</time></td>
@@ -303,7 +331,7 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
                               <input id="close-date" type="date" value={closing.date} onChange={(e) => setClosing({ ...closing, date: e.target.value, err: null })} className="input" /></span>
                             <span className="flex flex-col gap-0.5"><label htmlFor="close-reason" className="text-[var(--muted)]">Reason (optional)</label>
                               <input id="close-reason" value={closing.reason} maxLength={120} placeholder="e.g. Stop hit" onChange={(e) => setClosing({ ...closing, reason: e.target.value })} className="input w-48" /></span>
-                            <button className="btn btn-primary" disabled={busy} onClick={saveClose}>Save close</button>
+                            <button className="btn btn-primary" disabled={busy} onClick={saveClose}>{busy ? "Saving…" : "Save close"}</button>
                             <button className="btn" onClick={() => setClosing(null)}>Cancel</button>
                             {closing.err && <p role="alert" className="down">{closing.err}</p>}
                           </div>
@@ -339,7 +367,7 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
               <label className="text-caption"><span className="text-[var(--muted)]">Side</span>
                 <select value={form.side} onChange={(e) => setForm({ ...form, side: e.target.value as Form["side"] })} className="input mt-0.5 w-full">
                   <option value="LONG">Long</option><option value="SHORT">Short</option></select></label>
-              <div className="flex items-end"><button className="btn btn-primary w-full" disabled={busy} onClick={addTrade}>Save trade</button></div>
+              <div className="flex items-end"><button className="btn btn-primary w-full" disabled={busy} onClick={addTrade}>{busy ? "Saving…" : "Save trade"}</button></div>
             </div>
             <p className="mt-2 text-caption text-[var(--muted)]">Leave the exit empty for a trade that&apos;s still open; close it later from Open trades. swingT records trades you placed with your broker; it never places them.</p>
             {err && <p role="alert" className="mt-1 text-caption down">{err}</p>}
@@ -352,7 +380,7 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
               <thead><tr><th>Date</th><th className="l">Symbol</th><th className="l">Strategy</th><th>Entry</th><th>Exit</th><th>Qty</th><th>P&L</th><th>P&L %</th><th><span title={term("r").title} className={term("r").className}>R-multiple</span></th><th><span title={term("held").title} className={term("held").className}>Held</span></th><th className="l">Tags</th><th /></tr></thead>
               <tbody>
                 {shown.map((t) => (
-                  <tr key={t.id} onClick={() => setDay(t.date)} className="cursor-pointer">
+                  <tr key={t.id} onClick={() => setDay(t.date)} className={`cursor-pointer ${fresh && t.ticker.toUpperCase().startsWith(fresh) ? "row-new" : ""}`}>
                     <td className="num text-[var(--muted)]"><time dateTime={t.date}>{dateShort(t.date)}</time></td>
                     <td className="l"><Link href={stockHref(t.ticker, "journal")} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link></td>
                     <td className="l text-[var(--muted)]">{t.strategy}</td><td className="num">{money(t.entry, t.currency)}</td><td className="num">{money(t.exit, t.currency)}</td><td className="num">{num(t.qty, 0)}</td>

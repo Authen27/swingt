@@ -614,7 +614,7 @@ The main cause: pages render at `iad1` (Washington, D.C.) while requests enter a
   - `app/error.tsx` has Try again and Open overview.
   - Reduced motion stops the skeleton pulse, the progress bar and the dot.
   - Follow-up: React hydration error #418 was seen once on `/system` in a full e2e run on this branch. It wasn't reproduced in 208 repeat runs. Find the cause if it recurs (CLAUDE.md: a flaky test is a bug).
-- [ ] **17.3 Pending and success states for server actions, Undo instead of confirm** (I3, I8, I9): `useTransition`, optimistic switches, "Saving…" / "Saved", a 5 s Undo toast, highlighting a new trade row, and the R result when a trade is closed.
+- [x] **17.3 Pending and success states for server actions, Undo instead of confirm** (PR #30) (I3, I8, I9): `useTransition`, optimistic switches, "Saving…" / "Saved", a 5 s Undo toast, highlighting a new trade row, and the R result when a trade is closed.
 - [ ] **17.4 Motion tokens, button states and reduced motion** (I6, I10, I11): `:active`, `:disabled` and `:focus-visible` styles; token durations; the agent panel slide and step fade.
 - [ ] **17.5 Price tick flash** (I7): up or down tint fading over 600 ms, respecting the palette and reduced motion.
 - [ ] **17.6 Chart line hover, selection, undo, and keyboard shortcuts** (I12, I13).

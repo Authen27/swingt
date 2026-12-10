@@ -11,6 +11,7 @@ import { PageContext } from "@/components/shell/ShellContext";
 import { findBySymbol, sameSymbol } from "@/lib/symbols";
 import { readWatch, writeWatch } from "./WatchButton";
 import { stockHref } from "@/lib/links";
+import { toast } from "@/lib/toast";
 
 export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
   const [list, setList] = useState<string[]>([]);
@@ -55,7 +56,15 @@ export default function WatchlistClient({ rows }: { rows: StockRow[] }) {
                   <td className="num"><LiveChange ticker={r.ticker} price={r.price} chgPct={r.chgPct} /></td><td className={`num ${tone(r.ret1m)}`}>{pct(r.ret1m)}</td>
                   <td className="num">{num(r.rsi, 0)}</td><td><ScoreBar v={r.score} /></td><td><SignalBadge s={r.signal} /></td>
                   <td><div className="flex justify-end gap-1"><AskButton compact prompt={`Analyze ${r.ticker}`} />
-                    <button className="min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Remove ${r.ticker}`} onClick={() => writeWatch(list.filter((t) => !sameSymbol(t, r.ticker)))}>✕</button></div></td>
+                    <button className="min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Remove ${r.ticker}`} onClick={() => {
+                      // Remove at once; Undo puts the symbol back where it was (audit I8).
+                      const at = list.findIndex((t) => sameSymbol(t, r.ticker)), saved = list[at];
+                      writeWatch(list.filter((t) => !sameSymbol(t, r.ticker)));
+                      toast({ text: `Removed ${r.ticker}`, action: { label: "Undo", run: () => {
+                        const cur = readWatch();
+                        if (saved && !cur.some((t) => sameSymbol(t, saved))) writeWatch([...cur.slice(0, at), saved, ...cur.slice(at)]);
+                      } } });
+                    }}>✕</button></div></td>
                 </tr>
               ))}
             </tbody>

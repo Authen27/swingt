@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Icon from "./Icon";
 import { useShell } from "./ShellContext";
 import AgentPanel from "@/components/agent/AgentPanel";
@@ -10,6 +10,7 @@ import { FeedStatus } from "@/components/live/LiveQuotes";
 
 import { MOBILE_TABS, MORE, NAV } from "./nav";
 import PaletteToggle from "./PaletteToggle";
+import Toaster from "./Toaster";
 
 function marketState(tz: string, open: [number, number], close: [number, number]) {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
@@ -42,15 +43,28 @@ function Clock() {
 function ModeToggle() {
   const { mode } = useShell();
   const router = useRouter();
-  const set = (m: string) => { document.cookie = `swingt_mode=${m}; path=/; max-age=31536000; samesite=lax`; router.refresh(); };
+  // The switch flips at once and says it's switching while the server sends the other data (interaction audit I3).
+  const [want, setWant] = useState<"demo" | "live" | null>(null);
+  const [switching, startSwitch] = useTransition();
+  useEffect(() => { if (!switching) setWant(null); }, [switching, mode]);
+  const shown = want ?? mode;
+  const set = (m: "demo" | "live") => {
+    if (m === shown) return;
+    document.cookie = `swingt_mode=${m}; path=/; max-age=31536000; samesite=lax`;
+    setWant(m);
+    startSwitch(() => router.refresh());
+  };
   return (
+    <div className="flex items-center gap-2">
+    {switching && want && <span role="status" className="hidden text-caption text-[var(--muted)] sm:inline">Switching to {want === "demo" ? "DEMO" : "LIVE"}…</span>}
     <div className="flex overflow-hidden rounded-md border border-[var(--line)] text-caption font-semibold" role="group" aria-label="Data source">
       {(["demo", "live"] as const).map((m) => (
-        <button key={m} onClick={() => set(m)} aria-pressed={mode === m}
-          className={`px-2 py-1 ${mode === m ? (m === "demo" ? "bg-[var(--warn-soft)] text-[var(--warn)]" : "bg-[var(--up-soft)] text-[var(--up)]") : "text-[var(--muted)] hover:bg-[var(--chip)]"}`}>
+        <button key={m} onClick={() => set(m)} aria-pressed={shown === m}
+          className={`px-2 py-1 transition-colors duration-150 ${shown === m ? (m === "demo" ? "bg-[var(--warn-soft)] text-[var(--warn)]" : "bg-[var(--up-soft)] text-[var(--up)]") : "text-[var(--muted)] hover:bg-[var(--chip)]"}`}>
           {m === "demo" ? "DEMO" : "LIVE"}
         </button>
       ))}
+    </div>
     </div>
   );
 }
@@ -174,6 +188,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
+      <Toaster />
       <nav aria-label="Pages" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[var(--line)] bg-[var(--panel)] md:hidden">
         {[...NAV.flatMap((g) => g.items).filter((i) => MOBILE_TABS.includes(i.href)), MORE].map((i) => {
           // More is the current tab on /more and on any page the bar has no tab for.
