@@ -10,6 +10,8 @@ import { PageContext } from "@/components/shell/ShellContext";
 import WatchButton from "@/app/watchlist/WatchButton";
 import { LiveChange, LivePrice } from "@/components/live/LiveQuotes";
 import { backTo } from "@/lib/links";
+import { getMode } from "@/lib/mode";
+import { getOwner } from "@/lib/supabase/server";
 
 function Row({ k, v, cls = "" }: { k: string; v: React.ReactNode; cls?: string }) {
   return <div className="flex justify-between border-b border-[var(--line)] py-1.5 text-body-sm last:border-0"><span className="text-[var(--muted)]">{k}</span><span className={`num ${cls}`}>{v}</span></div>;
@@ -24,6 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function StockPage({ params, searchParams }: Props) {
   const ticker = decodeURIComponent((await params).ticker);
   const back = backTo((await searchParams).from);
+  // LIVE and signed in: chart lines come from (and save to) the owner's account; otherwise the browser keeps them.
+  const account = (await getMode()) === "live" && (await getOwner()) ? { lines: await repo.chartDrawings(ticker) } : null;
   const [{ row: s, bars, summary }, sigs] = await Promise.all([repo.stockDetail(ticker), repo.signals()]);
   if (!s) notFound();
   const mine = sigs.filter((x) => x.ticker === ticker);
@@ -69,7 +73,7 @@ export default async function StockPage({ params, searchParams }: Props) {
       </section>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-4">
-        <Panel className="xl:col-span-3"><PriceChart bars={bars} levels={levels} ticker={s.ticker} /></Panel>
+        <Panel className="xl:col-span-3"><PriceChart bars={bars} levels={levels} ticker={s.ticker} account={account} /></Panel>
         <Panel title="Checklist">
           <ul className="space-y-1.5 text-body-sm">
             {checks.map(([k, ok]) => (

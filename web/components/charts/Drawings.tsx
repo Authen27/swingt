@@ -173,7 +173,11 @@ export const TOOL_HINT: Record<Tool, string> = {
 };
 
 /** The owner's lines as an editable list: exact values, a note, a colour, delete. */
-export function DrawingList({ drawings, onChange }: { drawings: Drawing[]; onChange: (next: Drawing[]) => void }) {
+export function DrawingList({ drawings, onChange, where = "browser", save }: {
+  drawings: Drawing[]; onChange: (next: Drawing[]) => void;
+  /** Where the lines are kept, shown so the owner knows whether they follow to other devices. */
+  where?: "browser" | "account"; save?: { state: "idle" | "saving" | "saved" | "error"; text?: string };
+}) {
   const set = (d: Drawing) => onChange(drawings.map((x) => (x.id === d.id ? d : x)));
   const numIn = (id: string, label: string, v: number, on: (n: number) => void) => (
     <span className="flex items-center gap-1">
@@ -191,7 +195,10 @@ export function DrawingList({ drawings, onChange }: { drawings: Drawing[]; onCha
     <div className="mt-3 border-t border-[var(--line)] pt-2 text-caption">
       <div className="mb-1 flex items-center justify-between">
         <span className="font-medium">Your lines</span>
-        <span className="text-[var(--muted)]">Saved in this browser, for this symbol</span>
+        {save?.state === "error" ? <span role="alert" className="down">{save.text}</span>
+          : <span className="text-[var(--muted)]" aria-live="polite">{where === "account"
+            ? (save?.state === "saving" ? "Saving to your account…" : "Saved to your account, for this symbol")
+            : "Saved in this browser, for this symbol"}</span>}
       </div>
       <ul aria-label="Your lines" className="space-y-1.5">
         {drawings.map((d) => (
