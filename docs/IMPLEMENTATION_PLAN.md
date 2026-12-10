@@ -594,6 +594,26 @@ Order: finish Phase 11, then 12.2 (open trades in `swing_positions`), then 12.3.
 
 Budget: the new jobs add about 2 to 4 minutes a day of Actions time. Each new table gets retention in `public.prune`.
 
+## Phase 17 — Interaction and motion (from the audit of 2026-12-10; one PR per step)
+
+Source: the interaction and motion audit (private artifact "swingT interaction and motion audit"). It measured production:
+- on-page controls: 2–15 ms;
+- page changes: 0.31–0.47 s, with no feedback;
+- LIVE pages: 1.0–1.4 s;
+- DEMO→LIVE: 1.5 s, with no feedback.
+
+The main cause: pages render at `iad1` (Washington, D.C.) while requests enter at `bom1` and Supabase is in `ap-south-1` (both Mumbai). The audit has 13 findings (I1–I13) and proposes motion tokens: 100/150/200/300 ms, `cubic-bezier(.2,0,0,1)`, off under reduced motion.
+
+- [x] **17.1 Render in Mumbai and keep visited pages for 30 s** (I1, I4; PR #28).
+  - `web/vercel.json` sets `regions: ["bom1"]` (Hobby allows one function region).
+  - `next.config.ts` sets `experimental.staleTimes.dynamic: 30`. Writes already call `router.refresh()` or `revalidatePath`, and sign-in now refreshes too, so nothing stale shows after a change.
+  - Done when: `x-vercel-id` reads `bom1::bom1`; first byte under 0.25 s in DEMO; LIVE pages roughly halve; revisits within 30 s make no request.
+- [ ] **17.2 Feedback within 100 ms on every page change** (I2, I5): a `loading.tsx` skeleton per page, the clicked nav item active on pointer-down, a top progress bar after 150 ms, and `app/error.tsx`.
+- [ ] **17.3 Pending and success states for server actions, Undo instead of confirm** (I3, I8, I9): `useTransition`, optimistic switches, "Saving…" / "Saved", a 5 s Undo toast, highlighting a new trade row, and the R result when a trade is closed.
+- [ ] **17.4 Motion tokens, button states and reduced motion** (I6, I10, I11): `:active`, `:disabled` and `:focus-visible` styles; token durations; the agent panel slide and step fade.
+- [ ] **17.5 Price tick flash** (I7): up or down tint fading over 600 ms, respecting the palette and reduced motion.
+- [ ] **17.6 Chart line hover, selection, undo, and keyboard shortcuts** (I12, I13).
+
 ## Effort and order of risk
 
 | Phase | Sessions | Biggest risk | Kill-switch |
