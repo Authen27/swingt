@@ -1,6 +1,6 @@
 "use client";
 
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { EquityPoint } from "@/lib/model";
 import { big, dateShort, dateTick, num } from "@/lib/format";
 
@@ -67,12 +67,18 @@ export function BarsH({ data, height = 220, suffix = "%" }: { data: { name: stri
   return (
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }}>
+        <BarChart data={data} layout="vertical" margin={{ top: 0, right: 56, left: 0, bottom: 0 }}>
           <XAxis type="number" hide />
           <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
           <Tooltip contentStyle={TT} formatter={(v) => [`${num(Number(v), 2)}${suffix}`, ""]} cursor={{ fill: "var(--chip)" }} />
           <Bar dataKey="value" isAnimationActive={false} radius={[0, 3, 3, 0]}>
             {data.map((d, i) => <Cell key={i} fill={d.value >= 0 ? "var(--up)" : "var(--down)"} />)}
+            {/* The value and its sign on every bar, so colour is never the only signal (audit F10). */}
+            <LabelList dataKey="value" content={(p) => {
+              // Right of the bar's right end: the bar end for gains, the zero line for losses, clear of the sector names.
+              const x = Number(p.x ?? 0), w = Number(p.width ?? 0), y = Number(p.y ?? 0), h = Number(p.height ?? 0), v = Number(p.value);
+              return <text x={Math.max(x, x + w) + 4} y={y + h / 2} dy={4} fontSize={11} fill="var(--fg2)">{`${v > 0 ? "+" : ""}${num(v, 2)}${suffix}`}</text>;
+            }} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

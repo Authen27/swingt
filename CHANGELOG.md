@@ -6,6 +6,12 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+### Fixed
+- Colour was the only signal for gains and losses (UX audit F10, plan step 11.5, PR #25):
+  - **Colour-blind colours**, a toggle in the header (and under More → Display on phones), shows gains in blue and losses in orange instead of green and red. The 50-day line on the stock chart turns green so it can't be mistaken for a loss. The choice is kept in a cookie, like the DEMO/LIVE switch, so pages load in the chosen colours.
+  - Research's sector bars print their value with its sign ("+5.78%", "−6.88%"), placed clear of the sector names.
+  - Changes already carry their sign everywhere. Stops and targets already sit under labelled columns.
+
 ## [0.8.0] - 2026-12-10
 
 ### Added

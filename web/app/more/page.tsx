@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeader, Panel } from "@/components/kit";
 import Icon from "@/components/shell/Icon";
 import { NAV } from "@/components/shell/nav";
+import PaletteToggle from "@/components/shell/PaletteToggle";
 
 export const metadata: Metadata = { title: "More" };
 
@@ -26,6 +27,12 @@ export default function MorePage() {
           </Panel>
         ))}
       </div>
+      <Panel title="Display" className="mt-3">
+        <div className="flex flex-wrap items-center gap-3 text-[13px]">
+          <PaletteToggle className="inline-flex min-h-11 px-3" />
+          <span className="text-[var(--muted)]">Shows gains and losses in blue and orange instead of green and red.</span>
+        </div>
+      </Panel>
     </>
   );
 }

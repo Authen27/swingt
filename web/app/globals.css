@@ -25,6 +25,16 @@
   --chart-bench: #9aa1ad;
 }
 
+/* Colour-blind-safe palette (audit F10, owner decision Q2): Okabe-Ito blue for up, vermillion for down,
+   and a green 50-day line so it can't be confused with down. Set by the header toggle via <html data-palette="cb">. */
+html[data-palette="cb"] {
+  --up: #0072b2;
+  --up-soft: #e2eef7;
+  --down: #b34700;
+  --down-soft: #fbe9df;
+  --chart-slow: #009e73;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0b0d12;
@@ -49,6 +59,16 @@
     --chart-trend: #b18cff;
     --chart-grid: #1c212b;
     --chart-bench: #6b7385;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-palette="cb"] {
+    --up: #56b4e9;
+    --up-soft: #12283a;
+    --down: #f0a03c;
+    --down-soft: #3a2a12;
+    --chart-slow: #3fc79a;
   }
 }
 
