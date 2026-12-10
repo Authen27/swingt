@@ -4,6 +4,7 @@ import { getMode } from "@/lib/mode";
 import { istDateTime, num } from "@/lib/format";
 import { Empty, Kpi, PageHeader, Panel } from "@/components/kit";
 import { jobName, jobStatus } from "@/lib/labels";
+import PasscodePanel from "@/components/account/PasscodePanel";
 import pkg from "@/package.json"; // server component: only the version string reaches the page
 
 export const metadata: Metadata = { title: "System" };
@@ -43,6 +44,7 @@ export default async function SystemPage() {
           </div>
         ) : <Empty>No job has run yet. Jobs run on a schedule in GitHub Actions once its Supabase secrets are set.</Empty>}
       </Panel>
+      <PasscodePanel />
     </>
   );
 }
