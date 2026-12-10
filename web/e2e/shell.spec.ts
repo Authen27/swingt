@@ -68,6 +68,21 @@ test.describe("app shell", { tag: "@shell" }, () => {
     expect(fetched, "Screener was fetched again").toEqual([]);
   });
 
+  // Regression (PR #29): a clicked page gave no sign of life until it arrived (interaction audit I2).
+  test("a page change answers the click at once, even when the server is slow", async ({ page }) => {
+    await open(page, "/overview", "Overview");
+    // Simulate a slow server for Signals only (network latency, not a test wait).
+    await page.route((url) => url.pathname === "/signals", async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+    const link = page.locator("aside").getByRole("link", { name: "Signals", exact: true });
+    await link.click();
+    await expect(link).toHaveAttribute("aria-current", "page", { timeout: 300 });
+    // Either the page's skeleton (when Next has it ready) or the top progress bar must show while the server works.
+    const feedback = page.getByRole("status", { name: "Loading the page" }).or(page.getByRole("progressbar", { name: "Loading page" }));
+    await expect(feedback.first()).toBeVisible({ timeout: 1000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Signals" })).toBeVisible();
+    await expect(feedback).toHaveCount(0);
+  });
+
   test("Ctrl+J toggles the agent panel", { tag: "@agent" }, async ({ page }) => {
     await open(page, "/overview", "Overview");
     await page.keyboard.press("Control+j");

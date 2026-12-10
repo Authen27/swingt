@@ -129,3 +129,14 @@ body {
 /* Chart drawings: no focus ring after a mouse click on the chart; keyboard focus on a line still shows. */
 .recharts-wrapper :focus:not(:focus-visible) { outline: none; }
 .draw-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Page-change feedback (interaction audit I2): a thin bar at the top after 150 ms, and skeleton blocks. */
+.page-progress { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 60; background: var(--accent); transform-origin: left; }
+.sk { background: var(--chip); border-radius: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .page-progress { animation: page-progress 1.6s cubic-bezier(.2,0,0,1) infinite; }
+  .sk { animation: sk-pulse 1.2s ease-in-out infinite; }
+}
+@keyframes page-progress { 0% { transform: scaleX(0); opacity: 1 } 70% { transform: scaleX(.85); opacity: 1 } 100% { transform: scaleX(1); opacity: 0 } }
+@keyframes sk-pulse { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
