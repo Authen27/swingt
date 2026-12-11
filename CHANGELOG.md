@@ -37,6 +37,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 - Pages render in Mumbai (`bom1`), next to you and the database, no longer in Washington, D.C. (`iad1`), and a visited page is kept for 30 seconds, so going back to it is instant (interaction audit I1 and I4, plan step 17.1, PR #28). Signing in clears that cache so signed-in pages show at once.
 
 ### Fixed
+- **The menu now highlights the page you clicked at once** (PR #34). The shell's click listener ran after Next's links had cancelled the click's default, so it treated every menu click as already handled and waited for the server. It only looked instant when the page was already prefetched. It now listens in the capture phase.
 - **Pre-open dry run fixes** (PR #35), found using LIVE as the owner would before the NSE open:
   - A setup that has not triggered showed "Stop ₹0.00 · Target ₹0.00" and was filed as Expired. It now reads "Near trigger", with "stop and target are set when it triggers", on Signals (with a new Near trigger filter), Picks and the stock page. A Size link no longer carries a zero stop.
   - Briefing said "At least one market is below its 200-day average. No new longs there." even with NIFTY 50 above its average. It now names the markets where new longs are allowed and those where only exits are managed. It also lists near-trigger setups, with how far each is from its trigger.

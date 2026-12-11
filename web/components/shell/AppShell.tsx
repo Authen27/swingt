@@ -98,17 +98,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => { clearTimeout(t); clearTimeout(giveUp); };
   }, [pending]);
   useEffect(() => {
-    // Any same-site link click, in the menu or on a page, starts the pending state.
+    // Any same-site link click, in the menu or on a page, starts the pending state. It listens in the capture phase:
+    // Next's <Link> cancels the click's default to navigate client-side, so in the bubble phase every menu click
+    // looked "already handled" and the menu waited for the server (seen once Signals wasn't prefetched yet).
     const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || a.target || a.hasAttribute("download")) return;
       const url = new URL(a.href, location.href);
       if (url.origin !== location.origin || url.pathname === location.pathname) return;
       setPending(url.pathname);
     };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
   }, []);
 
   useEffect(() => {
