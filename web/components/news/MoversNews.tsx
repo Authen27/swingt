@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { pct, tone } from "@/lib/format";
-import { moverRows, type NewsItem } from "@/lib/news";
+import { moverRows, viewFor, VIEW_LABEL, type NewsItem } from "@/lib/news";
 import { stockHref } from "@/lib/links";
 import { findBySymbol } from "@/lib/symbols";
 import { readWatch } from "@/app/watchlist/WatchButton";
-import { ImpactLine } from "./NewsList";
+import { ImpactLine, ViewLine } from "./NewsList";
 
 type S = { ticker: string; name: string; chgPct: number; market: string };
 const WHY = { "open trade": "Open trade", watchlist: "Watchlist", mover: "" } as const;
@@ -41,6 +41,10 @@ export default function MoversNews({ stocks, news, open, indexChg }: { stocks: S
             <div key={n.id} className="mt-1">
               <p className="truncate text-caption">{n.url ? <a href={n.url} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent)]">{n.headline}</a> : n.headline}</p>
               <ImpactLine item={n} symbol={r.ticker} from="overview" showSymbol={false} />
+              {(() => { const v = viewFor(n, "symbol", r.ticker); return v && (
+                <div className="mt-0.5 border-l-2 border-dashed border-[var(--line)] pl-2" role="group" aria-label={VIEW_LABEL}>
+                  <p className="text-caption text-[var(--muted)]">{VIEW_LABEL}</p><ViewLine v={v} showTarget={false} />
+                </div>); })()}
             </div>
           )) : <p className="mt-0.5 text-caption text-[var(--muted)]">No linked news</p>}
         </li>

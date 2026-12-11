@@ -20,6 +20,7 @@ dependencies = [
 kite = ["kiteconnect>=5.0"]
 live = ["websockets==15.0.1"]
 dev = ["pytest>=7.0"]
+analyst = ["anthropic==2.20.0"]
 
 [tool.setuptools.packages.find]
 include = ["swingt*"]

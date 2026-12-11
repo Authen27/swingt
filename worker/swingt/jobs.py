@@ -297,6 +297,60 @@ def job_news(db, cfg, a, detail):
     detail.update(saved=len(saved), price_marks=len(marks))
 
 
+def job_news_analyst(db, cfg, a, detail):
+    """The news analyst's views on recent linked headlines (18.4), within a monthly cost cap.
+
+    Needs ANTHROPIC_API_KEY. Each headline is analysed once; refusals and invalid answers are recorded with their
+    cost and not retried. An API error stops the run without recording, so the headline is tried again next run.
+    """
+    from . import news_analyst as na
+    acfg = (cfg.get("news") or {}).get("analyst") or {}
+    s = na.Settings(model=acfg.get("model", "claude-opus-5-5"), effort=acfg.get("effort", "low"),
+                    max_tokens=int(acfg.get("max_tokens", 4000)), monthly_cap_usd=float(acfg.get("monthly_cap_usd", 10)),
+                    max_per_run=int(acfg.get("max_per_run", 20)))
+    if not acfg.get("enabled", True):
+        detail["skipped"] = "disabled in config"; return
+    now = dt.datetime.now(dt.timezone.utc)
+    since = (now - dt.timedelta(hours=int(acfg.get("lookback_hours", 48)))).isoformat()
+    items = db.select("news_items", {"select": "id,headline,summary,source,kind,published_at,symbols,sectors,themes",
+                                     "published_at": f"gte.{since}", "order": "published_at.desc"})
+    done = {r["news_id"] for r in db.select("news_analyses", {"select": "news_id", "news_id": _in([i["id"] for i in items])})} \
+        if items else set()
+    todo = [i for i in items if i["id"] not in done][: s.max_per_run]
+    month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
+    spend = sum(float(r["cost_usd"]) for r in db.select("news_analyses", {"select": "cost_usd", "created_at": f"gte.{month}"}))
+    detail.update(pending=len(todo), month_spend_usd=round(spend, 4), cap_usd=s.monthly_cap_usd, model=s.model)
+    inst = _instruments(db, None)
+    names = {r["ticker"]: (r["name"] or r["ticker"], r["sector"] or "-") for r in inst.to_dict("records")}
+    track = "No track record yet."  # 18.5 replaces this with measured hit rates
+    if a.dry_run:
+        for it in todo[:5]:
+            print(na.user_message(it, names, track), "\n---")
+        return
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        detail["skipped"] = "ANTHROPIC_API_KEY not set"; return
+    import anthropic
+    client = anthropic.Anthropic()
+    made = views = 0
+    for it in todo:
+        if not na.within_cap(spend, s):
+            detail["capped"] = True
+            break
+        try:
+            res = na.analyse(client, it, names, track, s)
+        except anthropic.APIError as e:
+            detail["api_error"] = type(e).__name__
+            break
+        row = db.insert("news_analyses", [{"news_id": it["id"], "status": res.status, "event_type": res.event_type,
+                                           "model": res.model[:60], "prompt_version": na.PROMPT_VERSION,
+                                           "input_tokens": res.input_tokens, "output_tokens": res.output_tokens,
+                                           "cost_usd": res.cost_usd, "note": res.note[:300]}], returning=True)[0]
+        if res.views:
+            db.insert("news_views", [{"analysis_id": row["id"], "news_id": it["id"], **v} for v in res.views])
+        spend += res.cost_usd; made += 1; views += len(res.views)
+    detail.update(analysed=made, views=views, month_spend_usd=round(spend, 4))
+
+
 def _in(values) -> str:
     """PostgREST in-list with quoted values (symbols contain ^, & and dots)."""
     return "in.(" + ",".join('"' + str(v).replace('"', "") + '"' for v in values) + ")"
@@ -362,6 +416,7 @@ JOBS = {
     "prune": job_prune,
     "news": job_news,
     "news_measure": job_news_measure,
+    "news_analyst": job_news_analyst,
     "keepalive": job_keepalive,
 }
 

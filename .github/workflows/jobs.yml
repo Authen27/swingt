@@ -37,6 +37,7 @@ jobs:
       APP_URL: ${{ secrets.APP_URL }}
       FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
       SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,15 +46,15 @@ jobs:
           cache: pip
           cache-dependency-path: worker/pyproject.toml
       - name: Install worker
-        run: pip install -e worker
+        run: pip install -e "worker[analyst]"
       - name: Decide what to run
         id: plan
         run: |
           case "${{ github.event_name }}:${{ github.event.schedule }}" in
-            "schedule:0 2 * * 2-6")  echo "cmds=refresh_prices|compute|news|news_measure" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
+            "schedule:0 2 * * 2-6")  echo "cmds=refresh_prices|compute|news|news_measure|news_analyst" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
             "schedule:0 2 * * 0,1")  echo "cmds=refresh_prices|compute" >> $GITHUB_OUTPUT; echo "markets=CRYPTO" >> $GITHUB_OUTPUT ;;
             "schedule:15 2 * * *")   echo "cmds=brief" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
-            "schedule:0 11 * * 1-5") echo "cmds=refresh_prices|compute|news|news_measure" >> $GITHUB_OUTPUT; echo "markets=IN,METALS" >> $GITHUB_OUTPUT ;;
+            "schedule:0 11 * * 1-5") echo "cmds=refresh_prices|compute|news|news_measure|news_analyst" >> $GITHUB_OUTPUT; echo "markets=IN,METALS" >> $GITHUB_OUTPUT ;;
             "schedule:0 18 * * *")   echo "cmds=refresh_mf|compute_funds|prune" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
             "schedule:30 3 * * 6")   echo "cmds=refresh_fundamentals" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
             "schedule:0 6 * * *")    echo "cmds=keepalive" >> $GITHUB_OUTPUT; echo "markets=" >> $GITHUB_OUTPUT ;;
