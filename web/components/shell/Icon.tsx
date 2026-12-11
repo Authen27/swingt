@@ -10,6 +10,7 @@ const P: Record<string, string> = {
   portfolio: "M4 7h16v13H4V7zm4-4h8v4H8V3z",
   trade: "M7 7h10M7 12h10M7 17h6M4 3h16v18H4z",
   research: "M10 2a8 8 0 105.3 14l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z",
+  news: "M4 4h13v16H6a2 2 0 01-2-2V4zm13 4h3v10a2 2 0 01-2 2M7 8h7M7 12h7M7 16h4",
   journal: "M6 2h12a2 2 0 012 2v16a2 2 0 01-2 2H6V2zm3 4h8M9 10h8M9 14h5",
   system: "M12 8a4 4 0 100 8 4 4 0 000-8zm9 4l-2.1-.7.4-2.2-1.9-1.1-1.6 1.5-2-.9L13.3 3h-2.6l-.5 2.6-2 .9-1.6-1.5-1.9 1.1.4 2.2L3 12l2.1.7-.4 2.2 1.9 1.1 1.6-1.5 2 .9.5 2.6h2.6l.5-2.6 2-.9 1.6 1.5 1.9-1.1-.4-2.2L21 12z",
   agent: "M12 2l2.4 5.6L20 10l-5.6 2.4L12 18l-2.4-5.6L4 10l5.6-2.4L12 2zm7 13l1.2 2.8L23 19l-2.8 1.2L19 23l-1.2-2.8L15 19l2.8-1.2L19 15z",
@@ -20,7 +21,7 @@ const P: Record<string, string> = {
 };
 
 export default function Icon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
-  const stroke = ["signals", "swing", "trade", "journal", "close", "collapse"].includes(name);
+  const stroke = ["signals", "swing", "trade", "journal", "news", "close", "collapse"].includes(name);
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden fill={stroke ? "none" : "currentColor"}
       stroke={stroke ? "currentColor" : "none"} strokeWidth={stroke ? 2 : 0} strokeLinecap="round" strokeLinejoin="round">

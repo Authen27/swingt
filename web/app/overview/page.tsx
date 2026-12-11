@@ -8,15 +8,20 @@ import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
 import { term } from "@/lib/glossary";
 import { stockHref } from "@/lib/links";
+import MoversNews from "@/components/news/MoversNews";
+import NewsList, { MEASURE_NOTE } from "@/components/news/NewsList";
 
 export const metadata: Metadata = { title: "Overview" };
 
 export default async function Overview() {
-  const [idx, pos, sig, tr, eq, st] = await Promise.all([repo.indices(), repo.positions(), repo.signals(), repo.trades(), repo.equityCurve(30), repo.stocks()]);
+  const [idx, pos, sig, tr, eq, st, news, open] = await Promise.all([repo.indices(), repo.positions(), repo.signals(), repo.trades(), repo.equityCurve(30), repo.stocks(), repo.news(), repo.openTrades()]);
+  // Each market's main index (the first listed): the yardstick for "vs index".
+  const indexChg: Record<string, number> = {};
+  for (const i of idx) if (!(i.market in indexChg)) indexChg[i.market] = i.chgPct;
+  const openTickers = [...new Set([...pos.map((p) => p.ticker), ...open.map((o) => o.ticker)])];
   const value = pos.reduce((a, p) => a + p.valueInr, 0);
   const day = pos.reduce((a, p) => a + p.dayPnl * (p.currency === "USD" ? 88.4 : 1), 0);
   const pending = sig.filter((s) => s.status === "Pending");
-  const movers = [...st].sort((a, b) => b.chgPct - a.chgPct);
   const eqChg = eq.length ? (eq.at(-1)!.equity / eq[0].equity - 1) * 100 : null;
 
   return (
@@ -53,6 +58,18 @@ export default async function Overview() {
       </section>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-3 xl:items-start">
+        <Panel title="Movers & news" className="xl:col-span-2" pad={false} right={<Link href="/news" className="text-xs text-[var(--accent)]">All news →</Link>}>
+          {st.length ? (<>
+            <MoversNews stocks={st.map((s) => ({ ticker: s.ticker, name: s.name, chgPct: s.chgPct, market: s.market }))} news={news} open={openTickers} indexChg={indexChg} />
+            <p className="border-t border-[var(--line)] px-4 py-2 text-caption text-[var(--muted)]">{MEASURE_NOTE}</p>
+          </>) : <Empty>{LIVE_EMPTY}</Empty>}
+        </Panel>
+        <Panel title="Latest news" pad={false} right={<Link href="/news" className="text-xs text-[var(--accent)]">News →</Link>}>
+          {news.length ? <NewsList items={news.slice(0, 5)} from="overview" /> : <Empty>No news yet.</Empty>}
+        </Panel>
+      </div>
+
+      <div className="mt-3 grid gap-3 xl:grid-cols-3 xl:items-start">
         <Panel title="Equity curve — last 30 days" className="xl:col-span-2"
           right={eqChg != null && <span className={`num text-xs ${tone(eqChg)}`}>{pct(eqChg, 2)} vs start</span>}>
           {eq.length ? <EquityChart data={eq} /> : <Empty>No portfolio history yet. It starts once positions are recorded.</Empty>}
@@ -74,8 +91,8 @@ export default async function Overview() {
         </Panel>
       </div>
 
-      <div className="mt-3 grid gap-3 xl:grid-cols-3">
-        <Panel title="Recent trades" className="xl:col-span-2" pad={false} right={<Link href="/journal" className="text-xs text-[var(--accent)]">Journal →</Link>}>
+      <div className="mt-3">
+        <Panel title="Recent trades" pad={false} right={<Link href="/journal" className="text-xs text-[var(--accent)]">Journal →</Link>}>
           {tr.length ? (
             <div className="overflow-x-auto">
               <table className="tbl">
@@ -93,23 +110,6 @@ export default async function Overview() {
               </table>
             </div>
           ) : <Empty>No closed trades yet.</Empty>}
-        </Panel>
-        <Panel title="Movers" pad={false}>
-          {movers.length ? (
-            <div className="grid grid-cols-2 divide-x divide-[var(--line)]">
-              {[movers.slice(0, 6), movers.slice(-6).reverse()].map((list, k) => (
-                <ul key={k} className="divide-y divide-[var(--line)]">
-                  <li className="px-3 py-1.5 text-caption font-semibold uppercase tracking-wide text-[var(--muted)]">{k ? "Decliners" : "Gainers"}</li>
-                  {list.map((s) => (
-                    <li key={s.ticker} className="flex justify-between px-3 py-1.5 text-xs">
-                      <Link href={stockHref(s.ticker, "overview")} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
-                      <span className={`num ${tone(s.chgPct)}`}>{pct(s.chgPct, 2)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ))}
-            </div>
-          ) : <Empty>{LIVE_EMPTY}</Empty>}
         </Panel>
       </div>
     </>

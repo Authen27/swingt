@@ -7,6 +7,13 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **Movers & news** (web, plan step 18.3, PR #34):
+  - **Overview** opens with *Movers & news*: up to three of your open trades, then up to three watchlist names, then the day's largest moves. Each row shows the move, the move against its index, and its newest linked headlines with what was measured after them. A *Latest news* panel sits beside it.
+  - A new **News** page (in the sidebar under Markets) lists headlines and filings with their linked stocks, themes and sectors. For each stock it shows the measured label ("Large move after the news", "Large move around the news", "Moved before the news" or "Within its usual range"), its move against the index, and over what span.
+  - Each **stock page** gets a News section with that stock's headlines and measurements.
+  - Every surface carries the note that a measurement shows what happened after a headline, not that the headline caused it.
+  - DEMO shows sample headlines, labelled as samples. LIVE reads `news_items` and `news_impacts` and stays empty until a news source is switched on.
+  - Registry tag `@news` (status live).
 - **The move after the news, measured** (worker, plan step 18.2, PR #33). A new `news_measure` job measures each stock linked to a news item:
   - its move from the price at publication (the bridge's price mark, or else the last close before publication) to now, the next close and the fifth;
   - the same for its index, and the excess move;

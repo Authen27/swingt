@@ -3,7 +3,7 @@ import { test, expect, open } from "./fixtures";
 /** Every page renders its heading without errors. Runs on every change (the @smoke lane). */
 const ROUTES: [string, string][] = [
   ["/overview", "Overview"], ["/briefing", "Briefing"], ["/screener", "Screener"], ["/watchlist", "Watchlist"],
-  ["/research", "Research"], ["/signals", "Signals"], ["/picks", "Picks"], ["/swing-picks", "Swing Leaders"],
+  ["/research", "Research"], ["/news", "News"], ["/signals", "Signals"], ["/picks", "Picks"], ["/swing-picks", "Swing Leaders"],
   ["/paper-trades", "Paper Loop"], ["/portfolio", "Portfolio"], ["/trade", "Trade"], ["/journal", "Journal"],
   ["/system", "System"], ["/more", "More"],
 ];
