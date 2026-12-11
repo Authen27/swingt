@@ -8,6 +8,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { href: "/screener", label: "Screener", icon: "screener" },
     { href: "/watchlist", label: "Watchlist", icon: "watchlist" },
     { href: "/research", label: "Research", icon: "research" },
+    { href: "/news", label: "News", icon: "news" },
   ] },
   { group: "Signals", items: [
     { href: "/signals", label: "Signals", icon: "signals" },

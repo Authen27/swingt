@@ -4,6 +4,7 @@ import type {
 } from "../model";
 import { label, score } from "../scoring";
 import { istDaysAgo } from "../dates";
+import type { Impact, NewsItem } from "../news";
 
 // ------------------------------------------------------------------ PRNG
 function mulberry32(a: number) {
@@ -353,4 +354,55 @@ export function briefing(): Briefing {
       { title: "Compliance", tone: "block", lines: ["LRS used this FY: ₹6.2 lakh of the USD 250,000 limit (about ₹2.2 crore).", "US-situs holdings below the estate-tax watch threshold."] },
     ],
   };
+}
+
+// ------------------------------------------------------------------ news (plan 18.3)
+/** Sample headlines linked to the demo universe, with the move measured the way the worker measures it
+ *  (excess over the index, in units of the stock's usual daily move). Labelled "Sample headline" in the UI. */
+type N = [daysAgo: number, kind: "news" | "filing", headline: string, symbols: string[], sectors: string[], themes: string[]];
+const NEWS: N[] = [
+  [0, "news", "OPEC+ keeps output targets unchanged at its monthly meeting", ["RELIANCE"], ["Energy"], ["crude-oil"]],
+  [0, "news", "NVIDIA announces new data-centre chips", ["NVDA", "AMD", "AVGO"], ["Technology"], ["ai-chips"]],
+  [0, "filing", "Trent: board meeting to consider raising funds", ["TRENT"], ["Consumer"], []],
+  [1, "news", "RBI keeps the repo rate unchanged", ["HDFCBANK", "ICICIBANK", "SBIN"], ["Financials", "Realty"], ["rates"]],
+  [1, "news", "Rupee weakens against the US dollar", ["TCS", "INFY", "HCLTECH"], ["IT", "Healthcare"], ["rupee"]],
+  [1, "filing", "Bharat Electronics receives new defence orders", ["BEL", "HAL"], ["Industrials"], ["defence"]],
+  [2, "filing", "Tata Steel reports quarterly results", ["TATASTEEL"], ["Materials"], ["metals"]],
+  [2, "news", "Sun Pharma receives US FDA approval for a generic drug", ["SUNPHARMA"], ["Healthcare"], ["pharma-us"]],
+  [3, "filing", "Apple files its quarterly report (10-Q)", ["AAPL"], ["Technology"], []],
+  [3, "filing", "Maruti Suzuki reports monthly sales", ["MARUTI"], ["Auto"], []],
+  [4, "news", "Government cuts import duty on gold", ["TITAN"], ["Consumer"], ["gold"]],
+  [6, "news", "Monsoon rainfall ends the season above average", ["HINDUNILVR", "M&M"], ["Consumer", "Auto"], ["monsoon"]],
+];
+
+export function news(): NewsItem[] {
+  const day = DAY_SEED();
+  const rows = new Map(stocks().map((s) => [s.ticker, s]));
+  const idx: Record<Market, number[]> = { IN: indexSeries("NIFTY 50").map((b) => b.close), US: indexSeries("S&P 500").map((b) => b.close) };
+  const hourNow = Math.floor(Date.now() / 36e5) * 36e5;
+  return NEWS.map(([d, kind, headline, symbols, sectors, themes], i) => {
+    const published = d === 0 ? hourNow - (2 + i) * 36e5 : hourNow - d * 864e5 - (i % 5) * 36e5;
+    const impacts: Impact[] = [];
+    for (const t of symbols) {
+      const s = rows.get(t);
+      if (!s) continue;
+      const c = bars(t).map((b) => b.close), ic = idx[s.market];
+      const k = Math.min(d, 5);                                   // sessions since publication
+      const base = c.at(-2 - k)!, ib = ic.at(-2 - k)!;
+      const rets = c.slice(-62 - k, -1 - k).map((v, j, a) => (j ? (v / a[j - 1] - 1) * 100 : 0)).slice(1);
+      const sd = Math.sqrt(rets.reduce((a, r) => a + r * r, 0) / rets.length) || 1;
+      const points: [Impact["horizon"], number, number, number, boolean][] = [["now", c.at(-1)!, ic.at(-1)!, k + 1, false]];
+      if (k >= 1) points.push(["1d", c.at(-1 - k)!, ic.at(-1 - k)!, 1, true]);
+      if (k >= 5) points.push(["5d", c.at(-1)!, ic.at(-1)!, 5, true]);
+      for (const [horizon, p, ip, n, final] of points) {
+        const retPct = (p / base - 1) * 100, excessPct = retPct - (ip / ib - 1) * 100, typicalPct = sd * Math.sqrt(n);
+        const z = excessPct / typicalPct;
+        impacts.push({ symbol: t, horizon, retPct, excessPct, typicalPct, z, final,
+          label: Math.abs(z) >= 2 ? (d === 0 ? "large_after" : "large_around") : "usual",
+          direction: Math.abs(excessPct) < 0.25 * typicalPct ? "flat" : excessPct > 0 ? "up" : "down" });
+      }
+    }
+    return { id: day * 100 + i, source: "demo", kind, url: null, headline, summary: "", publishedAt: new Date(published).toISOString(),
+      symbols, sectors, themes, impacts };
+  });
 }

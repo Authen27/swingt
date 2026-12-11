@@ -7,6 +7,13 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **Movers & news** (web, plan step 18.3, PR #34):
+  - **Overview** opens with *Movers & news*: up to three of your open trades, then up to three watchlist names, then the day's largest moves. Each row shows the move, the move against its index, and its newest linked headlines with what was measured after them. A *Latest news* panel sits beside it.
+  - A new **News** page (in the sidebar under Markets) lists headlines and filings with their linked stocks, themes and sectors. For each stock it shows the measured label ("Large move after the news", "Large move around the news", "Moved before the news" or "Within its usual range"), its move against the index, and over what span.
+  - Each **stock page** gets a News section with that stock's headlines and measurements.
+  - Every surface carries the note that a measurement shows what happened after a headline, not that the headline caused it.
+  - DEMO shows sample headlines, labelled as samples. LIVE reads `news_items` and `news_impacts` and stays empty until a news source is switched on.
+  - Registry tag `@news` (status live).
 - **The move after the news, measured** (worker, plan step 18.2, PR #33). A new `news_measure` job measures each stock linked to a news item:
   - its move from the price at publication (the bridge's price mark, or else the last close before publication) to now, the next close and the fifth;
   - the same for its index, and the excess move;
@@ -30,6 +37,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 - Pages render in Mumbai (`bom1`), next to you and the database, no longer in Washington, D.C. (`iad1`), and a visited page is kept for 30 seconds, so going back to it is instant (interaction audit I1 and I4, plan step 17.1, PR #28). Signing in clears that cache so signed-in pages show at once.
 
 ### Fixed
+- **The menu now highlights the page you clicked at once** (PR #34). The shell's click listener ran after Next's links had cancelled the click's default, so it treated every menu click as already handled and waited for the server. It only looked instant when the page was already prefetched. It now listens in the capture phase.
 - **Pre-open dry run fixes** (PR #35), found using LIVE as the owner would before the NSE open:
   - A setup that has not triggered showed "Stop ₹0.00 · Target ₹0.00" and was filed as Expired. It now reads "Near trigger", with "stop and target are set when it triggers", on Signals (with a new Near trigger filter), Picks and the stock page. A Size link no longer carries a zero stop.
   - Briefing said "At least one market is below its 200-day average. No new longs there." even with NIFTY 50 above its average. It now names the markets where new longs are allowed and those where only exits are managed. It also lists near-trigger setups, with how far each is from its trigger.

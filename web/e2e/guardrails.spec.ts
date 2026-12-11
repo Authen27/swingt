@@ -6,7 +6,7 @@ const pkg = JSON.parse(readFileSync(path.join(__dirname, "..", "package.json"), 
 
 /** CLAUDE.md guardrails 7, 9 and 10, checked on the rendered pages. */
 const PAGES: [string, string][] = [
-  ["/overview", "Overview"], ["/briefing", "Briefing"], ["/screener", "Screener"], ["/watchlist", "Watchlist"],
+  ["/overview", "Overview"], ["/briefing", "Briefing"], ["/screener", "Screener"], ["/watchlist", "Watchlist"], ["/news", "News"],
   ["/signals", "Signals"], ["/picks", "Picks"], ["/paper-trades", "Paper Loop"], ["/portfolio", "Portfolio"],
   ["/trade", "Trade"], ["/journal", "Journal"], ["/system", "System"],
 ];

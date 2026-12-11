@@ -42,6 +42,8 @@
       "paths": ["components/charts/Drawings.tsx", "components/charts/PriceChart.tsx", "lib/drawings.ts", "app/stock/[ticker]/actions.ts"] },
     { "tag": "@signin", "name": "Owner sign-in: email and passcode, one-time email code as fallback, set passcode on System", "since": "0.8.0", "status": "live",
       "paths": ["app/login/", "components/account/", "lib/passcode.ts"] },
+    { "tag": "@news", "name": "Movers & news: headlines and filings linked to stocks, sectors and themes, with the measured move", "since": "Unreleased", "status": "live",
+      "paths": ["app/news/", "components/news/", "lib/news.ts"] },
     { "tag": "@guardrail", "name": "Guardrail copy: decision support only, no order placement, no internal field names", "since": "0.1.0", "status": "live",
       "paths": ["lib/labels.ts", "app/paper-trades/", "app/trade/", "components/agent/"] }
   ]

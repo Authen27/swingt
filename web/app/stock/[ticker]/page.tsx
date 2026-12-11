@@ -12,6 +12,7 @@ import { LiveChange, LivePrice } from "@/components/live/LiveQuotes";
 import { backTo } from "@/lib/links";
 import { getMode } from "@/lib/mode";
 import { getOwner } from "@/lib/supabase/server";
+import NewsList, { MEASURE_NOTE } from "@/components/news/NewsList";
 
 function Row({ k, v, cls = "" }: { k: string; v: React.ReactNode; cls?: string }) {
   return <div className="flex justify-between border-b border-[var(--line)] py-1.5 text-body-sm last:border-0"><span className="text-[var(--muted)]">{k}</span><span className={`num ${cls}`}>{v}</span></div>;
@@ -28,7 +29,7 @@ export default async function StockPage({ params, searchParams }: Props) {
   const back = backTo((await searchParams).from);
   // LIVE and signed in: chart lines come from (and save to) the owner's account; otherwise the browser keeps them.
   const account = (await getMode()) === "live" && (await getOwner()) ? { lines: await repo.chartDrawings(ticker) } : null;
-  const [{ row: s, bars, summary }, sigs] = await Promise.all([repo.stockDetail(ticker), repo.signals()]);
+  const [{ row: s, bars, summary }, sigs, news] = await Promise.all([repo.stockDetail(ticker), repo.signals(), repo.news(ticker, 20)]);
   if (!s) notFound();
   const mine = sigs.filter((x) => x.ticker === ticker);
   const c = s.currency;
@@ -95,6 +96,15 @@ export default async function StockPage({ params, searchParams }: Props) {
           )}
         </Panel>
       </div>
+
+      <section id="news" className="mt-3">
+        <Panel title="News" pad={false} right={<Link href="/news" className="text-xs text-[var(--accent)]">All news →</Link>}>
+          {news.length ? (<>
+            <NewsList items={news} from="news" symbol={s.ticker} />
+            <p className="border-t border-[var(--line)] px-4 py-2 text-caption text-[var(--muted)]">{MEASURE_NOTE}</p>
+          </>) : <p className="px-4 py-6 text-center text-body-sm text-[var(--muted)]">No news linked to {s.ticker} yet.</p>}
+        </Panel>
+      </section>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-3">
         <Panel title="Technical">

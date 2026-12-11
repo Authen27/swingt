@@ -662,7 +662,10 @@ Design rules:
   - the move against the index, and how large it is for this stock (60-session typical move).
 
   Each link gets a label: "Large move after the news", "Moved before the news", or "Within its usual range". pytest covers it.
-- [ ] **18.3 Movers & news on Overview, a News page, and a stock News tab (web).**
+- [x] **18.3 Movers & news on Overview, a News page, and a stock News tab (web)** (PR #34).
+  - Built: `lib/news.ts` (labels, `moverRows`, `bestImpact`), `repo.news`, sample news in `lib/mock`, `components/news/`, `app/news/`, and a News section on the stock page (a section, not a tab, since the stock page has no tabs).
+  - Movers & news caps open trades and watchlist names at three each, so the day's movers always show.
+  - Original spec:
   - Movers: your watchlist and open trades first, then the biggest movers, each with its linked headlines.
   - A news feed showing linked names, sectors and themes, the measured move and its label, and a source link.
   - Tagged e2e specs `@news` (DEMO sample data).
