@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestImpact, IMPACT_TEXT, moverRows, sourceText, themeText, viewFor, VIEW_LABEL, type Impact, type NewsItem } from "./news";
+import { bestImpact, IMPACT_TEXT, moverRows, sourceText, themeText, trackLine, viewFor, VIEW_LABEL, type Impact, type NewsItem } from "./news";
 
 const imp = (symbol: string, horizon: Impact["horizon"], label: Impact["label"] = "usual"): Impact =>
   ({ symbol, horizon, label, direction: "up", retPct: 1, excessPct: 1, typicalPct: 1.5, z: 0.7, final: horizon !== "now" });
@@ -23,6 +23,19 @@ describe("analyst views", () => {
     expect(viewFor(n, "symbol", "A")?.direction).toBe("up");
     expect(viewFor(n, "sector", "A")).toBeNull();
     expect(VIEW_LABEL).toBe("Analyst view, a forecast, not advice");
+  });
+});
+
+describe("trackLine", () => {
+  const t = (grp: string, value: string, hits: number, misses: number) => ({ grp, value, views: hits + misses + 1, hits, misses, unclear: 1 });
+  it("needs ten judged views before it shows a hit rate", () => {
+    expect(trackLine([], "high")).toBe("Track record: not enough history yet.");
+    expect(trackLine([t("all", "all", 5, 4)], "high")).toBe("Track record: not enough history yet.");
+  });
+  it("prefers the view's confidence level, else all views", () => {
+    const rec = [t("all", "all", 14, 8), t("confidence", "medium", 7, 5), t("confidence", "high", 2, 3)];
+    expect(trackLine(rec, "medium")).toBe("Track record: right 7 of 12 judged for medium-confidence views.");
+    expect(trackLine(rec, "high")).toBe("Track record: right 14 of 22 judged for all views.");
   });
 });
 

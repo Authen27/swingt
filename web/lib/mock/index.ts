@@ -4,7 +4,7 @@ import type {
 } from "../model";
 import { label, score } from "../scoring";
 import { istDaysAgo } from "../dates";
-import type { AnalystView, Impact, NewsItem } from "../news";
+import type { AnalystView, Impact, NewsItem, TrackRow } from "../news";
 
 // ------------------------------------------------------------------ PRNG
 function mulberry32(a: number) {
@@ -383,7 +383,21 @@ const SAMPLE_VIEWS: Record<number, AnalystView[]> = {
   4: [{ kind: "symbol", target: "TCS", direction: "up", horizon: 5, confidence: "medium", reason: "A weaker rupee lifts export earnings once converted, as the headline describes." },
       { kind: "theme", target: "rupee", direction: "down", horizon: 1, confidence: "low", reason: "The headline reports the rupee weakening against the dollar." }],
   7: [{ kind: "symbol", target: "SUNPHARMA", direction: "up", horizon: 5, confidence: "medium", reason: "A US approval opens a new market for the drug named in the headline." }],
+  8: [{ kind: "symbol", target: "AAPL", direction: "flat", horizon: 1, confidence: "low", reason: "A routine quarterly filing repeats results already published.",
+    score: { outcome: "hit", realised: "flat", excessPct: 0.3 } }],
+  9: [{ kind: "symbol", target: "MARUTI", direction: "up", horizon: 1, confidence: "medium", reason: "Monthly sales are reported as higher than a year earlier.",
+    score: { outcome: "miss", realised: "down", excessPct: -1.4 } }],
 };
+
+/** A sample track record, labelled as demo data with the rest of DEMO. */
+export function newsTrackRecord(): TrackRow[] {
+  return [
+    { grp: "all", value: "all", views: 31, hits: 15, misses: 11, unclear: 5 },
+    { grp: "confidence", value: "medium", views: 17, hits: 9, misses: 5, unclear: 3 },
+    { grp: "confidence", value: "low", views: 10, hits: 4, misses: 4, unclear: 2 },
+    { grp: "confidence", value: "high", views: 4, hits: 2, misses: 2, unclear: 0 },
+  ];
+}
 
 export function news(): NewsItem[] {
   const day = DAY_SEED();

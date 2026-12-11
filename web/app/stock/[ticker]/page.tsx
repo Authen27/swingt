@@ -29,7 +29,7 @@ export default async function StockPage({ params, searchParams }: Props) {
   const back = backTo((await searchParams).from);
   // LIVE and signed in: chart lines come from (and save to) the owner's account; otherwise the browser keeps them.
   const account = (await getMode()) === "live" && (await getOwner()) ? { lines: await repo.chartDrawings(ticker) } : null;
-  const [{ row: s, bars, summary }, sigs, news] = await Promise.all([repo.stockDetail(ticker), repo.signals(), repo.news(ticker, 20)]);
+  const [{ row: s, bars, summary }, sigs, news, record] = await Promise.all([repo.stockDetail(ticker), repo.signals(), repo.news(ticker, 20), repo.newsTrackRecord()]);
   if (!s) notFound();
   const mine = sigs.filter((x) => x.ticker === ticker);
   const c = s.currency;
@@ -100,7 +100,7 @@ export default async function StockPage({ params, searchParams }: Props) {
       <section id="news" className="mt-3">
         <Panel title="News" pad={false} right={<Link href="/news" className="text-xs text-[var(--accent)]">All news →</Link>}>
           {news.length ? (<>
-            <NewsList items={news} from="news" symbol={s.ticker} />
+            <NewsList items={news} from="news" symbol={s.ticker} record={record} />
             <p className="border-t border-[var(--line)] px-4 py-2 text-caption text-[var(--muted)]">{MEASURE_NOTE}</p>
           </>) : <p className="px-4 py-6 text-center text-body-sm text-[var(--muted)]">No news linked to {s.ticker} yet.</p>}
         </Panel>

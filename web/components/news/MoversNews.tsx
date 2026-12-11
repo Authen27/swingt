@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { pct, tone } from "@/lib/format";
-import { moverRows, viewFor, VIEW_LABEL, type NewsItem } from "@/lib/news";
+import { moverRows, trackLine, viewFor, VIEW_LABEL, type NewsItem, type TrackRow } from "@/lib/news";
 import { stockHref } from "@/lib/links";
 import { findBySymbol } from "@/lib/symbols";
 import { readWatch } from "@/app/watchlist/WatchButton";
@@ -14,7 +14,7 @@ const WHY = { "open trade": "Open trade", watchlist: "Watchlist", mover: "" } as
 
 /** Overview's Movers & news: your open trades and watchlist first, then the day's largest moves, each with the
  *  headlines linked to it and what was measured after them. The watchlist lives in the browser, so it is read here. */
-export default function MoversNews({ stocks, news, open, indexChg }: { stocks: S[]; news: NewsItem[]; open: string[]; indexChg: Record<string, number> }) {
+export default function MoversNews({ stocks, news, open, indexChg, record }: { stocks: S[]; news: NewsItem[]; open: string[]; indexChg: Record<string, number>; record: TrackRow[] }) {
   const [watch, setWatch] = useState<string[]>([]);
   useEffect(() => {
     const f = () => setWatch(readWatch());
@@ -44,6 +44,7 @@ export default function MoversNews({ stocks, news, open, indexChg }: { stocks: S
               {(() => { const v = viewFor(n, "symbol", r.ticker); return v && (
                 <div className="mt-0.5 border-l-2 border-dashed border-[var(--line)] pl-2" role="group" aria-label={VIEW_LABEL}>
                   <p className="text-caption text-[var(--muted)]">{VIEW_LABEL}</p><ViewLine v={v} showTarget={false} />
+                  <p className="text-caption text-[var(--muted)]">{trackLine(record, v.confidence)}</p>
                 </div>); })()}
             </div>
           )) : <p className="mt-0.5 text-caption text-[var(--muted)]">No linked news</p>}

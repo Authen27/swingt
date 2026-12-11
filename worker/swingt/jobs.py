@@ -341,7 +341,8 @@ def job_news_analyst(db, cfg, a, detail):
     detail.update(pending=len(todo), month_spend_usd=round(spend, 4), cap_usd=s.monthly_cap_usd, model=s.model)
     inst = _instruments(db, None)
     names = {r["ticker"]: (r["name"] or r["ticker"], r["sector"] or "-") for r in inst.to_dict("records")}
-    track = "No track record yet."  # 18.5 replaces this with measured hit rates
+    from . import news_score
+    track = news_score.track_record_text(db.select("news_track_record", {"select": "grp,value,views,hits,misses,unclear"}))
     if a.dry_run:
         for it in todo[:5]:
             print(na.user_message(it, names, track), "\n---")
@@ -368,6 +369,53 @@ def job_news_analyst(db, cfg, a, detail):
             db.insert("news_views", [{"analysis_id": row["id"], "news_id": it["id"], **v} for v in res.views])
         spend += res.cost_usd; made += 1; views += len(res.views)
     detail.update(analysed=made, views=views, month_spend_usd=round(spend, 4))
+
+
+def job_news_score(db, cfg, a, detail):
+    """Score the analyst's stock views whose horizon has closed, then rebuild its track record (18.5)."""
+    from . import news_score as ns
+    views = db.select("news_views", {"select": "id,news_id,target,direction,horizon,confidence", "kind": "eq.symbol"})
+    scored = {r["view_id"] for r in db.select("news_view_scores", {"select": "view_id"})}
+    todo = [v for v in views if v["id"] not in scored]
+    impacts = {}
+    if todo:
+        for r in db.select("news_impacts", {"select": "news_id,symbol,horizon,z,excess_pct", "final": "eq.true",
+                                            "horizon": "in.(1d,5d)", "news_id": _in(sorted({v["news_id"] for v in todo}))}):
+            impacts[(r["news_id"], r["symbol"], r["horizon"])] = r
+    rows = []
+    for v in todo:
+        m = impacts.get((v["news_id"], v["target"], "1d" if v["horizon"] == 1 else "5d"))
+        if m:
+            rows.append({"view_id": v["id"], "news_id": v["news_id"], "measured_z": m["z"], "excess_pct": m["excess_pct"],
+                         **ns.score(v["direction"], m["z"])})
+    detail.update(pending=len(todo), scored=len(rows))
+    if a.dry_run:
+        for r in rows[:10]:
+            print(r)
+        return
+    if rows:
+        db.insert("news_view_scores", rows)
+    # Rebuild the track record from every stored score (the last 60 days, the news retention window).
+    all_scores = db.select("news_view_scores", {"select": "view_id,news_id,outcome"})
+    if not all_scores:
+        return
+    by_view = {v["id"]: v for v in views}
+    ids = sorted({s["news_id"] for s in all_scores})
+    items = {r["id"]: r for r in db.select("news_items", {"select": "id,source,themes", "id": _in(ids)})}
+    events = {r["news_id"]: r["event_type"] for r in db.select("news_analyses", {"select": "news_id,event_type", "news_id": _in(ids)})}
+    sector = {r["ticker"]: r["sector"] for r in _instruments(db, None).to_dict("records")}
+    flat = []
+    for s in all_scores:
+        v, it = by_view.get(s["view_id"]), items.get(s["news_id"], {})
+        if not v:
+            continue
+        flat.append({"outcome": s["outcome"], "confidence": v["confidence"], "horizon": v["horizon"],
+                     "event_type": events.get(s["news_id"]), "source": it.get("source"),
+                     "sector": sector.get(v["target"]), "themes": it.get("themes") or []})
+    record = ns.track_record(flat)
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    db.upsert("news_track_record", [{**r, "updated_at": now} for r in record], "grp,value")
+    detail["groups"] = len(record)
 
 
 def _in(values) -> str:
@@ -436,6 +484,7 @@ JOBS = {
     "news": job_news,
     "news_measure": job_news_measure,
     "news_analyst": job_news_analyst,
+    "news_score": job_news_score,
     "keepalive": job_keepalive,
 }
 
