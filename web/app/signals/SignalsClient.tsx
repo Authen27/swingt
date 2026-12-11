@@ -32,7 +32,7 @@ export default function SignalsClient({ signals }: { signals: Signal[] }) {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {seg("Horizon", tab, setTab, ["All", "Intraday", "Swing", "Longterm"], HORIZON_LABEL)}
         {seg("Market", market, setMarket, ["All", "IN", "US"], { IN: "India", US: "US" })}
-        {seg("Status", status, setStatus, ["Pending", "Executed", "Expired", "All"])}
+        {seg("Status", status, setStatus, ["Pending", "Near trigger", "Executed", "Expired", "All"])}
         <span className="ml-auto text-caption text-[var(--muted)]">{rows.length} signals</span>
       </div>
       <div className="card overflow-x-auto">
@@ -46,7 +46,8 @@ export default function SignalsClient({ signals }: { signals: Signal[] }) {
                     <td><Link href={stockHref(s.ticker, "signals")} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-[var(--accent)]">{s.ticker}</Link>
                       <div className="max-w-[160px] truncate text-caption text-[var(--muted)]">{s.name}</div></td>
                     <td className="l">{HORIZON_LABEL[s.horizon] ?? s.horizon}</td><td className="l text-[var(--muted)]">{s.strategy}</td><td><SignalBadge s={s.side} /></td>
-                    <td className="num">{money(s.entry, s.currency)}</td><td className="num down">{money(s.stop, s.currency)}</td><td className="num up">{money(s.target, s.currency)}</td>
+                    <td className="num">{money(s.entry, s.currency)}</td>{s.stop == null ? <td colSpan={2} className="text-caption text-[var(--muted)]">Set when it triggers</td>
+                      : <><td className="num down">{money(s.stop, s.currency)}</td><td className="num up">{money(s.target, s.currency)}</td></>}
                     <td className="num">{num(s.rr, 1)}</td>
                     <td><span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-14 rounded bg-[var(--chip)]"><span className="block h-1.5 rounded bg-[var(--accent)]" style={{ width: `${s.confidence}%` }} /></span><span className="num text-caption">{s.confidence}%</span></span></td>
                     <td className="l"><SignalBadge s={s.status} /></td><td className="num text-caption text-[var(--muted)]">{istDateTime(s.createdAt)}</td>
@@ -57,7 +58,7 @@ export default function SignalsClient({ signals }: { signals: Signal[] }) {
                       <div className="flex flex-wrap items-start justify-between gap-3 py-1 whitespace-normal">
                         <ul className="list-disc space-y-0.5 pl-5 text-xs">{s.rationale.map((r) => <li key={r}>{r}</li>)}</ul>
                         <div className="flex gap-2">
-                          <Link href={`/trade?ticker=${encodeURIComponent(s.ticker)}&entry=${s.entry.toFixed(2)}&stop=${s.stop.toFixed(2)}`} className="btn">Size it</Link>
+                          <Link href={`/trade?ticker=${encodeURIComponent(s.ticker)}&entry=${s.entry.toFixed(2)}${s.stop != null ? `&stop=${s.stop.toFixed(2)}` : ""}`} className="btn">Size it</Link>
                           <AskButton prompt={`Analyze ${s.ticker}`} agent={s.horizon === "Longterm" ? "value" : "swing"} label="Ask agent" />
                         </div>
                       </div>

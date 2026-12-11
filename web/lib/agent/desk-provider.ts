@@ -9,7 +9,7 @@ import { assetChecks, backtestChecks, issueVerdict, portfolioChecks, scopeChecks
 import { Ledger, type Evidence } from "./ledger";
 import { DEFAULT_PROFILE, LIMITS, validateProfile } from "./profile";
 import * as quant from "./quant";
-import { activeParser, type ParsedRequest } from "./request";
+import { activeParser, unsupportedAsks, type ParsedRequest } from "./request";
 import { backtest, buildStrategy } from "./strategy";
 import type { AgentCard, AgentEvent, AgentProvider, AgentRequest } from "./types";
 import * as watch from "./watchlist";
@@ -70,6 +70,8 @@ export const deskProvider: AgentProvider = {
       return `${pr.intent}${pr.tickers.length ? ` · ${pr.tickers.join(", ")}` : ""}${pr.scopeFlags.length ? ` · ${pr.scopeFlags.join(", ")}` : ""}`;
     });
     yield { type: "intent", intent: pr.intent };
+    const gaps = unsupportedAsks(text);
+    if (gaps.length) yield { type: "text", text: `Not covered by swingT: ${gaps.map((g) => g.text).join(" ")} What follows uses what it does have.\n\n` };
     const parserLabel = pr.fallbackReason ? `${pr.parser} (${pr.fallbackReason})` : pr.parser;
 
     if (!rows.length && !["help", "size", "build_strategy"].includes(pr.intent)) {

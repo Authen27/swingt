@@ -5,6 +5,7 @@ import { dateHeading, pct, tone } from "@/lib/format";
 import { Empty, LIVE_EMPTY, PageHeader, Panel, SignalBadge } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { stockHref } from "@/lib/links";
+import { regimeLine } from "@/lib/setups";
 
 export const metadata: Metadata = { title: "Briefing" };
 
@@ -34,7 +35,7 @@ export default async function BriefingPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-body-sm">{b.regimes.every((r) => r.state.startsWith("Above")) ? "Both markets are in uptrends. New long entries are allowed under the Desk rules." : "At least one market is below its 200-day average. No new longs there. Manage exits only."}</p>
+            <p className="mt-3 text-body-sm">{regimeLine(b.regimes)}</p>
           </Panel>
           {b.sections.map((s) => (
             <section key={s.title} className={`card border-l-4 p-4 ${TONE[s.tone]}`}>

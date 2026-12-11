@@ -5,7 +5,7 @@ import { assetChecks, backtestChecks, issueVerdict, scopeChecks, sizeChecks } fr
 import { Ledger } from "./ledger";
 import { DEFAULT_PROFILE, validateProfile } from "./profile";
 import * as quant from "./quant";
-import { detectFlags, rulesParser } from "./request";
+import { detectFlags, rulesParser, unsupportedAsks } from "./request";
 import { backtest, buildStrategy } from "./strategy";
 
 const rows = mock.stocks();
@@ -67,6 +67,14 @@ describe("request parser (rules)", () => {
     expect(detectFlags("place the order for me")).toContain("asks_transaction");
     expect(detectFlags("should I buy TCS")).toContain("asks_personal_advice");
     expect(detectFlags("Analyze TCS")).toEqual([]);
+  });
+  // Regression (PR #35): asked for options, the order book and support/resistance, the desk silently re-ran a generic analysis.
+  it("names what swingT does not cover", () => {
+    const g = unsupportedAsks("Show support and resistance for ETERNAL.NS, the order book and volume build-up, and an options setup for a long or short trade.");
+    expect(g.map((x) => x.topic)).toEqual(["derivatives", "order book", "intraday", "levels"]);
+    expect(unsupportedAsks("F&O open interest and put call ratio")[0].topic).toBe("derivatives");
+    expect(unsupportedAsks("Analyze TCS")).toEqual([]);
+    expect(unsupportedAsks("Size a position with a 2% stop")).toEqual([]);
   });
 });
 

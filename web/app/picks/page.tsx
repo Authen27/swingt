@@ -40,9 +40,10 @@ export default async function PicksPage() {
                     <div key={k} className="rounded bg-[var(--panel2)] py-1"><dt className="text-[var(--muted)]">{k}</dt><dd className="num font-medium">{v}</dd></div>
                   ))}
                 </dl>
-                {s && <p className="num mt-2 text-caption text-[var(--muted)]">Plan: entry {money(s.entry, s.currency)} · stop <span className="down">{money(s.stop, s.currency)}</span> · target <span className="up">{money(s.target, s.currency)}</span></p>}
+                {s && (s.stop == null ? <p className="num mt-2 text-caption text-[var(--muted)]">Near trigger at {money(s.entry, s.currency)} · stop and target are set when it triggers</p>
+                  : <p className="num mt-2 text-caption text-[var(--muted)]">Plan: entry {money(s.entry, s.currency)} · stop <span className="down">{money(s.stop, s.currency)}</span> · target <span className="up">{money(s.target, s.currency)}</span></p>)}
                 <div className="mt-auto flex gap-2 pt-3">
-                  <Link href={`/trade?ticker=${encodeURIComponent(p.ticker)}&entry=${p.price.toFixed(2)}${s ? `&stop=${s.stop.toFixed(2)}` : ""}`} className="btn">Size position</Link>
+                  <Link href={`/trade?ticker=${encodeURIComponent(p.ticker)}&entry=${p.price.toFixed(2)}${s?.stop != null ? `&stop=${s.stop.toFixed(2)}` : ""}`} className="btn">Size position</Link>
                   <AskButton prompt={`Analyze ${p.ticker}`} agent="swing" label="Why this pick?" />
                   <span className="ml-auto self-center text-caption text-[var(--muted)]">{big(p.mcap, p.currency)}</span>
                 </div>

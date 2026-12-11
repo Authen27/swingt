@@ -64,6 +64,22 @@ function weightsIn(text: string, universe: StockRow[]): Record<string, number> |
   return Object.keys(out).length >= 2 ? out : null;
 }
 
+/** Things a request asks for that swingT does not have. The desk says so before answering, rather than quietly
+ *  answering a different question (dry run 2026-12-11). Copy carries no numbers, so the verifier has nothing to strip. */
+const GAPS: { topic: string; rx: RegExp; text: string }[] = [
+  { topic: "derivatives", rx: /\b(options?|calls?|puts?|strikes?|futures|f&o|derivatives?|open interest|put[- ]call|straddles?|strangles?|greeks?)\b/i,
+    text: "Options, futures and other derivatives are out of scope by design: swingT covers stocks, ETFs and funds only, and never leverage." },
+  { topic: "order book", rx: /\b(order ?book|market depth|bid[- ]ask|level ?(?:2|ii)|depth)\b/i,
+    text: "There is no order book or market depth: swingT keeps daily bars and a last price only." },
+  { topic: "intraday", rx: /\b(intraday|pre-?open|volume build-?up|vwap|gap (?:up|down)|opening range)\b/i,
+    text: "There is no intraday or pre-open data: volume is compared with its recent average at the daily close." },
+  { topic: "levels", rx: /\b(support|resistance)\b/i,
+    text: "Support and resistance are not computed yet: draw your own lines on the stock's chart, which are saved per symbol." },
+];
+export function unsupportedAsks(text: string): { topic: string; text: string }[] {
+  return GAPS.filter((g) => g.rx.test(text)).map(({ topic, text: t }) => ({ topic, text: t }));
+}
+
 export function detectFlags(text: string): ScopeFlag[] {
   return SCOPE_FLAGS.filter((f) => FLAG_RX[f].test(text));
 }
