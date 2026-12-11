@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
+import { defaultStatus } from "@/lib/setups";
 import type { Signal } from "@/lib/model";
 import { istDateTime, money, num } from "@/lib/format";
 import { HORIZON_LABEL, term } from "@/lib/glossary";
@@ -13,7 +14,7 @@ import { stockHref } from "@/lib/links";
 export default function SignalsClient({ signals }: { signals: Signal[] }) {
   const [tab, setTab] = useState<"All" | Signal["horizon"]>("All");
   const [market, setMarket] = useState<"All" | "IN" | "US">("All");
-  const [status, setStatus] = useState<"All" | Signal["status"]>("Pending");
+  const [status, setStatus] = useState<"All" | Signal["status"]>(() => defaultStatus(signals));
   const [open, setOpen] = useState<string | null>(null);
   const rows = useMemo(() => signals.filter((s) => (tab === "All" || s.horizon === tab) && (market === "All" || s.market === market) && (status === "All" || s.status === status))
     .sort((a, b) => b.confidence - a.confidence), [signals, tab, market, status]);

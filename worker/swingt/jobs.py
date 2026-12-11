@@ -128,9 +128,12 @@ def fundamentals_row(ticker: str, info: dict) -> dict:
         if v is not None and col in PCT_FIELDS:
             v *= 100  # store percentages as 0-100
         row[col] = v
-    dy = row["dividend_yield"]
-    if dy is not None and dy < 1:  # older yfinance returns a fraction
-        row["dividend_yield"] = dy * 100
+    # yfinance reports dividendYield already in percent (0.21 means 0.21%). trailingAnnualDividendYield is a
+    # fraction on every version, so prefer it; the old "below 1 means a fraction" guess inflated every yield
+    # under 1% a hundredfold (Apollo Hospitals showed 21%, dry run 2026-12-11).
+    tr = _num(info.get("trailingAnnualDividendYield"))
+    if tr is not None:
+        row["dividend_yield"] = tr * 100
     return row
 
 
@@ -158,6 +161,19 @@ def job_seed(db, cfg, a, detail):
     detail.update(markets=len(markets), instruments=len(inst))
 
 
+def bar_closed(market: str | None, d: dt.date, now: dt.datetime) -> bool:
+    """False for a daily bar whose session has not closed yet. A run that starts after the open (GitHub delays
+    scheduled runs, by two hours on 11 Dec) would otherwise store a few minutes of trading as that day's close.
+    Markets without a known session (FX) are kept as they are."""
+    from .news_measure import CLOSE, session_close_utc
+    if market not in CLOSE:
+        return True
+    close = session_close_utc(d, market)
+    if market == "CRYPTO":  # a UTC day's bar closes at the next midnight
+        close += dt.timedelta(days=1)
+    return now >= close
+
+
 def job_refresh_prices(db, cfg, a, detail, force_days: int | None = None):
     from .sources import YFinanceSource
     inst = _instruments(db, a.markets)
@@ -173,9 +189,12 @@ def job_refresh_prices(db, cfg, a, detail, force_days: int | None = None):
     if fresh:
         start = min(dt.date.fromisoformat(lasts[t]) for t in fresh) - dt.timedelta(days=7)
         got.update(src.fetch(fresh, start))
+    market_of = dict(zip(inst["ticker"], inst["market"]))
+    now = dt.datetime.now(dt.timezone.utc)
     rows = [{"ticker": t, "d": idx.date(), "open": r.open, "high": r.high, "low": r.low,
              "close": r.close, "volume": r.volume}
-            for t, df in got.items() for idx, r in df.iterrows()]
+            for t, df in got.items() for idx, r in df.iterrows() if bar_closed(market_of.get(t), idx.date(), now)]
+    detail["open_bars_skipped"] = sum(len(df) for df in got.values()) - len(rows)
     missing = sorted(set(tickers) - set(got))
     detail.update(tickers=len(tickers), fetched=len(got), rows=len(rows), missing=missing[:20])
     if missing and len(missing) > 0.2 * len(tickers):

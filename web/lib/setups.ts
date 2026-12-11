@@ -23,6 +23,13 @@ export function setupToSignal(s: SetupRow, currency: string): Signal {
   };
 }
 
+/** The Signals page's first status filter: Pending when anything is pending, else Near trigger when something is
+ *  close, else Pending. Before the open there is often nothing pending but several near triggers (dry run 2026-12-11). */
+export function defaultStatus(signals: Pick<Signal, "status">[]): Signal["status"] {
+  if (signals.some((s) => s.status === "Pending")) return "Pending";
+  return signals.some((s) => s.status === "Near trigger") ? "Near trigger" : "Pending";
+}
+
 /** One line on where new longs are allowed, naming the markets on each side of their 200-day average. */
 export function regimeLine(regimes: { market: string; state: string }[]): string {
   const above = regimes.filter((r) => r.state.startsWith("Above")).map((r) => r.market);
