@@ -4,7 +4,7 @@ import type {
 } from "../model";
 import { label, score } from "../scoring";
 import { istDaysAgo } from "../dates";
-import type { Impact, NewsItem } from "../news";
+import type { AnalystView, Impact, NewsItem } from "../news";
 
 // ------------------------------------------------------------------ PRNG
 function mulberry32(a: number) {
@@ -375,6 +375,16 @@ const NEWS: N[] = [
   [6, "news", "Monsoon rainfall ends the season above average", ["HINDUNILVR", "M&M"], ["Consumer", "Auto"], ["monsoon"]],
 ];
 
+/** Sample analyst views for some headlines (index into NEWS). Direction and confidence only, no numbers. */
+const SAMPLE_VIEWS: Record<number, AnalystView[]> = {
+  0: [{ kind: "symbol", target: "RELIANCE", direction: "flat", horizon: 1, confidence: "low", reason: "Unchanged output targets were widely expected, so the headline adds little new for refiners." }],
+  3: [{ kind: "sector", target: "Financials", direction: "flat", horizon: 1, confidence: "medium", reason: "A hold on the repo rate matches what the headline says markets expected." },
+      { kind: "symbol", target: "HDFCBANK", direction: "flat", horizon: 1, confidence: "low", reason: "No change in rates leaves lending margins where they were." }],
+  4: [{ kind: "symbol", target: "TCS", direction: "up", horizon: 5, confidence: "medium", reason: "A weaker rupee lifts export earnings once converted, as the headline describes." },
+      { kind: "theme", target: "rupee", direction: "down", horizon: 1, confidence: "low", reason: "The headline reports the rupee weakening against the dollar." }],
+  7: [{ kind: "symbol", target: "SUNPHARMA", direction: "up", horizon: 5, confidence: "medium", reason: "A US approval opens a new market for the drug named in the headline." }],
+};
+
 export function news(): NewsItem[] {
   const day = DAY_SEED();
   const rows = new Map(stocks().map((s) => [s.ticker, s]));
@@ -403,6 +413,6 @@ export function news(): NewsItem[] {
       }
     }
     return { id: day * 100 + i, source: "demo", kind, url: null, headline, summary: "", publishedAt: new Date(published).toISOString(),
-      symbols, sectors, themes, impacts };
+      symbols, sectors, themes, impacts, views: SAMPLE_VIEWS[i] ?? [] };
   });
 }

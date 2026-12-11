@@ -9,10 +9,28 @@ export type Impact = {
   retPct: number; excessPct: number; typicalPct: number; z: number; final: boolean;
 };
 
+/** The news analyst's view (18.4): direction and confidence only, never a number (guardrail 10, 2026-12-11). */
+export type AnalystView = {
+  kind: "symbol" | "sector" | "theme"; target: string; direction: "up" | "down" | "flat"; horizon: 1 | 5;
+  confidence: "low" | "medium" | "high"; reason: string;
+};
+
 export type NewsItem = {
   id: number; source: string; kind: "filing" | "news"; url: string | null; headline: string; summary: string;
-  publishedAt: string; symbols: string[]; sectors: string[]; themes: string[]; impacts: Impact[];
+  publishedAt: string; symbols: string[]; sectors: string[]; themes: string[]; impacts: Impact[]; views: AnalystView[];
 };
+
+/** Required wording beside every view (CLAUDE.md guardrail 10, owner decision 2026-12-11). */
+export const VIEW_LABEL = "Analyst view, a forecast, not advice";
+export const DIRECTION_TEXT = { up: "▲ Up", down: "▼ Down", flat: "▬ Flat" } as const;
+export const VIEW_HORIZON_TEXT = { 1: "next session", 5: "over 5 sessions" } as const;
+/** Until 18.5 scores views, there is no track record to show. */
+export const TRACK_RECORD_TEXT = "Track record: not enough history yet.";
+
+/** The view on one target, if the analyst gave one. */
+export function viewFor(item: NewsItem, kind: AnalystView["kind"], target: string): AnalystView | null {
+  return item.views.find((v) => v.kind === kind && v.target === target) ?? null;
+}
 
 /** Plain-language labels (guardrail 9): what the measurement found, never what will happen. */
 export const IMPACT_TEXT: Record<ImpactLabel, string> = {

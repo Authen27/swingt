@@ -675,7 +675,12 @@ Design rules:
     - The screener's 3-month and 1-year columns are still empty in LIVE (the worker doesn't persist them).
     - Run `refresh_fundamentals` once after any fresh setup, not only on Saturdays.
     - The owner asked about options context, market depth and automatic support and resistance. Options and depth need an owner decision on guardrails 7 and 5; automatic levels are step 13.2.
-- [ ] **18.4 News analyst views.**
+- [x] **18.4 News analyst views** (PR #36).
+  - Model: Claude Opus 5.5, effort low, with a $10/month cap (owner decision 2026-12-11; set in `news.analyst` in `local/config.yaml`).
+  - Built: `worker/swingt/news_analyst.py`, `jobs news_analyst` (daily runs and the bridge), migration `0009_news_views` (two tables, update-blocking trigger), and views on News, Overview and the stock page.
+  - The model sees only what was known at publication: the headline, its source and the linked names, not later prices.
+  - Follow-up: run a few real headlines once `ANTHROPIC_API_KEY` is set, and check the cost per headline against the $0.026 estimate.
+  - Original spec:
   - For each new headline, the analyst gives:
     - an event type (results, order or contract, rating, regulation, management, macro);
     - a direction per linked symbol, sector or theme (up, down or flat);

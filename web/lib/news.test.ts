@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { bestImpact, IMPACT_TEXT, moverRows, sourceText, themeText, type Impact, type NewsItem } from "./news";
+import { bestImpact, IMPACT_TEXT, moverRows, sourceText, themeText, viewFor, VIEW_LABEL, type Impact, type NewsItem } from "./news";
 
 const imp = (symbol: string, horizon: Impact["horizon"], label: Impact["label"] = "usual"): Impact =>
   ({ symbol, horizon, label, direction: "up", retPct: 1, excessPct: 1, typicalPct: 1.5, z: 0.7, final: horizon !== "now" });
 const item = (id: number, symbols: string[], publishedAt: string, impacts: Impact[] = []): NewsItem =>
-  ({ id, source: "finnhub", kind: "news", url: "https://example.com", headline: `h${id}`, summary: "", publishedAt, symbols, sectors: [], themes: [], impacts });
+  ({ id, source: "finnhub", kind: "news", url: "https://example.com", headline: `h${id}`, summary: "", publishedAt, symbols, sectors: [], themes: [], impacts, views: [] });
 
 describe("news labels", () => {
   it("has plain text for every label and theme", () => {
@@ -13,6 +13,16 @@ describe("news labels", () => {
     expect(themeText("new-theme")).toBe("New theme");
     expect(sourceText("rss:Reuters")).toBe("Reuters");
     expect(sourceText("sec")).toBe("SEC filing");
+  });
+});
+
+describe("analyst views", () => {
+  it("finds the view for a target and carries the required label", () => {
+    const n = { ...item(1, ["A"], "2026-12-10T05:00:00Z"), views: [
+      { kind: "symbol" as const, target: "A", direction: "up" as const, horizon: 5 as const, confidence: "low" as const, reason: "r" }] };
+    expect(viewFor(n, "symbol", "A")?.direction).toBe("up");
+    expect(viewFor(n, "sector", "A")).toBeNull();
+    expect(VIEW_LABEL).toBe("Analyst view, a forecast, not advice");
   });
 });
 

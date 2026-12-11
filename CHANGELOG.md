@@ -7,6 +7,14 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **News analyst views** (plan step 18.4, PR #36; guardrail 10 amendment of 2026-12-11):
+  - For each new linked headline, a new `news_analyst` worker job asks **Claude Opus 5.5** (owner decision) for an event type and, per linked stock, sector or theme, a direction (up, down, flat), a horizon (next session or 5 sessions), a confidence and a one-line reason citing the headline.
+  - It is a single structured-output call at low effort, with Anthropic's server-side refusal fallback on.
+  - The model never gives a number: reasons with digits, and views on targets the headline isn't linked to, are dropped.
+  - **Monthly cost cap: $10** (owner decision). A call is made only if its worst case still fits under the cap. Every call's tokens and cost are recorded, including refusals.
+  - Views are shown only on the news surfaces (News, Overview's Movers & news, the stock page's News section), under "Analyst view, a forecast, not advice" with "Track record: not enough history yet" until 18.5 scores them. An e2e guardrail check confirms they never appear on Signals, Screener, Picks, Trade, Journal or Paper Loop.
+  - Migration `0009_news_views` adds `news_analyses` and `news_views`: owner read, worker writes, and a trigger blocks every update, so views are never edited.
+  - Needs `ANTHROPIC_API_KEY` as an Actions secret, and in `worker/.env` for the bridge; until then the job skips.
 - **Movers & news** (web, plan step 18.3, PR #34):
   - **Overview** opens with *Movers & news*: up to three of your open trades, then up to three watchlist names, then the day's largest moves. Each row shows the move, the move against its index, and its newest linked headlines with what was measured after them. A *Latest news* panel sits beside it.
   - A new **News** page (in the sidebar under Markets) lists headlines and filings with their linked stocks, themes and sectors. For each stock it shows the measured label ("Large move after the news", "Large move around the news", "Moved before the news" or "Within its usual range"), its move against the index, and over what span.
