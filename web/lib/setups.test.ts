@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setupToSignal, regimeLine, retOver } from "./setups";
+import { defaultStatus, setupToSignal, regimeLine, retOver } from "./setups";
 
 describe("setupToSignal (LIVE v_setups rows)", () => {
   // Regression (PR #35): a setup that has not triggered showed "Stop ₹0.00 · Target ₹0.00" and status Expired.
@@ -18,6 +18,15 @@ describe("setupToSignal (LIVE v_setups rows)", () => {
       stop: 94, target: 115, note: null, market: "IN", as_of: "2026-12-10", name: null }, "INR");
     expect([s.stop, s.target, s.status]).toEqual([94, 115, "Pending"]);
     expect(s.rr).toBeCloseTo(2.5);
+  });
+});
+
+describe("defaultStatus", () => {
+  // Regression (PR #38): Signals opened on "Pending" and said "No signals match" while three setups were near trigger.
+  it("opens on near triggers when nothing is pending", () => {
+    expect(defaultStatus([{ status: "Near trigger" }, { status: "Expired" }])).toBe("Near trigger");
+    expect(defaultStatus([{ status: "Near trigger" }, { status: "Pending" }])).toBe("Pending");
+    expect(defaultStatus([])).toBe("Pending");
   });
 });
 

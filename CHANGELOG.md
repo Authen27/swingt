@@ -45,6 +45,10 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 - Pages render in Mumbai (`bom1`), next to you and the database, no longer in Washington, D.C. (`iad1`), and a visited page is kept for 30 seconds, so going back to it is instant (interaction audit I1 and I4, plan step 17.1, PR #28). Signing in clears that cache so signed-in pages show at once.
 
 ### Fixed
+- **Second pre-open dry run fixes** (PR #38):
+  - A price run that starts after a market opens no longer stores the day's first minutes as its close. GitHub started the 07:30 IST run at 09:29 IST on 11 Dec, which put a partial bar under RSI, setups, the trend line and the volume ratio until the evening run. Bars are now kept only once their session has closed (IN 15:30 IST, US 16:00 New York, crypto at UTC midnight).
+  - Dividend yields under 1% were stored a hundredfold too high (Apollo Hospitals showed 21%). They now come from the trailing yield, which is a fraction on every yfinance version.
+  - Signals opened on Pending and said "No signals match" while setups were near trigger. It now opens on Near trigger when nothing is pending.
 - **The menu now highlights the page you clicked at once** (PR #34). The shell's click listener ran after Next's links had cancelled the click's default, so it treated every menu click as already handled and waited for the server. It only looked instant when the page was already prefetched. It now listens in the capture phase.
 - **Pre-open dry run fixes** (PR #35), found using LIVE as the owner would before the NSE open:
   - A setup that has not triggered showed "Stop ₹0.00 · Target ₹0.00" and was filed as Expired. It now reads "Near trigger", with "stop and target are set when it triggers", on Signals (with a new Near trigger filter), Picks and the stock page. A Size link no longer carries a zero stop.
