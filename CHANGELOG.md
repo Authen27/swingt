@@ -30,6 +30,12 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 - Pages render in Mumbai (`bom1`), next to you and the database, no longer in Washington, D.C. (`iad1`), and a visited page is kept for 30 seconds, so going back to it is instant (interaction audit I1 and I4, plan step 17.1, PR #28). Signing in clears that cache so signed-in pages show at once.
 
 ### Fixed
+- **Pre-open dry run fixes** (PR #35), found using LIVE as the owner would before the NSE open:
+  - A setup that has not triggered showed "Stop ₹0.00 · Target ₹0.00" and was filed as Expired. It now reads "Near trigger", with "stop and target are set when it triggers", on Signals (with a new Near trigger filter), Picks and the stock page. A Size link no longer carries a zero stop.
+  - Briefing said "At least one market is below its 200-day average. No new longs there." even with NIFTY 50 above its average. It now names the markets where new longs are allowed and those where only exits are managed. It also lists near-trigger setups, with how far each is from its trigger.
+  - The stock page showed "—" for 3-month and 1-year returns in LIVE. They are now computed from the stored price history.
+  - Fundamentals were empty in LIVE because the weekly fundamentals job had not run since launch. It was run once (69 symbols saved).
+  - The agent quietly re-ran a generic analysis when asked for options, the order book, intraday volume or support and resistance. It now says first what swingT does not cover: derivatives are out of scope by design; there is no order book or intraday data; support and resistance are not computed yet.
 - Much of the text was 10–11 px, and figures were cut off on phones (UX audit F9 and F15, plan step 11.6, PR #26):
   - A new `DESIGN.md` sets a four-size type scale: caption 12, body-small 13, body 14 and title 20. It lives in `globals.css` under `@theme` as `text-caption`, `text-body-sm`, `text-body` and `text-title`, and nothing on screen is smaller than 12 px. All 8–13 px literals and chart font sizes moved onto the scale.
   - Table headers and KPI labels are sentence case at 12 px, no longer 11 px capitals.

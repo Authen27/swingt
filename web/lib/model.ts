@@ -20,8 +20,9 @@ export type IndexQuote = { name: string; market: Market; value: number; chg: num
 
 export type Signal = {
   id: string; ticker: string; name: string; market: Market; horizon: Horizon; side: "BUY" | "SELL";
-  strategy: string; entry: number; stop: number; target: number; rr: number; confidence: number;
-  status: "Pending" | "Executed" | "Expired"; createdAt: string; rationale: string[]; currency: string;
+  /** stop, target and rr are null until a setup triggers (LIVE "near" setups). */
+  strategy: string; entry: number; stop: number | null; target: number | null; rr: number | null; confidence: number;
+  status: "Pending" | "Executed" | "Expired" | "Near trigger"; createdAt: string; rationale: string[]; currency: string;
 };
 
 export type Position = {

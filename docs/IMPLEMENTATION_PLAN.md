@@ -666,6 +666,12 @@ Design rules:
   - Movers: your watchlist and open trades first, then the biggest movers, each with its linked headlines.
   - A news feed showing linked names, sectors and themes, the measured move and its label, and a source link.
   - Tagged e2e specs `@news` (DEMO sample data).
+- [x] **Fix: pre-open dry run (2026-12-11)** (PR #35). Owner asked for a pre-open walk-through in LIVE. Fixed: near-trigger setups showing a ₹0 stop and target; the Briefing's market-trend line; missing 3-month and 1-year returns on the stock page; fundamentals never loaded (the weekly job hadn't run yet); the agent not saying what it cannot answer.
+  - Follow-ups:
+    - `TATAMOTORS.NS` returns 404 at the fundamentals source (the company has demerged); update the universe.
+    - The screener's 3-month and 1-year columns are still empty in LIVE (the worker doesn't persist them).
+    - Run `refresh_fundamentals` once after any fresh setup, not only on Saturdays.
+    - The owner asked about options context, market depth and automatic support and resistance. Options and depth need an owner decision on guardrails 7 and 5; automatic levels are step 13.2.
 - [ ] **18.4 News analyst views.**
   - For each new headline, the analyst gives:
     - an event type (results, order or contract, rating, regulation, management, macro);

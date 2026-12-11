@@ -17,6 +17,19 @@ test.describe("agent desk", { tag: "@agent" }, () => {
     await expect(panel.getByText(/Evidence ledger · \d+ entries/i)).toBeVisible();
     await expect(panel.getByText(/Decision support, not licensed advice/)).toBeVisible();
   });
+
+  // Regression (PR #35): asked for options, the order book and support/resistance, the desk re-ran a generic analysis without saying so.
+  test("says what swingT does not cover before answering", async ({ page }) => {
+    await open(page, "/stock/TCS", "Tata Consultancy Services");
+    await page.getByRole("button", { name: /Ask agent/ }).click();
+    const box = page.getByPlaceholder(/^Ask .+…$/);
+    await box.fill("Show support and resistance for TCS, the order book, and an options setup for a long or short trade.");
+    await box.press("Enter");
+    const panel = page.locator("aside", { hasText: "Agent desk" });
+    await expect(panel.getByText(/Not covered by swingT: Options, futures and other derivatives are out of scope by design/)).toBeVisible({ timeout: 20_000 });
+    await expect(panel.getByText(/no order book or market depth/)).toBeVisible();
+    await expect(panel.getByText(/Support and resistance are not computed yet/)).toBeVisible();
+  });
 });
 
 test.describe("watchlist check", { tag: ["@agent", "@watchcheck"] }, () => {

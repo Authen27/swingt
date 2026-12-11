@@ -7,6 +7,7 @@ import { label, score } from "./scoring";
 import { openToPosition, rowToOpen, rowToTrade, type OpenTrade, type PositionRow } from "./journal";
 import { istToday } from "./dates";
 import { cleanDrawings, drawingsSymbol, type Drawing } from "./drawings";
+import { retOver, setupToSignal, type SetupRow } from "./setups";
 
 const CUR: Record<string, string> = { IN: "INR", US: "USD", UK: "GBP", JP: "JPY", CRYPTO: "USD", METALS: "USD" };
 const BENCH_NAME: Record<string, string> = { IN: "NIFTY 50", US: "S&P 500", UK: "FTSE 100", JP: "NIKKEI 225", CRYPTO: "Bitcoin", METALS: "Gold" };
@@ -48,7 +49,11 @@ export async function stockDetail(ticker: string): Promise<{ row: StockRow | nul
     sb.from("prices_daily").select("d,open,high,low,close,volume").eq("ticker", ticker).gte("d", since).order("d").limit(1000),
     sb.from("fundamentals").select("summary").eq("ticker", ticker).maybeSingle(),
   ]);
-  return { row: s.data ? fromLive(s.data) : null, bars: (b.data ?? []) as Bar[], summary: (f.data?.summary as string) ?? null };
+  const bars = (b.data ?? []) as Bar[];
+  const row = s.data ? fromLive(s.data) : null;
+  // The screener view has no 3-month or 1-year return; the stock page has the history to compute them.
+  if (row) { const c = bars.map((x) => x.close); row.ret3m ??= retOver(c, 63); row.ret1y ??= retOver(c, 252); }
+  return { row, bars, summary: (f.data?.summary as string) ?? null };
 }
 
 export async function indices(): Promise<IndexQuote[]> {
@@ -82,13 +87,7 @@ export async function indexBars(name: string): Promise<Bar[]> {
 export async function signals(): Promise<Signal[]> {
   if ((await getMode()) === "demo") return mock.signals();
   const { data } = await (await createClient()).from("v_setups").select("*");
-  return (data ?? []).map((s) => ({
-    id: `${s.ticker}-${s.setup}`, ticker: s.ticker, name: s.name ?? s.ticker, market: (s.market === "US" ? "US" : "IN") as Market,
-    horizon: "Swing" as const, side: "BUY" as const, strategy: s.setup === "breakout" ? "55-day breakout" : "Pullback to 20-day avg",
-    entry: s.trigger ?? s.close, stop: s.stop ?? 0, target: s.target ?? 0, rr: 2.5, confidence: s.status === "triggered" ? 70 : 55,
-    status: s.status === "triggered" ? "Pending" as const : "Expired" as const, createdAt: s.as_of, currency: CUR[s.market] ?? "INR",
-    rationale: [s.note ?? "Rule-based setup from the Desk engine"],
-  }));
+  return ((data ?? []) as SetupRow[]).map((s) => setupToSignal(s, CUR[s.market] ?? "INR"));
 }
 
 /** LIVE positions are the owner's open Journal trades valued at the latest close (rupees; US at USD/INR). */
@@ -139,14 +138,16 @@ export async function jobs(): Promise<JobRun[]> {
 export async function briefing(): Promise<Briefing | null> {
   if ((await getMode()) === "demo") return mock.briefing();
   const sb = await createClient();
-  const [reg, st] = await Promise.all([sb.from("v_regimes").select("*"), sb.from("v_setups").select("ticker,status")]);
+  const [reg, st] = await Promise.all([sb.from("v_regimes").select("*"), sb.from("v_setups").select("ticker,status,needs_pct").order("needs_pct")]);
   if (!reg.data?.length) return null;
   const trig = (st.data ?? []).filter((s) => s.status === "triggered").map((s) => s.ticker);
+  const near = (st.data ?? []).filter((s) => s.status === "near").map((s) => `${s.ticker} (${Number(s.needs_pct).toFixed(1)}% away)`);
   return {
     date: new Date().toISOString().slice(0, 10),
     regimes: reg.data.map((r) => ({ market: BENCH_NAME[r.market] ?? r.market, state: r.state === "risk-on" ? "Above 200-day avg" : "Below 200-day avg",
       note: r.stale ? "Data stale" : `${(r.chg_1d_pct ?? 0).toFixed(2)}% last session` })),
-    sections: [{ title: "Setups", tone: "watch", lines: [trig.length ? `Triggered: ${trig.join(", ")}` : "No setups triggered at the last close."] }],
+    sections: [{ title: "Setups", tone: "watch", lines: [trig.length ? `Triggered: ${trig.join(", ")}` : "No setups triggered at the last close.",
+      ...(near.length ? [`Near trigger, no stop or target until a close above the trigger: ${near.join(", ")}`] : [])] }],
   };
 }
 

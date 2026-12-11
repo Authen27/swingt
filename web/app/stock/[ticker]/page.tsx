@@ -34,7 +34,8 @@ export default async function StockPage({ params, searchParams }: Props) {
   const c = s.currency;
   const hi = bars.length ? Math.max(...bars.slice(-252).map((b) => b.high)) : null;
   const lo = bars.length ? Math.min(...bars.slice(-252).map((b) => b.low)) : null;
-  const levels = mine[0] ? [{ y: mine[0].stop, label: "Stop", color: "var(--down)" }, { y: mine[0].target, label: "Target", color: "var(--up)" }] : [];
+  const levels = mine[0] ? [{ y: mine[0].stop, label: "Stop", color: "var(--down)" }, { y: mine[0].target, label: "Target", color: "var(--up)" }]
+    .filter((l): l is { y: number; label: string; color: string } => l.y != null) : [];
   const checks: [string, boolean | null][] = [
     ["Above 200-day avg", s.above200], ["Above 50-day avg", s.above50], ["Within 25% of 52W high", s.pctFrom52wHigh == null ? null : s.pctFrom52wHigh >= -25],
     ["Outperforming index (3M)", s.rsVsBench == null ? null : s.rsVsBench > 0], ["ROE ≥ 15%", s.roe == null ? null : s.roe >= 15], ["Debt/equity ≤ 1×", s.de == null ? null : s.de <= 100],
@@ -87,7 +88,7 @@ export default async function StockPage({ params, searchParams }: Props) {
               {mine.map((m) => (
                 <div key={m.id} className="rounded-md bg-[var(--panel2)] p-2 text-xs">
                   <div className="flex justify-between"><span>{m.horizon} · {m.strategy}</span><SignalBadge s={m.side} /></div>
-                  <p className="num mt-1 text-[var(--muted)]">Entry {money(m.entry, m.currency)} · Stop {money(m.stop, m.currency)} · Target {money(m.target, m.currency)}</p>
+                  <p className="num mt-1 text-[var(--muted)]">{m.stop == null ? <>Near trigger at {money(m.entry, m.currency)} · stop and target are set when it triggers</> : <>Entry {money(m.entry, m.currency)} · Stop {money(m.stop, m.currency)} · Target {money(m.target, m.currency)}</>}</p>
                 </div>
               ))}
             </div>
