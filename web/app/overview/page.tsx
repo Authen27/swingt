@@ -14,7 +14,7 @@ import NewsList, { MEASURE_NOTE } from "@/components/news/NewsList";
 export const metadata: Metadata = { title: "Overview" };
 
 export default async function Overview() {
-  const [idx, pos, sig, tr, eq, st, news, open] = await Promise.all([repo.indices(), repo.positions(), repo.signals(), repo.trades(), repo.equityCurve(30), repo.stocks(), repo.news(), repo.openTrades()]);
+  const [idx, pos, sig, tr, eq, st, news, open, record] = await Promise.all([repo.indices(), repo.positions(), repo.signals(), repo.trades(), repo.equityCurve(30), repo.stocks(), repo.news(), repo.openTrades(), repo.newsTrackRecord()]);
   // Each market's main index (the first listed): the yardstick for "vs index".
   const indexChg: Record<string, number> = {};
   for (const i of idx) if (!(i.market in indexChg)) indexChg[i.market] = i.chgPct;
@@ -60,12 +60,12 @@ export default async function Overview() {
       <div className="mt-3 grid gap-3 xl:grid-cols-3 xl:items-start">
         <Panel title="Movers & news" className="xl:col-span-2" pad={false} right={<Link href="/news" className="text-xs text-[var(--accent)]">All news →</Link>}>
           {st.length ? (<>
-            <MoversNews stocks={st.map((s) => ({ ticker: s.ticker, name: s.name, chgPct: s.chgPct, market: s.market }))} news={news} open={openTickers} indexChg={indexChg} />
+            <MoversNews stocks={st.map((s) => ({ ticker: s.ticker, name: s.name, chgPct: s.chgPct, market: s.market }))} news={news} open={openTickers} indexChg={indexChg} record={record} />
             <p className="border-t border-[var(--line)] px-4 py-2 text-caption text-[var(--muted)]">{MEASURE_NOTE}</p>
           </>) : <Empty>{LIVE_EMPTY}</Empty>}
         </Panel>
         <Panel title="Latest news" pad={false} right={<Link href="/news" className="text-xs text-[var(--accent)]">News →</Link>}>
-          {news.length ? <NewsList items={news.slice(0, 5)} from="overview" /> : <Empty>No news yet.</Empty>}
+          {news.length ? <NewsList items={news.slice(0, 5)} from="overview" record={record} /> : <Empty>No news yet.</Empty>}
         </Panel>
       </div>
 

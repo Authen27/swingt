@@ -13,7 +13,11 @@ export type Impact = {
 export type AnalystView = {
   kind: "symbol" | "sector" | "theme"; target: string; direction: "up" | "down" | "flat"; horizon: 1 | 5;
   confidence: "low" | "medium" | "high"; reason: string;
+  /** Set once the horizon has closed and the worker scored the view (18.5). */
+  score?: ViewScore | null;
 };
+export type ViewScore = { outcome: "hit" | "miss" | "unclear"; realised: "up" | "down" | "flat"; excessPct: number };
+export type TrackRow = { grp: string; value: string; views: number; hits: number; misses: number; unclear: number };
 
 export type NewsItem = {
   id: number; source: string; kind: "filing" | "news"; url: string | null; headline: string; summary: string;
@@ -24,8 +28,20 @@ export type NewsItem = {
 export const VIEW_LABEL = "Analyst view, a forecast, not advice";
 export const DIRECTION_TEXT = { up: "▲ Up", down: "▼ Down", flat: "▬ Flat" } as const;
 export const VIEW_HORIZON_TEXT = { 1: "next session", 5: "over 5 sessions" } as const;
-/** Until 18.5 scores views, there is no track record to show. */
-export const TRACK_RECORD_TEXT = "Track record: not enough history yet.";
+/** Below this many judged views a hit rate is not shown (plan 18.5). */
+export const MIN_CASES = 10;
+export const OUTCOME_TEXT = { hit: "✓ Right", miss: "✕ Wrong", unclear: "– Too small to judge" } as const;
+
+/** The measured track record for views at this confidence: "Track record: right 7 of 12 judged for medium-confidence
+ *  views", or "not enough history yet" below MIN_CASES. Counts are the worker's; nothing is computed here but a label. */
+export function trackLine(record: TrackRow[], confidence?: AnalystView["confidence"]): string {
+  const row = (confidence && record.find((r) => r.grp === "confidence" && r.value === confidence)) || null;
+  const all = record.find((r) => r.grp === "all") ?? null;
+  const pick = row && row.hits + row.misses >= MIN_CASES ? row : all;
+  if (!pick || pick.hits + pick.misses < MIN_CASES) return "Track record: not enough history yet.";
+  const scope = pick === row ? `${confidence}-confidence views` : "all views";
+  return `Track record: right ${pick.hits} of ${pick.hits + pick.misses} judged for ${scope}.`;
+}
 
 /** The view on one target, if the analyst gave one. */
 export function viewFor(item: NewsItem, kind: AnalystView["kind"], target: string): AnalystView | null {

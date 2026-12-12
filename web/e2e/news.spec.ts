@@ -43,9 +43,19 @@ test.describe("news analyst views", { tag: ["@news", "@guardrail"] }, () => {
     const group = page.getByRole("group", { name: "Analyst view, a forecast, not advice" }).filter({ hasText: "TCS" }).first();
     await expect(group).toContainText("Analyst view, a forecast, not advice");
     await expect(group).toContainText(/▲ Up over 5 sessions · medium confidence/);
-    await expect(group).toContainText("Track record: not enough history yet.");
-    const reasons = await page.getByRole("group", { name: "Analyst view, a forecast, not advice" }).allInnerTexts();
-    for (const r of reasons) expect(r.replace(/over 5 sessions|Analyst view, a forecast, not advice/g, "")).not.toMatch(/[0-9]/);
+    await expect(group).toContainText("Track record: right 9 of 14 judged for medium-confidence views.");
+    // The model's own words carry no numbers; counts and scores beside them are the worker's measurements.
+    const texts = await page.getByRole("group", { name: "Analyst view, a forecast, not advice" }).allInnerTexts();
+    for (const t of texts) expect(t.replace(/over 5 sessions|Analyst view, a forecast, not advice|Track record:[^\n]*|· Scored:[^\n]*/g, "")).not.toMatch(/[0-9]/);
+  });
+
+  test("a scored view shows whether it was right and the measured move", async ({ page }) => {
+    await open(page, "/news", "News");
+    const views = page.getByRole("group", { name: "Analyst view, a forecast, not advice" });
+    await expect(views.filter({ hasText: "MARUTI" })).toContainText(/Scored: ✕ Wrong \([−-]1\.4% vs index\)/);
+    await expect(views.filter({ hasText: "AAPL" })).toContainText(/Scored: ✓ Right \(\+0\.3% vs index\)/);
+    // Low-confidence views have fewer than ten judged in the sample, so the line falls back to all views.
+    await expect(views.filter({ hasText: "AAPL" })).toContainText("Track record: right 15 of 26 judged for all views.");
   });
 
   test("Overview and the stock page show the view for that stock", async ({ page }) => {

@@ -2,7 +2,7 @@
 -- Every table must have RLS enabled; anon may read market data only while sign-in is disabled;
 -- nobody but the service role may write quotes_live.
 begin;
-select plan(28);
+select plan(32);
 
 -- RLS is on for every table in public.
 select is(
@@ -79,6 +79,14 @@ set local role authenticated;
 select throws_ok($$ insert into public.news_views (analysis_id, news_id, kind, target, direction, horizon, confidence, reason) values (1, 1, 'symbol', 'X', 'up', 1, 'low', 'r') $$, '42501', null, 'signed-in users cannot write views');
 reset role;
 select has_trigger('public', 'news_views', 'news_views_no_update', 'views cannot be updated');
+
+-- news_view_scores and news_track_record (0010): worker-written; scores never edited.
+select ok((select relrowsecurity from pg_class where oid = 'public.news_view_scores'::regclass), 'news_view_scores has RLS');
+select ok((select relrowsecurity from pg_class where oid = 'public.news_track_record'::regclass), 'news_track_record has RLS');
+select has_trigger('public', 'news_view_scores', 'news_view_scores_no_update', 'scores cannot be updated');
+set local role authenticated;
+select throws_ok($$ insert into public.news_track_record (grp, value, views, hits, misses, unclear) values ('all', 'all', 1, 1, 0, 0) $$, '42501', null, 'signed-in users cannot write the track record');
+reset role;
 
 select * from finish();
 rollback;

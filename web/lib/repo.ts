@@ -8,7 +8,7 @@ import { openToPosition, rowToOpen, rowToTrade, type OpenTrade, type PositionRow
 import { istToday } from "./dates";
 import { cleanDrawings, drawingsSymbol, type Drawing } from "./drawings";
 import { retOver, setupToSignal, type SetupRow } from "./setups";
-import type { AnalystView, Impact, NewsItem } from "./news";
+import type { AnalystView, Impact, NewsItem, TrackRow, ViewScore } from "./news";
 
 const CUR: Record<string, string> = { IN: "INR", US: "USD", UK: "GBP", JP: "JPY", CRYPTO: "USD", METALS: "USD" };
 const BENCH_NAME: Record<string, string> = { IN: "NIFTY 50", US: "S&P 500", UK: "FTSE 100", JP: "NIKKEI 225", CRYPTO: "Bitcoin", METALS: "Gold" };
@@ -158,8 +158,15 @@ export async function chartDrawings(ticker: string): Promise<Drawing[]> {
   return cleanDrawings(data?.drawings);
 }
 
+type ScoreRow = { outcome: ViewScore["outcome"]; realised: ViewScore["realised"]; excess_pct: number };
+const toScore = (s: ScoreRow | ScoreRow[] | null): ViewScore | null => {
+  const r = Array.isArray(s) ? s[0] : s;
+  return r ? { outcome: r.outcome, realised: r.realised, excessPct: r.excess_pct } : null;
+};
+
 type NewsRow = { id: number; source: string; kind: "filing" | "news"; url: string; headline: string; summary: string; published_at: string;
-  symbols: string[]; sectors: string[]; themes: string[]; news_views: AnalystView[] | null; news_impacts: { symbol: string; horizon: Impact["horizon"]; label: Impact["label"];
+  symbols: string[]; sectors: string[]; themes: string[];
+  news_views: (Omit<AnalystView, "score"> & { news_view_scores: ScoreRow | ScoreRow[] | null })[] | null; news_impacts: { symbol: string; horizon: Impact["horizon"]; label: Impact["label"];
   direction: Impact["direction"]; ret_pct: number; excess_pct: number; typical_pct: number; z: number; final: boolean }[] | null };
 
 /** Recent news and filings with their measured moves, newest first; only items linked to `symbol` when given. */
@@ -169,14 +176,22 @@ export async function news(symbol?: string, limit = 60): Promise<NewsItem[]> {
     return (symbol ? all.filter((n) => n.symbols.includes(symbol)) : all).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, limit);
   }
   let q = (await createClient()).from("news_items")
-    .select("id,source,kind,url,headline,summary,published_at,symbols,sectors,themes,news_impacts(symbol,horizon,label,direction,ret_pct,excess_pct,typical_pct,z,final),news_views(kind,target,direction,horizon,confidence,reason)")
+    .select("id,source,kind,url,headline,summary,published_at,symbols,sectors,themes,news_impacts(symbol,horizon,label,direction,ret_pct,excess_pct,typical_pct,z,final),news_views(kind,target,direction,horizon,confidence,reason,news_view_scores(outcome,realised,excess_pct))")
     .order("published_at", { ascending: false }).limit(limit);
   if (symbol) q = q.contains("symbols", [symbol]);
   const { data } = await q;
   return ((data ?? []) as NewsRow[]).map((r) => ({
     id: r.id, source: r.source, kind: r.kind, url: r.url, headline: r.headline, summary: r.summary, publishedAt: r.published_at,
-    symbols: r.symbols, sectors: r.sectors, themes: r.themes, views: r.news_views ?? [],
+    symbols: r.symbols, sectors: r.sectors, themes: r.themes,
+    views: (r.news_views ?? []).map(({ news_view_scores, ...v }) => ({ ...v, score: toScore(news_view_scores) })),
     impacts: (r.news_impacts ?? []).map((i) => ({ symbol: i.symbol, horizon: i.horizon, label: i.label, direction: i.direction,
       retPct: i.ret_pct, excessPct: i.excess_pct, typicalPct: i.typical_pct, z: i.z, final: i.final })),
   }));
+}
+
+/** The news analyst's measured track record by group, as the worker last rebuilt it (18.5). */
+export async function newsTrackRecord(): Promise<TrackRow[]> {
+  if ((await getMode()) === "demo") return mock.newsTrackRecord();
+  const { data } = await (await createClient()).from("news_track_record").select("grp,value,views,hits,misses,unclear");
+  return (data ?? []) as TrackRow[];
 }
