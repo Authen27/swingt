@@ -688,7 +688,12 @@ Design rules:
   - It reads the headline and summary, the linked names, the measured context, and its own track record.
   - Stored in `news_views` (migration, RLS). Shown with the guardrail 10 label.
   - Tests: output schema validation, a refusal path, the cost cap, and no numbers allowed in the reason.
-- [ ] **18.5 Score and learn.**
+- [x] **18.5 Score and learn** (PR #37).
+  - Built: `worker/swingt/news_score.py`, `jobs news_score` (daily runs after `news_measure`, and the bridge), migration `0010_news_scores` (`news_view_scores`, update-blocked; `news_track_record`), and the track-record line beside every analyst view.
+  - Scoring: a view on a stock is judged on `news_impacts.z` at its horizon. Below 0.5 usual moves counts as flat; a called move that stays flat is "unclear", not a miss.
+  - Groups with at least 10 judged views and a hit rate under 40% get a written rule in the analyst's instructions to use low confidence.
+  - Follow-ups: views on sectors and themes are not scored yet (they need a sector or theme move series); check the first real scores once `ANTHROPIC_API_KEY` is set.
+  - Original spec:
   - After each view's horizon, the worker scores it against the measured move relative to the index and the stock's usual range: hit, miss or flat, plus the size of the error.
   - It builds a track record by event type, sector, theme, source and confidence, with sample sizes.
   - That track record is fed back into the analyst's instructions. For example: "results headlines: your high-confidence views were right 9 of 20 times; use medium unless…".

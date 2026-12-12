@@ -7,6 +7,11 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **The news analyst, scored** (plan step 18.5, PR #37):
+  - A new `news_score` worker job judges each stock view once its horizon has closed, against the measured move beyond the index in units of the stock's usual move: hit, miss or unclear (a called move that stayed within half a usual move), plus the size of the error. Scores can't be edited.
+  - It rebuilds the track record by confidence, event type, source, sector, theme and horizon, with sample sizes, and writes it into the analyst's instructions. Groups with at least 10 judged views and a hit rate under 40% get a rule to use low confidence.
+  - Each analyst view now shows its outcome once scored and the analyst's hit rate beside it, or "Track record: not enough history yet" below 10 judged views.
+  - Migration `0010_news_scores` adds `news_view_scores` and `news_track_record`: owner read, worker writes, deleted with their news item.
 - **News analyst views** (plan step 18.4, PR #36; guardrail 10 amendment of 2026-12-11):
   - For each new linked headline, a new `news_analyst` worker job asks **Claude Opus 5.5** (owner decision) for an event type and, per linked stock, sector or theme, a direction (up, down, flat), a horizon (next session or 5 sessions), a confidence and a one-line reason citing the headline.
   - It is a single structured-output call at low effort, with Anthropic's server-side refusal fallback on.
