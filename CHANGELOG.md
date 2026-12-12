@@ -6,6 +6,8 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-12
+
 ### Added
 - **The news analyst, scored** (plan step 18.5, PR #37):
   - A new `news_score` worker job judges each stock view once its horizon has closed, against the measured move beyond the index in units of the stock's usual move: hit, miss or unclear (a called move that stayed within half a usual move), plus the size of the error. Scores can't be edited.
@@ -70,6 +72,15 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - **Colour-blind colours**, a toggle in the header (and under More → Display on phones), shows gains in blue and losses in orange instead of green and red. The 50-day line on the stock chart turns green so it can't be mistaken for a loss. The choice is kept in a cookie, like the DEMO/LIVE switch, so pages load in the chosen colours.
   - Research's sector bars print their value with its sign ("+5.78%", "−6.88%"), placed clear of the sector names.
   - Changes already carry their sign everywhere. Stops and targets already sit under labelled columns.
+
+### Database
+- Migrations applied to the live database (dates in UTC): `0006_chart_drawings` on 2026-12-10 (PR #27), `0007_news` and `0008_news_impacts` on 2026-12-10 (PRs #32, #33), `0009_news_views` on 2026-12-11 (PR #36) and `0010_news_scores` on 2026-12-12 (PR #37), each before its PR merged. 0010 is recorded in the database's migration history as `news_scores`.
+
+### Rolled out
+- `@news`: Movers & news on Overview, the News page and the stock page's News section, live (PR #34). LIVE stays empty until a news source key (`FINNHUB_API_KEY` or `SEC_USER_AGENT`) is set as an Actions secret (PRs #32, #33).
+- `@news`: the news analyst's views and their scores, live on the news surfaces only (PRs #36, #37). The jobs skip until `ANTHROPIC_API_KEY` is set as an Actions secret.
+- `@drawings`: chart lines saved to your account in LIVE when signed in, live (PR #27).
+- Interaction audit fixes 17.1–17.3 and UX audit fixes 11.5–11.6, live (PRs #25, #26, #28–#30).
 
 ## [0.8.0] - 2026-12-10
 
