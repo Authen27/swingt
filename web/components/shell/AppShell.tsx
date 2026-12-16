@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Icon from "./Icon";
 import { useShell } from "./ShellContext";
 import AgentPanel from "@/components/agent/AgentPanel";
@@ -38,6 +38,16 @@ function Clock() {
       <span className="font-mono text-caption text-[var(--muted)]">{f("Asia/Kolkata")} IST · {f("America/New_York")} ET</span>
     </div>
   );
+}
+
+/**
+ * Holds the page so that the <div> around it never waits for it. The page can't render until its code chunks have
+ * loaded; if one arrives after hydration has started, the component that receives the page waits and React retries it.
+ * React 19.2 (bundled with Next.js 15.5) retries a host element from the wrong place in the server HTML and reports
+ * hydration error #418; a function component is retried correctly. React 19.3 fixes the bug (e2e/hydration.spec.ts).
+ */
+function PageSlot({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
 }
 
 function ModeToggle() {
@@ -87,6 +97,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [width, setWidth] = useState(440);
   const drag = useRef(false);
+  // The same element until the page changes, so the shell's own state updates skip the page. A new element on every
+  // render reached the page's loading boundary before it had hydrated, and React then rendered the page again in the
+  // browser instead of using the server's HTML.
+  const page = useMemo(() => <PageSlot>{children}</PageSlot>, [children]);
   // The page the owner just clicked: shown as current at once, before the server answers (interaction audit I2).
   const [pending, setPending] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
@@ -175,7 +189,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <main className="min-w-0 flex-1 overflow-y-auto pb-16 md:pb-0">
-          <div className="mx-auto max-w-[1400px] px-4 py-5">{children}</div>
+          <div className="mx-auto max-w-[1400px] px-4 py-5">{page}</div>
         </main>
 
         {agentOpen && (

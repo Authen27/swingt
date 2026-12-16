@@ -6,6 +6,9 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+### Fixed
+- **Intermittent hydration error #418** (plan step 17.7, PR #40): about once in 900 loads, a page logged React hydration error #418 and was rebuilt in the browser, which made the Briefing smoke test flaky. The cause is a React 19.2 bug, triggered when a page's code chunk arrives after hydration has started. `AppShell` now hands the page to a small component that React retries correctly. A new `@shell` regression test holds the chunks back to reproduce it.
+
 ## [0.9.0] - 2026-12-12
 
 ### Added
