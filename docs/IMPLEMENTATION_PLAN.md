@@ -613,11 +613,28 @@ The main cause: pages render at `iad1` (Washington, D.C.) while requests enter a
   - `AppShell` marks the clicked link current at once and shows a top progress bar after 150 ms, giving up after 15 s.
   - `app/error.tsx` has Try again and Open overview.
   - Reduced motion stops the skeleton pulse, the progress bar and the dot.
-  - Follow-up: React hydration error #418 was seen once on `/system` in a full e2e run on this branch. It wasn't reproduced in 208 repeat runs. Find the cause if it recurs (CLAUDE.md: a flaky test is a bug).
+  - Follow-up: React hydration error #418 was seen once on `/system` in a full e2e run on this branch. It wasn't reproduced in 208 repeat runs. Found and fixed in 17.7.
 - [x] **17.3 Pending and success states for server actions, Undo instead of confirm** (PR #30) (I3, I8, I9): `useTransition`, optimistic switches, "Saving…" / "Saved", a 5 s Undo toast, highlighting a new trade row, and the R result when a trade is closed.
 - [ ] **17.4 Motion tokens, button states and reduced motion** (I6, I10, I11): `:active`, `:disabled` and `:focus-visible` styles; token durations; the agent panel slide and step fade.
 - [ ] **17.5 Price tick flash** (I7): up or down tint fading over 600 ms, respecting the palette and reduced motion.
 - [ ] **17.6 Chart line hover, selection, undo, and keyboard shortcuts** (I12, I13).
+- [x] **17.7 Fix the intermittent hydration error #418** (the Briefing smoke flake; PR #40).
+  - Seen about once in 900 production loads, on any page with a loading boundary.
+  - Cause: React 19.2, bundled with Next.js 15.5, has a hydration bug.
+    - The page under `AppShell`'s content `<div>` can't render until its client chunks load, including `app/error`, which comes from the CDN.
+    - If one arrives after hydration has started, that `<div>` suspends and React retries it from inside itself, then reports a mismatch.
+    - React 19.3 fixes the retry (`replaySuspendedUnitOfWork` resets the hydration cursor).
+  - Fix: `AppShell` hands the page to a `PageSlot` function component, which React retries correctly.
+    - The slot element is memoized on `children`.
+    - A new element on every shell render reached the page's loading boundary before it hydrated, and React then re-rendered the page in the browser on 7 of 9 loads.
+  - Tests: `e2e/hydration.spec.ts` (`@shell`) holds the `app/error` and page chunks until hydration has started.
+    - Without the fix, 4–6 of its 8 runs hit #418 on every try.
+    - With the fix, 64 of 64 passed.
+  - Follow-ups:
+    - Already on `main`: React sometimes drops the streamed server HTML and renders the page in the browser, with nothing logged. It happened on 7 of 45 loads of `/trade`, `/briefing` and `/overview` locally, and on 3 of 45 with this fix.
+      - Likely cause: a context update (for example `LiveQuotes` `setNow`) reaching the page's loading boundary before it hydrates.
+      - Check for it: keep the server's first `<h1>` connected after hydration. That check was dropped from this PR because `main` fails it too.
+    - Upgrade to Next.js 16 / React 19.3, then remove `PageSlot`.
 
 ## Phase 18 — Movers & news, with a news analyst that forecasts, measures and learns (owner request 2026-12-11)
 
