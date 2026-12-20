@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useShell } from "@/components/shell/ShellContext";
 import { createClient } from "@/lib/supabase/client";
 import { money, num, pct, tone } from "@/lib/format";
+import { useNow } from "@/lib/browser-store";
 import { demoPrice, feedSummary, freshness, fromRow, upsertQuote, type LiveQuote } from "@/lib/live";
 
 type Ctx = { quotes: Record<string, LiveQuote>; demoStep: number; now: number; connected: boolean };
@@ -16,9 +17,7 @@ export function LiveQuotesProvider({ children }: { children: React.ReactNode }) 
   const [quotes, setQuotes] = useState<Record<string, LiveQuote>>({});
   const [connected, setConnected] = useState(false);
   const [demoStep, setDemoStep] = useState(0);
-  const [now, setNow] = useState(0);
-
-  useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
+  const now = useNow(5000);
 
   useEffect(() => {
     if (mode !== "demo") return;
@@ -102,9 +101,10 @@ export function FeedStatus() {
   if (mode === "demo") {
     return <span className="hidden rounded border border-[var(--line)] px-1.5 py-0.5 text-caption text-[var(--muted)] md:inline" title="Demo mode simulates small price moves every 5 seconds">Prices: simulated</span>;
   }
-  const s = feedSummary(quotes, now || Date.now());
-  const on = connected && s.live > 0;
-  const text = !connected ? "Prices: connecting" : s.count === 0 ? "Prices: no data" : on ? `Prices: ${s.live} live` : "Prices: idle";
+  // `now` is 0 until the page has hydrated; until then the feed reads as connecting.
+  const s = feedSummary(quotes, now);
+  const on = !!now && connected && s.live > 0;
+  const text = !now || !connected ? "Prices: connecting" : s.count === 0 ? "Prices: no data" : on ? `Prices: ${s.live} live` : "Prices: idle";
   const title = s.lastAgeS == null ? "No quotes yet. Start the bridge: python -m swingt.live"
     : `${s.count} symbols · last update ${s.lastAgeS}s ago${on ? "" : " · bridge stopped or market closed"}`;
   return (

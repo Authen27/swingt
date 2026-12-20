@@ -7,13 +7,14 @@ import Icon from "./Icon";
 import { useShell } from "./ShellContext";
 import AgentPanel from "@/components/agent/AgentPanel";
 import { FeedStatus } from "@/components/live/LiveQuotes";
+import { flag, useNow, useStored, type Codec } from "@/lib/browser-store";
 
 import { MOBILE_TABS, MORE, NAV } from "./nav";
 import PaletteToggle from "./PaletteToggle";
 import Toaster from "./Toaster";
 
-function marketState(tz: string, open: [number, number], close: [number, number]) {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
+function marketState(now: Date, tz: string, open: [number, number], close: [number, number]) {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(now);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   const mins = Number(get("hour")) * 60 + Number(get("minute"));
   const wk = !["Sat", "Sun"].includes(get("weekday"));
@@ -21,12 +22,12 @@ function marketState(tz: string, open: [number, number], close: [number, number]
 }
 
 function Clock() {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
-  if (!now) return <span className="w-36" />;
+  const ms = useNow(15000);
+  if (!ms) return <span className="w-36" />;
+  const now = new Date(ms);
   const f = (tz: string) => new Intl.DateTimeFormat("en-IN", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
-  const inOpen = marketState("Asia/Kolkata", [9, 15], [15, 30]);
-  const usOpen = marketState("America/New_York", [9, 30], [16, 0]);
+  const inOpen = marketState(now, "Asia/Kolkata", [9, 15], [15, 30]);
+  const usOpen = marketState(now, "America/New_York", [9, 30], [16, 0]);
   const pill = (on: boolean, l: string) => (
     <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-caption font-medium ${on ? "bg-[var(--up-soft)] text-[var(--up)]" : "bg-[var(--chip)] text-[var(--muted)]"}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${on ? "bg-[var(--up)]" : "bg-[var(--muted)]"}`} />{l} {on ? "OPEN" : "CLOSED"}
@@ -40,17 +41,21 @@ function Clock() {
   );
 }
 
+function setModeCookie(m: "demo" | "live") {
+  document.cookie = `swingt_mode=${m}; path=/; max-age=31536000; samesite=lax`;
+}
+
 function ModeToggle() {
   const { mode } = useShell();
   const router = useRouter();
   // The switch flips at once and says it's switching while the server sends the other data (interaction audit I3).
   const [want, setWant] = useState<"demo" | "live" | null>(null);
   const [switching, startSwitch] = useTransition();
-  useEffect(() => { if (!switching) setWant(null); }, [switching, mode]);
-  const shown = want ?? mode;
+  // The wanted mode shows only while the switch is under way; after it, the server's mode is the truth.
+  const shown = (switching ? want : null) ?? mode;
   const set = (m: "demo" | "live") => {
     if (m === shown) return;
-    document.cookie = `swingt_mode=${m}; path=/; max-age=31536000; samesite=lax`;
+    setModeCookie(m);
     setWant(m);
     startSwitch(() => router.refresh());
   };
@@ -69,10 +74,16 @@ function ModeToggle() {
   );
 }
 
+const ON_OFF = flag();
+const NAV_COLLAPSED = flag("c", "e");
+const AGENT_W: Codec<number> = {
+  parse: (raw) => { const w = Number(raw); return w >= 340 && w <= 900 ? w : undefined; },
+  stringify: (w) => String(w),
+};
+
 function AutoToggle() {
-  const [auto, setAuto] = useState(false);
-  useEffect(() => { try { setAuto(localStorage.getItem("swingt.auto") === "1"); } catch {} }, []);
-  const flip = () => { const v = !auto; setAuto(v); try { localStorage.setItem("swingt.auto", v ? "1" : "0"); } catch {} };
+  const [auto, setAuto] = useStored("swingt.auto", false, ON_OFF);
+  const flip = () => setAuto(!auto);
   return (
     <button onClick={flip} title="Automatic paper loop: scans open and re-check simulated positions on schedule. Never places real orders."
       className={`hidden rounded border px-1.5 py-0.5 text-caption font-semibold sm:inline ${auto ? "border-[var(--accent)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--muted)]"}`}>
@@ -84,13 +95,18 @@ function AutoToggle() {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { agentOpen, setAgentOpen, mode } = useShell();
-  const [collapsed, setCollapsed] = useState(false);
-  const [width, setWidth] = useState(440);
+  const [collapsed, setCollapsed] = useStored("swingt.nav", false, NAV_COLLAPSED);
+  const [savedWidth, setSavedWidth] = useStored("swingt.agentW", 440, AGENT_W);
+  // While the panel edge is dragged, its width follows the pointer; it is saved when the drag ends.
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const width = dragWidth ?? savedWidth;
   const drag = useRef(false);
   // The page the owner just clicked: shown as current at once, before the server answers (interaction audit I2).
   const [pending, setPending] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
-  useEffect(() => { setPending(null); setSlow(false); }, [path]);
+  // A new path means the navigation landed: clear the pending state while rendering, not in an effect.
+  const [landed, setLanded] = useState(path);
+  if (landed !== path) { setLanded(path); setPending(null); setSlow(false); }
   useEffect(() => {
     if (!pending) return;
     const t = setTimeout(() => setSlow(true), 150); // a progress bar only when the change isn't instant
@@ -114,19 +130,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    try { const w = Number(localStorage.getItem("swingt.agentW")); if (w >= 340 && w <= 900) setWidth(w); setCollapsed(localStorage.getItem("swingt.nav") === "c"); } catch {}
-  }, []);
-  useEffect(() => {
-    const move = (e: PointerEvent) => { if (!drag.current) return; const w = Math.min(900, Math.max(340, window.innerWidth - e.clientX)); setWidth(w); };
-    const up = () => { if (drag.current) { drag.current = false; document.body.style.userSelect = ""; try { localStorage.setItem("swingt.agentW", String(width)); } catch {} } };
+    const move = (e: PointerEvent) => { if (!drag.current) return; const w = Math.min(900, Math.max(340, window.innerWidth - e.clientX)); setDragWidth(w); };
+    const up = () => { if (drag.current) { drag.current = false; document.body.style.userSelect = ""; setSavedWidth(width); setDragWidth(null); } };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
     return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
-  }, [width]);
+  }, [width, setSavedWidth]);
 
   if (path.startsWith("/login")) return <>{children}</>;
   const here = pending ?? path;
   const active = (h: string) => here === h || here.startsWith(h + "/") || (h === "/screener" && here.startsWith("/stock"));
-  const toggleNav = () => { const c = !collapsed; setCollapsed(c); try { localStorage.setItem("swingt.nav", c ? "c" : "e"); } catch {} };
+  const toggleNav = () => setCollapsed(!collapsed);
 
   return (
     <div className="flex h-dvh flex-col">

@@ -17,6 +17,7 @@ import { baseSymbol } from "@/lib/symbols";
 import { outcome, tradeProblem, type OpenTrade, type TradeInput } from "@/lib/journal";
 import { closeTrade, deleteTrade, logTrade } from "./actions";
 import { toast } from "@/lib/toast";
+import { useStored, type Codec } from "@/lib/browser-store";
 
 const NOTES = "swingt.journalNotes";
 const MINE = "swingt.myTrades";
@@ -34,19 +35,32 @@ const toInput = (f: Form): TradeInput => ({
   target: f.target.trim() ? toNum(f.target) : null, exitPrice: f.exit.trim() ? toNum(f.exit) : null, exitDate: f.exitDate || null,
   notes: f.notes, tags: f.tags.split(",").map((v) => v.trim()).filter(Boolean),
 });
-const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+// Kept in this browser. Module constants, so an unchanged value keeps its identity between renders.
+const listOf = <T,>(): Codec<T[]> => ({
+  parse: (raw) => { try { const v = JSON.parse(raw); return Array.isArray(v) ? (v as T[]) : undefined; } catch { return undefined; } },
+  stringify: (v) => JSON.stringify(v),
+});
+const TRADES = listOf<Trade>(), OPEN = listOf<OpenTrade>();
+const NOTE_MAP: Codec<Record<string, string>> = {
+  parse: (raw) => { try { const v = JSON.parse(raw); return v && typeof v === "object" && !Array.isArray(v) ? v : undefined; } catch { return undefined; } },
+  stringify: (v) => JSON.stringify(v),
+};
+const NO_TRADES: Trade[] = [], NO_OPEN: OpenTrade[] = [], NO_NOTES: Record<string, string> = {};
+
+/** Trade's "Log this trade" link: /journal?log=1&ticker=…&entry=…&stop=…&qty=… opens the form filled in. */
+export type Prefill = { ticker: string; entry: string; stop: string; qty: string } | null;
 
 /**
  * mode "live": trades are the owner's database rows (Server Actions in ./actions.ts), saved only when signed in.
  * mode "demo": sample trades plus trades kept in this browser.
  */
-export default function JournalClient({ trades: seed, openTrades: serverOpen = [], mode = "demo", canSave = false, lastPrices = {} }: {
-  trades: Trade[]; openTrades?: OpenTrade[]; mode?: "demo" | "live"; canSave?: boolean; lastPrices?: Record<string, number>;
+export default function JournalClient({ trades: seed, openTrades: serverOpen = [], mode = "demo", canSave = false, lastPrices = {}, prefill = null }: {
+  trades: Trade[]; openTrades?: OpenTrade[]; mode?: "demo" | "live"; canSave?: boolean; lastPrices?: Record<string, number>; prefill?: Prefill;
 }) {
   const router = useRouter();
   const live = mode === "live";
-  const [mine, setMine] = useState<Trade[]>([]);
-  const [mineOpen, setMineOpen] = useState<OpenTrade[]>([]);
+  const [mine, setMine] = useStored(MINE, NO_TRADES, TRADES);
+  const [mineOpen, setMineOpen] = useStored(MINE_OPEN, NO_OPEN, OPEN);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Rows deleted but still undoable (database trades; browser trades are restored directly) and the just-saved symbol.
@@ -54,33 +68,19 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
   const [fresh, setFresh] = useState<string | null>(null);
   useEffect(() => { if (!fresh) return; const t = setTimeout(() => setFresh(null), 1500); return () => clearTimeout(t); }, [fresh]);
   const [closing, setClosing] = useState<{ id: string; exit: string; date: string; reason: string; err: string | null } | null>(null);
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useStored(NOTES, NO_NOTES, NOTE_MAP);
   // IST date strings so the UTC server and the IST browser render the same calendar (see lib/dates.ts).
   const [month, setMonth] = useState(() => istToday().slice(0, 7));
   const [day, setDay] = useState(() => istToday());
   const [strategy, setStrategy] = useState("All strategies");
   const [tag, setTag] = useState("All tags");
-  const [draft, setDraft] = useState("");
-  const [saved, setSaved] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState<Form>(blank);
-
-  useEffect(() => {
-    try {
-      setNotes(JSON.parse(localStorage.getItem(NOTES) ?? "{}"));
-      setMine(JSON.parse(localStorage.getItem(MINE) ?? "[]"));
-      setMineOpen(JSON.parse(localStorage.getItem(MINE_OPEN) ?? "[]"));
-    } catch {}
-  }, []);
-  // Trade's "Log this trade" opens the form filled in: /journal?log=1&ticker=…&entry=…&stop=…&qty=…
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    if (q.get("log") !== "1") return;
-    const v = (k: string) => (q.get(k) ?? "").slice(0, 24);
-    setForm((f) => ({ ...f, ticker: v("ticker").toUpperCase(), entry: v("entry"), stop: v("stop"), qty: v("qty") }));
-    setAdding(true);
-  }, []);
-  useEffect(() => { setDraft(notes[day] ?? ""); setSaved(false); }, [day, notes]);
+  // The note being typed for a day; until the owner types, the box shows that day's saved note.
+  const [edit, setEdit] = useState<{ day: string; text: string } | null>(null);
+  const draft = edit?.day === day ? edit.text : notes[day] ?? "";
+  const [savedDay, setSavedDay] = useState<string | null>(null);
+  const saved = savedDay === day;
+  const [adding, setAdding] = useState(prefill != null);
+  const [form, setForm] = useState<Form>(() => (prefill ? { ...blank(), ...prefill } : blank()));
 
   // In LIVE with sign-in, trades still in this browser are offered for moving to the account instead of mixed in.
   const local = !(live && canSave);
@@ -101,13 +101,18 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
   const inr = (v: number | null | undefined) => (v == null ? "—" : money(v, "INR", 0));
   const none = "No closed trades yet";
 
-  const curve = useMemo(() => { let c = 0; return [...shown].reverse().map((t) => ({ d: t.date, r: (c += t.r) })); }, [shown]);
+  const curve = useMemo(() => {
+    const out: { d: string; r: number }[] = [];
+    let c = 0;
+    for (const t of [...shown].reverse()) { c += t.r; out.push({ d: t.date, r: c }); }
+    return out;
+  }, [shown]);
   const byDay = useMemo(() => { const m = new Map<string, number>(); shown.forEach((t) => m.set(t.date, (m.get(t.date) ?? 0) + t.pnl)); return m; }, [shown]);
 
   const cells = useMemo(() => monthGrid(month), [month]);
   const maxAbs = Math.max(1, ...[...byDay.values()].map(Math.abs));
 
-  const saveNote = () => { const n = { ...notes, [day]: draft }; setNotes(n); try { localStorage.setItem(NOTES, JSON.stringify(n)); } catch {} setSaved(true); };
+  const saveNote = () => { setNotes({ ...notes, [day]: draft }); setEdit(null); setSavedDay(day); };
   /** A trade saved in this browser (DEMO, or LIVE before signing in). */
   const keepLocally = (t: TradeInput) => {
     const ticker = t.ticker.toUpperCase(), cur = t.market === "US" ? "USD" : "INR";
@@ -116,11 +121,11 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
       const tr: Trade = { id: `M${Date.now()}`, date: t.exitDate, ticker, name: ticker, market: t.market, strategy: t.strategy, side: t.side,
         entry: t.entry, exit: t.exitPrice, qty: t.qty, pnl: o.pnl, pnlPct: o.pnlPct, r: o.r,
         holdDays: Math.max(0, Math.round((Date.parse(t.exitDate) - Date.parse(t.entryDate)) / 864e5)), tags: t.tags, notes: t.notes, currency: cur };
-      const n = [tr, ...mine]; setMine(n); save(MINE, n);
+      setMine([tr, ...mine]);
     } else {
       const ot: OpenTrade = { id: `M${Date.now()}`, ticker, market: t.market, side: t.side, strategy: t.strategy, entryDate: t.entryDate, entry: t.entry,
         qty: t.qty, stop: t.stop, target: t.target, ltp: null, pnl: null, pnlPct: null, toStopPct: null, days: 0, currency: cur, notes: t.notes, tags: t.tags };
-      const n = [ot, ...mineOpen]; setMineOpen(n); save(MINE_OPEN, n);
+      setMineOpen([ot, ...mineOpen]);
     }
   };
 
@@ -157,7 +162,7 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
       if (!r.ok) { setClosing({ ...closing, err: r.error }); return; }
       router.refresh();
     } else {
-      const n = mineOpen.filter((x) => x.id !== t.id); setMineOpen(n); save(MINE_OPEN, n);
+      setMineOpen(mineOpen.filter((x) => x.id !== t.id));
       keepLocally({ ticker: t.ticker, market: t.market as "IN" | "US", side: t.side, strategy: t.strategy, entryDate: t.entryDate, entry: t.entry, qty: t.qty,
         stop: t.stop, target: t.target, exitPrice: exit, exitDate: closing.date, notes: [t.notes, closing.reason].filter(Boolean).join(" · ").slice(0, 500), tags: t.tags });
     }
@@ -185,13 +190,13 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
     }
     // Browser trade: remove it now and put it back on Undo.
     const wasOpen = mineOpen.find((x) => x.id === id), wasClosed = mine.find((x) => x.id === id);
-    const no = mineOpen.filter((x) => x.id !== id); setMineOpen(no); save(MINE_OPEN, no);
-    const nc = mine.filter((x) => x.id !== id); setMine(nc); save(MINE, nc);
+    setMineOpen(mineOpen.filter((x) => x.id !== id));
+    setMine(mine.filter((x) => x.id !== id));
     toast({
       text: `Deleted ${ticker}`,
       action: { label: "Undo", run: () => {
-        if (wasOpen) setMineOpen((cur) => { const n = cur.some((x) => x.id === id) ? cur : [wasOpen, ...cur]; save(MINE_OPEN, n); return n; });
-        if (wasClosed) setMine((cur) => { const n = cur.some((x) => x.id === id) ? cur : [wasClosed, ...cur]; save(MINE, n); return n; });
+        if (wasOpen) setMineOpen((cur) => (cur.some((x) => x.id === id) ? cur : [wasOpen, ...cur]));
+        if (wasClosed) setMine((cur) => (cur.some((x) => x.id === id) ? cur : [wasClosed, ...cur]));
       } },
     });
   };
@@ -216,7 +221,7 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
     }
     setBusy(false);
     if (failed.length) { setErr(`Couldn't move ${failed.join(", ")}. They're still in this browser.`); return; }
-    setMine([]); setMineOpen([]); save(MINE, []); save(MINE_OPEN, []);
+    setMine([]); setMineOpen([]);
     router.refresh();
   };
 
@@ -261,7 +266,7 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
         </Panel>
 
         <Panel title={`Journal — ${dateHeading(day)}`} right={<button className="btn btn-primary" onClick={saveNote}>{saved ? "Saved" : "Save"}</button>}>
-          <textarea value={draft} onChange={(e) => { setDraft(e.target.value); setSaved(false); }} rows={9} className="input w-full resize-y"
+          <textarea value={draft} onChange={(e) => { setEdit({ day, text: e.target.value }); setSavedDay(null); }} rows={9} className="input w-full resize-y"
             placeholder="Pre-market plan, what went right, what to fix. Saved in this browser." aria-label="Journal note" />
           <div className="mt-2 space-y-1">
             {trades.filter((t) => t.date === day).map((t) => (

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useBrowserValue } from "@/lib/browser-store";
 import { useRouter } from "next/navigation";
 
 /** Cookie the server reads to set <html data-palette="cb"> (see app/layout.tsx and globals.css). */
@@ -12,11 +13,13 @@ export const PALETTE_COOKIE = "swingt_palette";
  */
 export default function PaletteToggle({ className = "" }: { className?: string }) {
   const router = useRouter();
-  const [cb, setCb] = useState(false);
-  useEffect(() => { setCb(document.documentElement.dataset.palette === "cb"); }, []);
+  // The server already set <html data-palette>; read it from there, then follow the owner's clicks.
+  const initial = useBrowserValue(() => document.documentElement.dataset.palette === "cb", false);
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const cb = chosen ?? initial;
   const flip = () => {
     const next = !cb;
-    setCb(next);
+    setChosen(next);
     if (next) document.documentElement.dataset.palette = "cb";
     else delete document.documentElement.dataset.palette;
     document.cookie = `${PALETTE_COOKIE}=${next ? "cb" : "standard"}; path=/; max-age=31536000; samesite=lax`;

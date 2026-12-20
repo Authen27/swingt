@@ -652,12 +652,38 @@ The main cause: pages render at `iad1` (Washington, D.C.) while requests enter a
   - Gate: lint (0 errors, 18 warnings), typecheck, vitest 117 passed / 1 skipped, build, release check, no secrets in `.next/static`. Full e2e: 137 of 138 passed with Playwright's own server (the one failure is below); 130 passed and 8 skipped against a separate server, plus the hydration spec on its own.
   - Nothing else in the guide applies: no sync request APIs, `revalidateTag`, `next/image`, AMP, runtime config or `next lint`.
   - Follow-ups:
-    - Migrate the 18 places flagged by the new React Hooks rules (`set-state-in-effect`, `immutability`, `purity`), then remove the warn override in `eslint.config.mjs`. Most restore saved settings from `localStorage` in a mount effect; the guide suggests `use(browser())` or a pre-hydration script.
+    - Migrate the 18 places flagged by the new React Hooks rules (`set-state-in-effect`, `immutability`, `purity`), then remove the warn override in `eslint.config.mjs`. Done in 17.9.
     - Prefetch requests roughly double: about 30 on Next.js 15 against about 55 on Next.js 16 for Screener → Signals → Screener (incremental prefetching). Each one is a short function call on Vercel. That is far inside Hobby limits for one user, but if it ever matters, turn off prefetch for the long lists of stock links.
     - Watch: "on a phone › every page opens from More" stalled on Picks ("Loading the page" for over 8 s) in 3 of 24 runs with 4 local workers and full tracing.
       - It did not stall with tracing off (24/24), under CI settings with 2 workers (24/24), in 648 navigations from a probe script, or on `main` (0/24).
       - The navigation response arrived; its stream didn't finish while the machine was overloaded. If CI shows it, fix or quarantine with `test.fixme`.
     - `npm audit` reports critical advisories in `tinypool`, a dev-only dependency of vitest 3.2.7. The fix needs vitest 5, a major upgrade; this step doesn't change it.
+
+- [x] **17.9 Fix the React hooks lint warnings** (PR #42).
+  - `lib/browser-store.ts`:
+    - `useStored(key, fallback, codec)` reads localStorage through `useSyncExternalStore`. The server value is used while hydrating, the setter writes and notifies every reader (other tabs through the `storage` event), and a refused write still shows for the visit.
+    - `useNow(ms)` is a shared clock that is 0 on the server.
+    - `useBrowserValue` is for values read once.
+    - Existing saved formats are kept (`"c"`/`"e"`, `"1"`/`"0"`, plain widths, JSON).
+  - Sites:
+    - `AppShell`: navigation, panel width (follows the drag, saved on release), paper loop and clock. A landed navigation clears the pending state during render, and the DEMO/LIVE switch derives its shown mode from the transition.
+    - `ShellContext`: agent panel reopen.
+    - `PaletteToggle`: reads `<html data-palette>`.
+    - `LiveQuotes`: clock; the feed reads as "connecting" until hydrated.
+    - `TradeClient`: guardrails, with older saves filled in with the defaults.
+    - `JournalClient`: notes and browser trades. The draft is derived from the chosen day, the prefill comes from `page.tsx`'s search params, and the equity curve is a plain loop.
+    - `PriceChart`: browser lines come from the store. Account lines are edited in state and saved 700 ms after the last edit, from a timer.
+    - Signals page: 30-day window by IST date.
+  - The warn override is removed; lint has 0 problems.
+  - Tests:
+    - vitest: 121 passed, including the new `lib/browser-store.test.ts`.
+    - Full e2e: 138 of 138.
+    - Browser checks on a production build:
+      - navigation, paper loop, agent panel and width, palette, risk guardrails and journal note all survive a reload;
+      - the "Log this trade" prefill is in the server HTML;
+      - browser chart lines: listed, deleted, restored with Undo, and still there after a reload;
+      - no console errors.
+  - Not checked: saving chart lines to the account in LIVE (needs a signed-in session). The code path was reviewed, not run.
 
 ## Phase 18 — Movers & news, with a news analyst that forecasts, measures and learns (owner request 2026-12-11)
 

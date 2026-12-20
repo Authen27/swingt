@@ -15,6 +15,12 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - The `@shell` regression test now finds the error and Briefing page chunks in the build manifest, because Turbopack chunk names are hashes. It also fails if it holds no chunk back.
 
 ### Fixed
+- **React hooks lint warnings** (plan step 17.9, PR #42): the 18 places flagged by the React rules that Next.js 16 added are fixed, and the rules are back to errors.
+  - Values kept in the browser (navigation width, paper-loop switch, agent panel, risk guardrails, journal notes, trades and chart lines kept in the browser) are read with a new `lib/browser-store.ts` instead of being loaded in a mount effect.
+  - The header clock and feed age use a shared clock from the same file.
+  - The Journal's "Log this trade" form is filled in on the server from the link.
+  - The Journal's Save button now keeps saying "Saved" until the note is edited; before, it switched back at once.
+  - Signals counts the last 30 days by IST calendar day.
 - **Intermittent hydration error #418** (plan step 17.7, PR #40): about once in 900 loads, a page logged React hydration error #418 and was rebuilt in the browser, which made the Briefing smoke test flaky. The cause is a React 19.2 bug, triggered when a page's code chunk arrives after hydration has started. `AppShell` now hands the page to a small component that React retries correctly. A new `@shell` regression test holds the chunks back to reproduce it.
 
 ## [0.9.0] - 2026-12-12

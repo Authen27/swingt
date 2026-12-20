@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Mode } from "@/lib/model";
+import { useBrowserValue } from "@/lib/browser-store";
 
 type Ctx = {
   mode: Mode;
@@ -15,16 +16,24 @@ type Ctx = {
 
 const ShellCtx = createContext<Ctx | null>(null);
 
+// Read once per page load: the panel reopens on a wide screen if it was open last time.
+let reopen: boolean | undefined;
+function savedOpen(): boolean {
+  if (reopen === undefined) {
+    try { reopen = localStorage.getItem("swingt.agentOpen") === "1" && window.innerWidth >= 1024; } catch { reopen = false; }
+  }
+  return reopen;
+}
+
 export function ShellProvider({ mode, children }: { mode: Mode; children: React.ReactNode }) {
-  const [agentOpen, setAgentOpenState] = useState(false);
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const reopened = useBrowserValue(savedOpen, false);
+  const agentOpen = chosen ?? reopened;
   const [pending, setPending] = useState<Ctx["pending"]>(null);
   const [pageContext, setPageContext] = useState<Record<string, unknown>>({});
 
-  useEffect(() => {
-    try { if (localStorage.getItem("swingt.agentOpen") === "1" && window.innerWidth >= 1024) setAgentOpenState(true); } catch {}
-  }, []);
   const setAgentOpen = useCallback((v: boolean) => {
-    setAgentOpenState(v);
+    setChosen(v);
     try { localStorage.setItem("swingt.agentOpen", v ? "1" : "0"); } catch {}
   }, []);
   const ask = useCallback((prompt: string, agent?: string) => {

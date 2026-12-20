@@ -1,17 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { money, num } from "@/lib/format";
 import { Panel } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
+import { json, useStored, type Codec } from "@/lib/browser-store";
 
 type G = { capital: number; riskPct: number; maxPosPct: number; maxHeatPct: number; currency: string };
 const DEF: G = { capital: 1_000_000, riskPct: 1, maxPosPct: 20, maxHeatPct: 6, currency: "INR" };
+/** Saved guardrails, filled in with the defaults for any field an older save lacks. */
+const GUARD: Codec<G> = { parse: (raw) => { const v = json<Partial<G>>().parse(raw); return v && typeof v === "object" ? { ...DEF, ...v } : undefined; }, stringify: (g) => JSON.stringify(g) };
 
 export default function TradeClient({ init }: { init: { ticker?: string; entry?: string; stop?: string } }) {
-  const [g, setG] = useState<G>(DEF);
+  const [g, save] = useStored("swingt.guard", DEF, GUARD);
   const [edit, setEdit] = useState(false);
   const [side, setSide] = useState<"LONG" | "SHORT">("LONG");
   const [copied, setCopied] = useState(false);
@@ -19,8 +22,6 @@ export default function TradeClient({ init }: { init: { ticker?: string; entry?:
   const [entry, setEntry] = useState(init.entry ?? "");
   const [stop, setStop] = useState(init.stop ?? "");
   const [rr, setRr] = useState("2.5");
-  useEffect(() => { try { const v = localStorage.getItem("swingt.guard"); if (v) setG({ ...DEF, ...JSON.parse(v) }); } catch {} }, []);
-  const save = (n: G) => { setG(n); try { localStorage.setItem("swingt.guard", JSON.stringify(n)); } catch {} };
 
   const r = useMemo(() => {
     const e = Number(entry), s = Number(stop), k = Number(rr) || 2.5;
