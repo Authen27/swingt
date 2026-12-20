@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bar as RBar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Bar } from "@/lib/model";
 import { dateShort, dateTick, num } from "@/lib/format";
-import { KIND_NAME, loadDrawings, MAX_DRAWINGS, saveDrawings, type Drawing } from "@/lib/drawings";
+import { drawingsKey, KIND_NAME, MAX_DRAWINGS, parseDrawings, type Drawing } from "@/lib/drawings";
+import { useStored, type Codec } from "@/lib/browser-store";
 import { saveChartLines } from "@/app/stock/[ticker]/actions";
 import { toast } from "@/lib/toast";
 import { DrawingLayer, DrawingList, DrawTools, TOOL_HINT, type Tool } from "./Drawings";
@@ -39,6 +40,13 @@ function Candle(props: any) {
   );
 }
 
+/** Lines kept in this browser, one list per symbol; an empty list removes the key. */
+const BROWSER_LINES: Codec<Drawing[]> = {
+  parse: (raw) => parseDrawings(raw),
+  stringify: (list) => (list.length ? JSON.stringify(list.slice(0, MAX_DRAWINGS)) : null),
+};
+const NO_LINES: Drawing[] = [];
+
 const RANGES = { "1M": 22, "3M": 63, "6M": 126, "1Y": 252, Max: 10000 } as const;
 
 export default function PriceChart({ bars, levels = [], ticker, account = null }: {
@@ -57,42 +65,41 @@ export default function PriceChart({ bars, levels = [], ticker, account = null }
   }, [bars]);
   const data = all.slice(-RANGES[range]);
   const days = useMemo(() => all.map((p) => p.d), [all]);
-  const [drawings, setDrawings] = useState<Drawing[]>([]);
-  const [loaded, setLoaded] = useState(false);
   const [tool, setTool] = useState<Tool>("none");
   const [save, setSave] = useState<{ state: "idle" | "saving" | "saved" | "error"; text?: string }>({ state: "idle" });
-  const [localOnly, setLocalOnly] = useState<Drawing[]>([]);
-  const dirty = useRef(false);
   const inAccount = account != null;
-  useEffect(() => {
-    dirty.current = false;
-    if (inAccount) { setDrawings(account.lines); setLocalOnly(loadDrawings(ticker)); }
-    else setDrawings(loadDrawings(ticker));
-    setLoaded(true);
-  }, [ticker, inAccount]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Browser: save on every change. Account: save shortly after the last change (a drag sends many).
-  useEffect(() => {
-    if (!loaded || !dirty.current) return;
-    if (!inAccount) { saveDrawings(ticker, drawings); return; }
+  // Browser: the list in localStorage is the truth, and every change is saved at once.
+  const [browserLines, setBrowserLines] = useStored(drawingsKey(ticker), NO_LINES, BROWSER_LINES);
+  // Account: the lines from the server until the owner edits them on this chart.
+  const [edited, setEdited] = useState<{ ticker: string; lines: Drawing[] } | null>(null);
+  const accountLines = edited?.ticker === ticker ? edited.lines : account?.lines ?? NO_LINES;
+  const drawings = inAccount ? accountLines : browserLines;
+  /** Signed in, lines for this symbol still kept in the browser, offered for moving to the account. */
+  const localOnly = inAccount ? browserLines : NO_LINES;
+  const update = (next: (cur: Drawing[]) => Drawing[]) => {
+    if (!inAccount) { setBrowserLines(next); return; }
     setSave({ state: "saving" });
+    setEdited((cur) => ({ ticker, lines: next(cur?.ticker === ticker ? cur.lines : account?.lines ?? NO_LINES) }));
+  };
+  // Account: save shortly after the last change (a drag sends many). A new edit or another symbol cancels the wait.
+  useEffect(() => {
+    if (!edited || !inAccount) return;
     const t = setTimeout(async () => {
-      const r = await saveChartLines(ticker, drawings);
+      const r = await saveChartLines(edited.ticker, edited.lines);
       setSave(r.ok ? { state: "saved" } : { state: "error", text: r.error });
     }, 700);
     return () => clearTimeout(t);
-  }, [ticker, drawings, loaded, inAccount]);
-  const change = (next: Drawing[]) => { dirty.current = true; setDrawings(next); };
+  }, [edited, inAccount]);
+  const change = (next: Drawing[]) => update(() => next);
   /** Delete a line at once; Undo puts it back (audit I8). */
   const removeLine = (d: Drawing) => {
-    dirty.current = true;
-    setDrawings((cur) => cur.filter((x) => x.id !== d.id));
+    update((cur) => cur.filter((x) => x.id !== d.id));
     toast({ text: `Deleted ${KIND_NAME[d.kind].toLowerCase()}${d.note ? ` ${d.note}` : ""}`, action: { label: "Undo", run: () => {
-      dirty.current = true;
-      setDrawings((cur) => (cur.some((x) => x.id === d.id) ? cur : [...cur, d]));
+      update((cur) => (cur.some((x) => x.id === d.id) ? cur : [...cur, d]));
     } } });
   };
   /** Signed in: bring lines kept in this browser into the account, then forget the browser copy. */
-  const moveLocal = () => { change([...drawings, ...localOnly].slice(0, MAX_DRAWINGS)); saveDrawings(ticker, []); setLocalOnly([]); };
+  const moveLocal = () => { change([...drawings, ...localOnly].slice(0, MAX_DRAWINGS)); setBrowserLines([]); };
   useEffect(() => {
     if (tool === "none") return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setTool("none"); };

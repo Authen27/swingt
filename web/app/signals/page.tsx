@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import * as repo from "@/lib/repo";
 import { num } from "@/lib/format";
-import { istToday } from "@/lib/dates";
+import { istDaysAgo, istToday } from "@/lib/dates";
 import { Kpi, PageHeader } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import SignalsClient from "./SignalsClient";
@@ -12,7 +12,8 @@ export default async function SignalsPage() {
   const [sig, tr] = await Promise.all([repo.signals(), repo.trades()]);
   const today = istToday();
   const pending = sig.filter((s) => s.status === "Pending").length; // same count and filter as Overview
-  const recent = tr.filter((t) => Date.now() - new Date(t.date).getTime() < 30 * 864e5);
+  const since = istDaysAgo(30); // trades closed in the last 30 days (dates are IST calendar days)
+  const recent = tr.filter((t) => t.date > since);
   const byStrat = new Map<string, number>(); recent.forEach((t) => byStrat.set(t.strategy, (byStrat.get(t.strategy) ?? 0) + t.r));
   const best = [...byStrat].sort((a, b) => b[1] - a[1])[0];
   const avgConf = sig.length ? sig.reduce((a, s) => a + s.confidence, 0) / sig.length : 0;
