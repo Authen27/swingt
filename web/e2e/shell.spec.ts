@@ -62,7 +62,10 @@ test.describe("app shell", { tag: "@shell" }, () => {
     await sidebar.getByRole("link", { name: "Signals", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Signals" })).toBeVisible();
     const fetched: string[] = [];
-    page.on("request", (r) => { if (new URL(r.url()).pathname === "/screener") fetched.push(r.url()); });
+    // Only a navigation fetch counts. Next.js 16 may prefetch a visible link again even when the page is cached.
+    page.on("request", (r) => {
+      if (new URL(r.url()).pathname === "/screener" && !r.headers()["next-router-prefetch"]) fetched.push(r.url());
+    });
     await sidebar.getByRole("link", { name: "Screener", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Screener" })).toBeVisible();
     expect(fetched, "Screener was fetched again").toEqual([]);

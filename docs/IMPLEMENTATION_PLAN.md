@@ -23,7 +23,7 @@ swingt/                      (private GitHub repo)
 ├── web/                        (Next.js App Router, TypeScript, Tailwind, shadcn/ui, Recharts)
 │   ├── app/(auth)/login/  app/(app)/{brief,markets,movers,setups,portfolio,funds,settings,system}/
 │   ├── lib/supabase/{server.ts,client.ts,middleware.ts}  lib/format.ts  lib/types.ts (generated)
-│   └── middleware.ts
+│   └── proxy.ts
 ├── local/                      Streamlit app.py + config.yaml for offline use (R39)
 └── .github/workflows/          ci.yml · jobs.yml · backup.yml   ← drafts provided
 ```
@@ -634,7 +634,30 @@ The main cause: pages render at `iad1` (Washington, D.C.) while requests enter a
     - Already on `main`: React sometimes drops the streamed server HTML and renders the page in the browser, with nothing logged. It happened on 7 of 45 loads of `/trade`, `/briefing` and `/overview` locally, and on 3 of 45 with this fix.
       - Likely cause: a context update (for example `LiveQuotes` `setNow`) reaching the page's loading boundary before it hydrates.
       - Check for it: keep the server's first `<h1>` connected after hydration. That check was dropped from this PR because `main` fails it too.
-    - Upgrade to Next.js 16 / React 19.3, then remove `PageSlot`.
+    - Upgrade to Next.js 16 / React 19.3, then remove `PageSlot`. Done in 17.8.
+
+- [x] **17.8 Upgrade to Next.js 16 and React 19.3** (PR #41).
+  - From Next.js 15.5.29 and React 19.1.0 (19.2 bundled) to Next.js 16.5.3 and React 19.3.1, pinned exactly. Next.js 16.5.3 bundles React 19.3.0 canary, which has the #418 fix.
+  - Changes the upgrade guide requires here:
+    - `middleware.ts` → `proxy.ts`, with the function renamed `proxy`. The owner gate is unchanged. It now runs on Node.js (proxy can't run on Edge).
+      - Checked on a production build with auth on: pages redirect to `/login` (307), `/api/chat` and `/api/agent` return 401, `/login` and static files load.
+    - Builds use Turbopack. There's no custom webpack config.
+    - The ESLint config uses `eslint-config-next/core-web-vitals` and `/typescript` directly, without `FlatCompat`.
+    - `next build` rewrote `tsconfig.json` (`jsx: react-jsx`, `.next/dev/types` included).
+  - `PageSlot` and its memo are removed from `AppShell`, because React 19.3 fixes the bug they worked around.
+  - `e2e/hydration.spec.ts` now reads the error page's and Briefing page's own chunks from the build's client reference manifest, because Turbopack chunk names carry no route. It fails if it held no chunk back, and it skips against an external server.
+    - On this branch: 24 of 24 passed, with chunks held on every run.
+    - Checked that it still catches the bug: on `main` built with Turbopack (Next.js 15.5, React 19.2) and `PageSlot` removed, 11 of 16 runs failed with #418.
+  - `e2e/shell.spec.ts` "comes from the cache" now counts only navigation fetches. Next.js 16's router may prefetch a visible link again even when the page is cached. The revisit itself still makes no request (checked with a probe on both versions).
+  - Gate: lint (0 errors, 18 warnings), typecheck, vitest 117 passed / 1 skipped, build, release check, no secrets in `.next/static`. Full e2e: 137 of 138 passed with Playwright's own server (the one failure is below); 130 passed and 8 skipped against a separate server, plus the hydration spec on its own.
+  - Nothing else in the guide applies: no sync request APIs, `revalidateTag`, `next/image`, AMP, runtime config or `next lint`.
+  - Follow-ups:
+    - Migrate the 18 places flagged by the new React Hooks rules (`set-state-in-effect`, `immutability`, `purity`), then remove the warn override in `eslint.config.mjs`. Most restore saved settings from `localStorage` in a mount effect; the guide suggests `use(browser())` or a pre-hydration script.
+    - Prefetch requests roughly double: about 30 on Next.js 15 against about 55 on Next.js 16 for Screener → Signals → Screener (incremental prefetching). Each one is a short function call on Vercel. That is far inside Hobby limits for one user, but if it ever matters, turn off prefetch for the long lists of stock links.
+    - Watch: "on a phone › every page opens from More" stalled on Picks ("Loading the page" for over 8 s) in 3 of 24 runs with 4 local workers and full tracing.
+      - It did not stall with tracing off (24/24), under CI settings with 2 workers (24/24), in 648 navigations from a probe script, or on `main` (0/24).
+      - The navigation response arrived; its stream didn't finish while the machine was overloaded. If CI shows it, fix or quarantine with `test.fixme`.
+    - `npm audit` reports critical advisories in `tinypool`, a dev-only dependency of vitest 3.2.7. The fix needs vitest 5, a major upgrade; this step doesn't change it.
 
 ## Phase 18 — Movers & news, with a news analyst that forecasts, measures and learns (owner request 2026-12-11)
 

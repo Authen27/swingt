@@ -6,6 +6,14 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+### Changed
+- **Next.js 16.5.3 and React 19.3.1** (plan step 17.8, PR #41), up from Next.js 15.5.29 and React 19.1.0 (19.2 bundled). Builds now use Turbopack.
+  - `middleware.ts` is now `proxy.ts` (the Next.js 16 name), with the owner gate unchanged. It now runs on Node.js instead of Edge.
+  - The ESLint config uses `eslint-config-next`'s own flat config.
+  - Three new React Hooks lint rules report the code they flag as warnings until it is migrated (18 places).
+  - React 19.3 fixes the hydration bug behind error #418, so the `PageSlot` workaround from PR #40 is removed.
+  - The `@shell` regression test now finds the error and Briefing page chunks in the build manifest, because Turbopack chunk names are hashes. It also fails if it holds no chunk back.
+
 ### Fixed
 - **Intermittent hydration error #418** (plan step 17.7, PR #40): about once in 900 loads, a page logged React hydration error #418 and was rebuilt in the browser, which made the Briefing smoke test flaky. The cause is a React 19.2 bug, triggered when a page's code chunk arrives after hydration has started. `AppShell` now hands the page to a small component that React retries correctly. A new `@shell` regression test holds the chunks back to reproduce it.
 
