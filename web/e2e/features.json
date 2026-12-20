@@ -3,7 +3,7 @@
   "shared": [
     "app/layout.tsx", "components/kit.tsx", "components/shell/", "components/AskButton.tsx",
     "lib/format.ts", "lib/labels.ts", "lib/model.ts", "lib/mode.ts", "lib/repo.ts", "lib/mock/", "lib/scoring.ts",
-    "middleware.ts", "next.config.ts", "package.json", "package-lock.json", "playwright.config.ts", "e2e/fixtures.ts", "app/globals.css"
+    "proxy.ts", "next.config.ts", "package.json", "package-lock.json", "playwright.config.ts", "e2e/fixtures.ts", "app/globals.css"
   ],
   "features": [
     { "tag": "@shell", "name": "App shell: navigation, DEMO/LIVE switch, market clock, feed label", "since": "0.3.0", "status": "live",
