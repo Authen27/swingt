@@ -6,6 +6,17 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+### Added
+- **Paper trades that are saved and can be exited** (plan step 12.4, PR #44). Before, "Paper buy" only changed the button's label.
+  - Paper Loop has a **New paper buy** form (from a scan pick or any symbol), an **Exit** button on each open position, and a list of closed paper trades with rupee result, return and R.
+  - Stop and target start from the stock's triggered setup when there is one, otherwise 5% below the price and 2.5 times the risk. Quantity follows the limits set on Trade.
+  - The win rate, average R, open P&L and 30-day track record now count these trades.
+  - Signed in on LIVE, they are saved to the account (`paper_trades`). In DEMO, or before signing in, they stay in this browser, and the page says so. Browser-kept LIVE trades can be moved to the account.
+  - Migration `0011_paper_trades`: owner-only access, one open paper trade per symbol. Kept apart from the Journal's real trades.
+
+### Rolled out
+- `@paper`: live (was demo-only).
+
 ### Changed
 - **Next.js 16.5.3 and React 19.3.1** (plan step 17.8, PR #41), up from Next.js 15.5.29 and React 19.1.0 (19.2 bundled). Builds now use Turbopack.
   - `middleware.ts` is now `proxy.ts` (the Next.js 16 name), with the owner gate unchanged. It now runs on Node.js instead of Edge.

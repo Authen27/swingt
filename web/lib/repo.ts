@@ -2,10 +2,11 @@
 import * as mock from "./mock";
 import { getMode } from "./mode";
 import { createClient } from "./supabase/server";
-import type { Bar, Briefing, EquityPoint, IndexQuote, JobRun, Market, PaperPosition, Position, Signal, StockRow, Trade } from "./model";
+import type { Bar, Briefing, EquityPoint, IndexQuote, JobRun, Market, Position, Signal, StockRow, Trade } from "./model";
 import { label, score } from "./scoring";
 import { openToPosition, rowToOpen, rowToTrade, type OpenTrade, type PositionRow } from "./journal";
 import { istToday } from "./dates";
+import { rowToPaper, type PaperRow, type PaperTrade } from "./paper";
 import { cleanDrawings, drawingsSymbol, type Drawing } from "./drawings";
 import { retOver, setupToSignal, type SetupRow } from "./setups";
 import type { AnalystView, Impact, NewsItem, TrackRow, ViewScore } from "./news";
@@ -116,7 +117,14 @@ export async function openTrades(): Promise<OpenTrade[]> {
   const today = istToday();
   return rows.map((r) => rowToOpen(r, last.get(r.ticker) ?? null, today));
 }
-export async function paperPositions(): Promise<PaperPosition[]> { return (await getMode()) === "demo" ? mock.paperPositions() : []; }
+/** The owner's paper trades, open and exited: DEMO samples, or their account in LIVE (empty unless signed in). */
+export async function paperTrades(): Promise<PaperTrade[]> {
+  if ((await getMode()) === "demo") return mock.paperTrades();
+  const { data } = await (await createClient()).from("paper_trades").select("*").order("entry_at", { ascending: false }).limit(1000);
+  return ((data ?? []) as PaperRow[]).map(rowToPaper);
+}
+/** Rupees per dollar, for sizing and totals. */
+export async function dollarRate(): Promise<number | null> { return (await getMode()) === "demo" ? mock.USD_INR : usdInr(); }
 /** Closed trades: DEMO sample data, or the owner's closed Journal trades in LIVE (empty unless signed in). */
 export async function trades(): Promise<Trade[]> {
   if ((await getMode()) === "demo") return mock.trades();

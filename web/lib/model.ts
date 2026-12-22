@@ -38,11 +38,6 @@ export type Trade = {
   tags: string[]; notes: string; currency: string;
 };
 
-export type PaperPosition = Position & {
-  openedAt: string; lastCheck: string; source: "Intraday scan" | "BTST scan" | "Swing scan";
-  verdict: "Hold" | "Trail stop" | "Exit at target" | "Exit on stop";
-};
-
 export type EquityPoint = { d: string; equity: number; bench: number };
 
 export type JobRun = { job: string; startedAt: string; seconds: number | null; status: string; detail: string };

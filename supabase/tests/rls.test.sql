@@ -2,7 +2,7 @@
 -- Every table must have RLS enabled; anon may read market data only while sign-in is disabled;
 -- nobody but the service role may write quotes_live.
 begin;
-select plan(32);
+select plan(41);
 
 -- RLS is on for every table in public.
 select is(
@@ -56,6 +56,26 @@ select is((select count(*)::int from public.chart_drawings), 0, 'a non-owner see
 select throws_ok($$ insert into public.chart_drawings (symbol, drawings) values ('TCS', '[]') $$, '42501', null, 'a non-owner cannot save chart lines');
 reset role;
 select throws_ok($$ insert into public.chart_drawings (symbol, drawings) values ('TCS', '{}') $$, '23514', null, 'drawings must be a list');
+
+-- paper_trades (0011): the owner's simulated trades. Owner only.
+select ok((select relrowsecurity from pg_class where oid = 'public.paper_trades'::regclass), 'paper_trades has RLS');
+set local role anon;
+select throws_ok($$ select 1 from public.paper_trades $$, '42501', null, 'anon cannot read paper trades');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"intruder@example.com"}', true);
+select is((select count(*)::int from public.paper_trades), 0, 'a non-owner sees no paper trades');
+select throws_ok($$ insert into public.paper_trades (ticker, currency, source, entry, qty, stop) values ('X.NS', 'INR', 'Manual', 100, 1, 90) $$, '42501', null, 'a non-owner cannot open a paper trade');
+reset role;
+insert into public.app_owner (email) values ('rls-owner@example.com') on conflict do nothing;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"rls-owner@example.com"}', true);
+select lives_ok($$ insert into public.paper_trades (ticker, currency, source, entry, qty, stop) values ('RLSTEST.NS', 'INR', 'Manual', 100, 1, 90) $$, 'the owner can open a paper trade');
+select throws_ok($$ insert into public.paper_trades (ticker, currency, source, entry, qty, stop) values ('RLSTEST.NS', 'INR', 'Manual', 100, 1, 90) $$, '23505', null, 'only one open paper trade per symbol');
+select lives_ok($$ update public.paper_trades set exit_at = now(), exit_price = 110, exit_fx = 1 where ticker = 'RLSTEST.NS' $$, 'the owner can exit it');
+reset role;
+select throws_ok($$ insert into public.paper_trades (ticker, currency, source, entry, qty, stop, exit_price) values ('Y.NS', 'INR', 'Manual', 100, 1, 90, 110) $$, '23514', null, 'an exit needs its price, time and rate together');
+select throws_ok($$ insert into public.paper_trades (ticker, currency, source, entry, qty, stop) values ('Y.NS', 'INR', 'Manual', 100, 1, 101) $$, '23514', null, 'the stop must be below the entry');
 
 -- news_items, news_price_marks (0007): worker-written; owner reads; nobody but the service role writes.
 select ok((select relrowsecurity from pg_class where oid = 'public.news_items'::regclass), 'news_items has RLS');

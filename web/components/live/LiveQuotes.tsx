@@ -5,6 +5,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useShell } from "@/components/shell/ShellContext";
 import { createClient } from "@/lib/supabase/client";
+import type { Mode } from "@/lib/model";
 import { money, num, pct, tone } from "@/lib/format";
 import { useNow } from "@/lib/browser-store";
 import { demoPrice, feedSummary, freshness, fromRow, upsertQuote, type LiveQuote } from "@/lib/live";
@@ -47,8 +48,17 @@ export function LiveQuotesProvider({ children }: { children: React.ReactNode }) 
 
 /** The latest price for a symbol, or the server-rendered price when no fresh quote exists. */
 export function useLivePrice(ticker: string, price: number, chgPct: number | null) {
+  return useLivePrices()(ticker, price, chgPct);
+}
+
+/** Looks up the latest price for any symbol, for totals across several (see useLivePrice). */
+export function useLivePrices() {
   const { mode } = useShell();
-  const { quotes, demoStep, now } = useContext(LiveCtx);
+  const ctx = useContext(LiveCtx);
+  return (ticker: string, price: number, chgPct: number | null) => latest(mode, ctx, ticker, price, chgPct);
+}
+
+function latest(mode: Mode, { quotes, demoStep, now }: Ctx, ticker: string, price: number, chgPct: number | null) {
   if (mode === "demo") {
     if (!demoStep) return { price, chgPct, state: null as null | "live" | "delayed" };
     const p = demoPrice(price, ticker, demoStep);

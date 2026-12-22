@@ -1,9 +1,10 @@
 /** Deterministic demo data. Same values all day; changes daily. Clearly labelled "Demo data" in the UI. */
 import type {
-  Bar, Briefing, EquityPoint, IndexQuote, JobRun, Market, PaperPosition, Position, Signal, StockRow, Trade,
+  Bar, Briefing, EquityPoint, IndexQuote, JobRun, Market, Position, Signal, StockRow, Trade,
 } from "../model";
 import { label, score } from "../scoring";
 import { istDaysAgo } from "../dates";
+import type { PaperTrade } from "../paper";
 import type { AnalystView, Impact, NewsItem, TrackRow } from "../news";
 
 // ------------------------------------------------------------------ PRNG
@@ -256,23 +257,31 @@ export function positions(): Position[] {
   });
 }
 
-export function paperPositions(): PaperPosition[] {
+/** Rupees per dollar in DEMO. */
+export const USD_INR = INR_PER_USD;
+
+/** Sample paper trades: six open positions and the recent exits of the two scan strategies. */
+export function paperTrades(): PaperTrade[] {
   const r = mulberry32(DAY_SEED() ^ 77);
   const now = Date.now();
-  return stocks().filter((s) => s.signal === "BUY").slice(0, 6).map((s, i) => {
+  const open = stocks().filter((s) => s.signal === "BUY").slice(0, 6).map((s, i): PaperTrade => {
     const entry = s.price * (0.97 + r() * 0.05);
-    const qty = s.market === "IN" ? Math.round(50000 / s.price) || 1 : Math.round(600 / s.price) || 1;
     const a = atr(bars(s.ticker));
-    const pnlPct = (s.price / entry - 1) * 100;
     return {
-      ticker: s.ticker, name: s.name, market: s.market, exchange: s.exchange, qty, avg: entry, ltp: s.price,
-      pnl: (s.price - entry) * qty, pnlPct, dayPnl: s.chg * qty, strategy: ["Opening range breakout", "BTST momentum", "55-day breakout"][i % 3],
-      stop: entry - 1.5 * a, target: entry + 3 * a, days: i % 3, currency: s.currency, valueInr: toInr(s.price * qty, s.currency),
-      openedAt: new Date(now - (i + 1) * 3.1 * 36e5).toISOString(), lastCheck: new Date(now - (i % 3) * 18e5).toISOString(),
-      source: (["Intraday scan", "BTST scan", "Swing scan"] as const)[i % 3],
-      verdict: pnlPct > 3 ? "Trail stop" : pnlPct < -2 ? "Exit on stop" : "Hold",
+      id: `sample-${s.ticker}`, ticker: s.ticker, name: s.name, currency: s.currency === "USD" ? "USD" : "INR",
+      source: (["Intraday scan", "BTST scan", "Swing scan"] as const)[i % 3], entryAt: new Date(now - (i + 1) * 3.1 * 36e5).toISOString(),
+      entry, qty: Math.round((s.market === "IN" ? 50000 : 600) / s.price) || 1, stop: entry - 1.5 * a, target: entry + 3 * a,
+      exitAt: null, exit: null, exitReason: "", exitFx: null,
     };
   });
+  const since = istDaysAgo(25);
+  const closed = trades().filter((t) => t.date > since && (t.strategy === "Opening range breakout" || t.strategy === "BTST momentum")).map((t): PaperTrade => ({
+    id: `sample-${t.id}`, ticker: t.ticker, name: t.name, currency: t.currency === "USD" ? "USD" : "INR",
+    source: t.strategy === "BTST momentum" ? "BTST scan" : "Intraday scan", entryAt: `${t.date}T04:00:00.000Z`, entry: t.entry, qty: t.qty,
+    stop: t.entry - (t.exit - t.entry) / t.r, target: null, exitAt: `${t.date}T09:30:00.000Z`, exit: t.exit,
+    exitReason: t.r > 0 ? "Exited in profit" : "Stop reached", exitFx: toInr(1, t.currency),
+  }));
+  return [...open, ...closed];
 }
 
 export function trades(): Trade[] {

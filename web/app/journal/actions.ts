@@ -6,7 +6,7 @@ import { getOwner } from "@/lib/supabase/server";
 import { CloseInputSchema, TradeInputSchema, normalizeTicker, outcome, tradeProblem } from "@/lib/journal";
 
 /**
- * Journal writes (plan step 12.2b): the app's only database writes from the web. Every action validates its input
+ * Journal writes (plan step 12.2b): writes to the owner's own trades. Every action validates its input
  * with zod, requires the signed-in owner (getOwner), and writes through the owner's own session, so the
  * swing_positions RLS policy (is_owner) applies as well. No service-role key is used here.
  */

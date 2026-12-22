@@ -557,6 +557,14 @@ Order: finish Phase 11, then 12.2 (open trades in `swing_positions`), then 12.3.
   - Server Action `saveChartLines` (`app/stock/[ticker]/actions.ts`): zod-validates the symbol and the list, requires `getOwner()`, writes with the owner's session (upsert, or delete when empty).
   - Stock page: in LIVE when signed in, lines load from and save to the account (saving 0.7 s after the last change, so a drag is one write), with "Saving…" / "Saved to your account" / error status. Otherwise the browser keeps them as before, and the list says where they're kept. Lines saved in the browser can be moved to the account with one click.
 
+- [x] **12.4 Paper trades that are saved and can be exited** (owner request 2026-12-22, PR #44).
+  - Seen: "Paper buy" only relabelled the button. No position was created, nothing survived a reload, and there was no exit.
+  - Migration `0011_paper_trades`: a separate table, so paper results never mix with `swing_positions`. RLS `owner_all` (`is_owner()`), all revoked from anon, one open trade per symbol, and an exit needs its price, time and rupee rate together. pgTAP tests are in `rls.test.sql`.
+  - `lib/paper.ts` holds the rules (zod, sizing from the Trade limits, status against stop and target, results). The form and the Server Actions in `app/paper-trades/actions.ts` (`openPaper`, `exitPaper`, `deletePaper`, `movePaper`) both use them; the actions require `getOwner()` and write through the owner's session.
+  - Storage: the account when signed in on LIVE; otherwise this browser, with DEMO and LIVE kept apart.
+  - Not included: automatic exits at the stop or target. The status says a level was reached and the owner exits.
+  - Tests: vitest `lib/paper.test.ts`; e2e `paper-trades.spec.ts`. Saving to the account needs a signed-in session, so it is checked by hand after the owner signs in.
+
 ### Phase 13 — Chart intelligence (from TradeOS)
 - [ ] **13.1 Indicator toggles** on the stock chart: Bollinger, ATR bands, SuperTrend, pivots and Z-score. Computed in the browser from the stored bars the chart already receives, so there are no market calls.
 - [ ] **13.2 Fibonacci tool and automatic support and resistance.** Fibonacci reuses the drawing tools. A worker job `levels` stores swing-pivot levels per symbol, and they show as lines you can keep.
