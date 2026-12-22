@@ -6,6 +6,7 @@ import type { Bar } from "@/lib/model";
 import { dateShort, dateTick, num } from "@/lib/format";
 import { drawingsKey, KIND_NAME, MAX_DRAWINGS, parseDrawings, type Drawing } from "@/lib/drawings";
 import { useStored, type Codec } from "@/lib/browser-store";
+import { useLiveBars } from "@/components/live/LiveQuotes";
 import { saveChartLines } from "@/app/stock/[ticker]/actions";
 import { toast } from "@/lib/toast";
 import { DrawingLayer, DrawingList, DrawTools, TOOL_HINT, type Tool } from "./Drawings";
@@ -20,22 +21,25 @@ function rsi(v: number[], n = 14) {
   return out;
 }
 
-type Pt = { d: string; open: number; high: number; low: number; close: number; volume: number; range: [number, number]; e20: number | null; e50: number | null; s200: number | null; rsi: number | null; up: boolean };
+type Pt = { d: string; open: number; high: number; low: number; close: number; volume: number; range: [number, number]; e20: number | null; e50: number | null; s200: number | null; rsi: number | null; up: boolean;
+  /** Built from live prices only: not a stored bar. */ provisional: boolean };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function Candle(props: any) {
   const { x, y, width, height, payload } = props as { x: number; y: number; width: number; height: number; payload: Pt };
-  const { open, close, high, low, up } = payload;
+  const { open, close, high, low, up, provisional } = payload;
   const span = high - low || 1;
   const sc = height / span;
   const top = y + (high - Math.max(open, close)) * sc;
-  const bh = Math.max(1, Math.abs(open - close) * sc);
+  // After one price a provisional candle has no height yet: draw it as a short solid mark that can be seen.
+  const bh = Math.max(provisional ? 3 : 1, Math.abs(open - close) * sc);
+  const dash = provisional && bh > 6 ? "2 2" : undefined;
   const c = up ? "var(--up)" : "var(--down)";
-  const cx = x + width / 2, bw = Math.max(1, width * 0.7);
+  const cx = x + width / 2, bw = Math.max(provisional ? 5 : 1, width * 0.7);
   return (
     <g>
-      <line x1={cx} x2={cx} y1={y} y2={y + height} stroke={c} strokeWidth={1} />
-      <rect x={cx - bw / 2} y={top} width={bw} height={bh} fill={up ? "var(--panel)" : c} stroke={c} strokeWidth={1} />
+      <line x1={cx} x2={cx} y1={y} y2={y + height} stroke={c} strokeWidth={1} strokeDasharray={dash} />
+      <rect x={cx - bw / 2} y={top} width={bw} height={bh} fill={up || dash ? "var(--panel)" : c} stroke={c} strokeWidth={1} strokeDasharray={dash} />
     </g>
   );
 }
@@ -49,8 +53,17 @@ const NO_LINES: Drawing[] = [];
 
 const RANGES = { "1M": 22, "3M": 63, "6M": 126, "1Y": 252, Max: 10000 } as const;
 
-export default function PriceChart({ bars, levels = [], ticker, account = null }: {
-  bars: Bar[]; levels?: { y: number; label: string; color: string }[];
+/** One line saying how fresh the last candle is. */
+function freshText(state: "live" | "delayed" | null, simulated: boolean, change: "none" | "updated" | "added", storedDay: string): string {
+  if (!state) return `Last close ${dateShort(storedDay)}`;
+  const what = simulated ? "Simulated live price" : state === "live" ? "Live price" : "Delayed price, last update over 2 minutes ago";
+  return change === "updated" ? `${what}. The last candle follows it.`
+    : `${what}. The last candle is provisional: it shows only prices seen since you opened the app, and the day's open is not known yet. Last close ${dateShort(storedDay)}.`;
+}
+
+export default function PriceChart({ bars: stored, price, chgPct, levels = [], ticker, account = null }: {
+  bars: Bar[]; /** The header's stored price and change, so chart and header follow the same live quote. */ price: number; chgPct: number | null;
+  levels?: { y: number; label: string; color: string }[];
   /** Symbol the owner's lines are saved under. */ ticker: string;
   /** LIVE and signed in: the lines saved in the owner's account. null: lines are kept in this browser. */
   account?: { lines: Drawing[] } | null;
@@ -58,11 +71,15 @@ export default function PriceChart({ bars, levels = [], ticker, account = null }
   const [range, setRange] = useState<keyof typeof RANGES>("6M");
   const [kind, setKind] = useState<"candles" | "line">("candles");
   const [show, setShow] = useState({ e20: true, e50: true, s200: true, vol: true });
+  const { bars, change: liveChange, state: liveState, simulated } = useLiveBars(ticker, stored, price, chgPct);
   const all = useMemo<Pt[]>(() => {
     const c = bars.map((b) => b.close);
+    const added = liveChange === "added" ? bars.length - 1 : -1;
     const a = ema(c, 20), b5 = ema(c, 50), s = sma(c, 200), r = rsi(c);
-    return bars.map((b, i) => ({ ...b, range: [b.low, b.high] as [number, number], e20: a[i], e50: b5[i], s200: s[i], rsi: r[i], up: b.close >= b.open }));
-  }, [bars]);
+    return bars.map((b, i) => ({ ...b, range: [b.low, b.high] as [number, number], e20: a[i], e50: b5[i], s200: s[i], rsi: r[i], provisional: i === added,
+      // A provisional candle's open isn't known, so its colour compares with the last close, like the header.
+      up: b.close >= (i === added ? bars[i - 1].close : b.open) }));
+  }, [bars, liveChange]);
   const data = all.slice(-RANGES[range]);
   const days = useMemo(() => all.map((p) => p.d), [all]);
   const [tool, setTool] = useState<Tool>("none");
@@ -125,7 +142,7 @@ export default function PriceChart({ bars, levels = [], ticker, account = null }
         ))}
         <span className="mx-1.5 h-4 w-px bg-[var(--line)]" />
         <DrawTools tool={tool} onTool={setTool} />
-        {last && <span className="num ml-auto text-caption text-[var(--muted)]">O {num(last.open)} H {num(last.high)} L {num(last.low)} C {num(last.close)}</span>}
+        {last && <span className="num ml-auto text-caption text-[var(--muted)]">O {last.provisional ? "—" : num(last.open)} H {num(last.high)} L {num(last.low)} C {num(last.close)}</span>}
       </div>
       {tool !== "none" && <p role="status" className="mb-1 text-caption text-[var(--accent)]">{TOOL_HINT[tool]}</p>}
       <div className="h-[340px]">
@@ -136,9 +153,10 @@ export default function PriceChart({ bars, levels = [], ticker, account = null }
             <YAxis yAxisId="p" orientation="right" domain={["auto", "auto"]} tick={{ fontSize: 12, fill: "var(--muted)" }} width={64} tickFormatter={(v) => num(v, v > 1000 ? 0 : 2)} axisLine={false} tickLine={false} />
             <YAxis yAxisId="v" hide domain={[0, (m: number) => m * 5]} />
             <Tooltip contentStyle={tt} labelFormatter={(d) => dateShort(String(d))}
-              formatter={(v, n) => {
+              formatter={(v, n, item) => {
                 const names: Record<string, string> = { close: "Close", e20: "20-day avg", e50: "50-day avg", s200: "200-day avg", volume: "Volume", range: "Low – High" };
-                const val = Array.isArray(v) ? `${num(Number(v[0]))} – ${num(Number(v[1]))}` : num(Number(v), String(n) === "volume" ? 0 : 2);
+                const noVolume = String(n) === "volume" && (item.payload as Pt | undefined)?.provisional;
+                const val = noVolume ? "—" : Array.isArray(v) ? `${num(Number(v[0]))} – ${num(Number(v[1]))}` : num(Number(v), String(n) === "volume" ? 0 : 2);
                 return [val, names[String(n)] ?? String(n)];
               }} />
             {show.vol && <RBar yAxisId="v" dataKey="volume" fill="var(--chip)" isAnimationActive={false} />}
@@ -153,6 +171,10 @@ export default function PriceChart({ bars, levels = [], ticker, account = null }
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      <p className="mt-1 flex items-center gap-1.5 text-caption text-[var(--muted)]">
+        <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${liveState === "live" ? "bg-[var(--up)]" : liveState === "delayed" ? "bg-[var(--warn)]" : "bg-[var(--muted)]"}`} />
+        {freshText(liveState, simulated, liveChange, stored[stored.length - 1].d)}
+      </p>
       <div className="mt-1 flex items-center justify-between text-caption text-[var(--muted)]"><span>RSI (14)</span><span className="num">{num(last?.rsi ?? null, 1)}</span></div>
       <div className="h-20">
         <ResponsiveContainer width="100%" height="100%">

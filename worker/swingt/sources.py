@@ -13,6 +13,8 @@ import io
 import time
 import urllib.request
 import zipfile
+from zoneinfo import ZoneInfo
+
 import pandas as pd
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -39,9 +41,51 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
     return df.astype(float)
 
 
+def blank_close(df: pd.DataFrame):
+    """The newest day Yahoo returned with an open, high and low but no close, or None (raw yfinance columns)."""
+    gap = df["Close"].isna() & df[["Open", "High", "Low"]].notna().all(axis=1)
+    return df.index[gap][-1] if gap.any() else None
+
+
+MAX_WICK = 0.10  # a high or low further than this beyond both the open and the close is not believed
+
+
+def fill_last_close(df: pd.DataFrame, price: float | None, at: dt.datetime | None, tz: str) -> pd.DataFrame:
+    """Give the bar without a close the last regular-session price from the same source, if that price was made on
+    the bar's own day. After midnight in the exchange's timezone Yahoo blanks the last daily close for some hours
+    (seen on NSE funds and London stocks), but still reports the price. Anything else stays blank: never invented."""
+    day = blank_close(df)
+    if day is None or not price or at is None or at.astimezone(ZoneInfo(tz)).date() != day.date():
+        return df
+    o, h, l = df.loc[day, ["Open", "High", "Low"]]
+    if h > max(o, price) * (1 + MAX_WICK) or l < min(o, price) * (1 - MAX_WICK):
+        return df  # a bad tick in an unfinished bar (AZN.L, 21 Dec 2026): wait for Yahoo's corrected one
+    df = df.copy()
+    df.loc[day, "Close"] = price
+    df.loc[day, "High"] = max(df.loc[day, "High"], price)
+    df.loc[day, "Low"] = min(df.loc[day, "Low"], price)
+    return df
+
+
 # ------------------------------------------------------------------ yfinance (global)
 class YFinanceSource:
     name = "yfinance"
+
+    def _quote_meta(self, ticker: str) -> dict:
+        import yfinance as yf
+        return yf.Ticker(ticker).get_history_metadata() or {}
+
+    def _with_last_close(self, ticker: str, df: pd.DataFrame) -> pd.DataFrame:
+        if blank_close(df) is None:
+            return df
+        try:
+            m = self._quote_meta(ticker)
+            at = m["regularMarketTime"]  # epoch seconds, or a Timestamp once yfinance has formatted it
+            at = at if isinstance(at, dt.datetime) else dt.datetime.fromtimestamp(at, dt.timezone.utc)
+            return fill_last_close(df, m["regularMarketPrice"], at, m["exchangeTimezoneName"])
+        except Exception as e:  # the bar stays out and the job reports the gap
+            print(f"{ticker}: no close for the last bar ({type(e).__name__})")
+            return df
 
     def fetch(self, tickers: list[str], start: dt.date) -> dict[str, pd.DataFrame]:
         import yfinance as yf
@@ -56,7 +100,7 @@ class YFinanceSource:
                     df = raw[t] if len(chunk) > 1 else raw
                     if isinstance(df.columns, pd.MultiIndex):
                         df.columns = df.columns.get_level_values(-1)
-                    df = _clean(df)
+                    df = _clean(self._with_last_close(t, df))
                     if not df.empty:
                         out[t] = df
                 except KeyError:
