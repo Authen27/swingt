@@ -15,6 +15,15 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - The `@shell` regression test now finds the error and Briefing page chunks in the build manifest, because Turbopack chunk names are hashes. It also fails if it holds no chunk back.
 
 ### Fixed
+- **The stock chart follows the live price** (plan step 17.10, PR #43). The page header moved with live prices while the chart stayed at the stored close.
+  - The last candle, the open/high/low/close readout, the line view, the moving averages and RSI now use the same price as the header, live or delayed. A stale price, or one older than the newest bar, changes nothing.
+  - In a session that has no stored bar yet, the chart adds a provisional candle (dashed once its price has moved) built only from prices seen since the app was opened. Its open shows as "—" because it isn't known.
+  - A line under the chart says how fresh it is: live, delayed, simulated (DEMO) or "Last close" with its date.
+- **Header price label** (plan step 17.10, PR #43): "Prices: idle", with the age in seconds in a tooltip, is now "Prices stopped 14 days ago".
+- **Missing daily bars** (plan step 17.10, PR #43):
+  - Yahoo blanks the close of the last daily bar for some hours after midnight at the exchange, and the job dropped such bars without a word. It now takes the final price Yahoo reports for that same day.
+  - NSE gold and silver funds are filed under Metals, so their bars waited for the New York close. They now follow the NSE close.
+  - `refresh_prices` reports `partial`, naming the market and dates, when a market's newest bar is older than its last expected session. Exchange holidays aren't known to it, so a holiday also shows this.
 - **React hooks lint warnings** (plan step 17.9, PR #42): the 18 places flagged by the React rules that Next.js 16 added are fixed, and the rules are back to errors.
   - Values kept in the browser (navigation width, paper-loop switch, agent panel, risk guardrails, journal notes, trades and chart lines kept in the browser) are read with a new `lib/browser-store.ts` instead of being loaded in a mount effect.
   - The header clock and feed age use a shared clock from the same file.

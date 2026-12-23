@@ -2,12 +2,14 @@
 
 /** Live prices in the browser. LIVE mode: initial read of quotes_live, then Supabase Realtime row changes
  *  (no market-data calls from Vercel — the local bridge writes the table). DEMO mode: a labelled simulated wobble. */
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useShell } from "@/components/shell/ShellContext";
 import { createClient } from "@/lib/supabase/client";
 import { money, num, pct, tone } from "@/lib/format";
 import { useNow } from "@/lib/browser-store";
-import { demoPrice, feedSummary, freshness, fromRow, upsertQuote, type LiveQuote } from "@/lib/live";
+import type { Bar } from "@/lib/model";
+import { demoPrice, demoSeen, feedLabel, freshness, fromRow, upsertQuote, type LiveQuote } from "@/lib/live";
+import { mergeLiveBar, sessionDate, type LiveTick } from "@/lib/live-bar";
 
 type Ctx = { quotes: Record<string, LiveQuote>; demoStep: number; now: number; connected: boolean };
 const LiveCtx = createContext<Ctx>({ quotes: {}, demoStep: 0, now: 0, connected: false });
@@ -61,6 +63,29 @@ export function useLivePrice(ticker: string, price: number, chgPct: number | nul
   return { price: q.ltp, chgPct: q.chgPct ?? chgPct, state: f };
 }
 
+/** Stored daily bars with the price the header shows (useLivePrice) in the last candle.
+ *  `state` is null when the bars are the stored ones: no fresh quote, or a quote older than the newest bar. */
+export function useLiveBars(ticker: string, bars: Bar[], price: number, chgPct: number | null) {
+  const { mode } = useShell();
+  const { quotes, demoStep } = useContext(LiveCtx);
+  const live = useLivePrice(ticker, price, chgPct);
+  const simulated = mode === "demo";
+  const q = simulated ? undefined : quotes[ticker];
+  const lastDay = bars.at(-1)?.d;
+  const merged = useMemo(() => {
+    let tick: LiveTick | null = null;
+    if (live.state && simulated && lastDay) {
+      // The generated history ends on the current session, so the simulated price moves its last candle.
+      tick = { session: lastDay, price: live.price, seen: demoSeen(price, ticker, demoStep, lastDay) };
+    } else if (live.state && q) {
+      const session = sessionDate(ticker, q.ts);
+      tick = session ? { session, price: live.price, seen: q.seen } : null;
+    }
+    return mergeLiveBar(bars, tick);
+  }, [bars, live.state, live.price, simulated, lastDay, q, price, ticker, demoStep]);
+  return { ...merged, state: merged.change === "none" ? null : live.state, simulated };
+}
+
 function useFlash(v: number) {
   const prev = useRef(v);
   const [dir, setDir] = useState<"up" | "down" | null>(null);
@@ -101,12 +126,7 @@ export function FeedStatus() {
   if (mode === "demo") {
     return <span className="hidden rounded border border-[var(--line)] px-1.5 py-0.5 text-caption text-[var(--muted)] md:inline" title="Demo mode simulates small price moves every 5 seconds">Prices: simulated</span>;
   }
-  // `now` is 0 until the page has hydrated; until then the feed reads as connecting.
-  const s = feedSummary(quotes, now);
-  const on = !!now && connected && s.live > 0;
-  const text = !now || !connected ? "Prices: connecting" : s.count === 0 ? "Prices: no data" : on ? `Prices: ${s.live} live` : "Prices: idle";
-  const title = s.lastAgeS == null ? "No quotes yet. Start the bridge: python -m swingt.live"
-    : `${s.count} symbols · last update ${s.lastAgeS}s ago${on ? "" : " · bridge stopped or market closed"}`;
+  const { text, title, on } = feedLabel(quotes, now, connected);
   return (
     <span title={title} className={`hidden items-center gap-1 rounded px-1.5 py-0.5 text-caption font-medium md:inline-flex ${on ? "bg-[var(--up-soft)] text-[var(--up)]" : "bg-[var(--chip)] text-[var(--muted)]"}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${on ? "bg-[var(--up)]" : "bg-[var(--muted)]"}`} />{text}

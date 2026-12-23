@@ -685,6 +685,24 @@ The main cause: pages render at `iad1` (Washington, D.C.) while requests enter a
       - no console errors.
   - Not checked: saving chart lines to the account in LIVE (needs a signed-in session). The code path was reviewed, not run.
 
+- [x] **17.10 The stock chart follows the live price** (PR #43).
+  - `lib/live-bar.ts` (pure): `sessionDate` gives a quote's session in the exchange's timezone, and `mergeLiveBar` puts the price into the stored bars.
+    - Same session as the last bar: its close moves, and its high and low widen.
+    - Later session: a provisional bar is added from the prices seen since the app was opened. `quotes_live` has no open, high or low, so the readout shows the open as "—" and the candle is dashed (a short solid mark until its price has moved).
+    - Stale quote, or one from an older session than the last bar: nothing changes.
+  - `useLiveBars` builds on `useLivePrice`, so header and chart can't disagree. The first render has no clock or live value.
+  - `feedLabel` replaces "Prices: idle" with "Prices stopped 14 days ago".
+  - Missing NSE bars:
+    - Both runs at about 20:00 UTC (16 and 21 Dec 2026, after midnight IST) got no NSE bar for that day; the runs at 16:33 and 17:00 UTC did.
+    - On 22 Dec, Yahoo returned London's last bar with an open, high, low and volume but no close, after midnight in London. `_clean` drops bars without a close. The NSE response of 21 Dec wasn't kept, so the same cause there is very likely but not proven.
+    - `fill_last_close` takes the final price from the same source, only if it was made on that bar's day. A bar whose high or low is over 10% beyond its open and close is left out: Yahoo's unfinished AZN.L bar had a high of 16,636 beside a close of 13,678.
+    - `session_market`: `GOLDBEES.NS` and `SILVERBEES.NS` are filed under METALS and waited for the New York close. Yahoo no longer has their 18 Dec bar, so that day stays missing.
+    - The refresh job reports `partial` with the markets that are behind.
+  - Follow-ups:
+    - The 16:30 IST run started at 01:30 IST on 22 Dec, because GitHub delays scheduled runs by hours. The bars arrive correctly now, but late.
+    - Exchange holidays aren't known to the worker or to `sessionDate`, so a holiday shows a market as behind.
+    - The price bridge has to run on the owner's PC for any live price to show.
+
 ## Phase 18 — Movers & news, with a news analyst that forecasts, measures and learns (owner request 2026-12-11)
 
 Goal: when swingT opens, the first panel answers two questions.
