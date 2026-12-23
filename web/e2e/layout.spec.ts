@@ -52,18 +52,18 @@ test.describe("tables and charts", () => {
     await expect(panel.getByText("R, cumulative")).toBeVisible();
   });
 
-  test("paper positions show the verdict once and every column", { tag: "@paper" }, async ({ page }) => {
+  test("paper positions show the status once and every column", { tag: "@paper" }, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "/paper-trades", "Paper Loop");
     const table = page.locator("section", { has: page.getByRole("heading", { name: /Open paper positions/ }) }).locator("table");
     const lastCol = table.locator("thead th").last();
-    await expect(lastCol).toHaveText(/last check/i);
+    await expect(lastCol).toHaveText(/actions/i);
     // the whole table fits: its last header is inside the panel without scrolling sideways
     const [tb, panel] = [await table.boundingBox(), await table.locator("xpath=ancestor::section[1]").boundingBox()];
     expect(tb!.x + tb!.width).toBeLessThanOrEqual(panel!.x + panel!.width + 1);
     for (const text of await table.locator("tbody tr td:nth-last-child(2)").allInnerTexts()) {
       const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-      expect(new Set(words).size, `verdict "${text}"`).toBe(words.length);
+      expect(new Set(words).size, `status "${text}"`).toBe(words.length);
     }
   });
 });

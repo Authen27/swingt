@@ -6,15 +6,11 @@ import { money, num } from "@/lib/format";
 import { Panel } from "@/components/kit";
 import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
-import { json, useStored, type Codec } from "@/lib/browser-store";
-
-type G = { capital: number; riskPct: number; maxPosPct: number; maxHeatPct: number; currency: string };
-const DEF: G = { capital: 1_000_000, riskPct: 1, maxPosPct: 20, maxHeatPct: 6, currency: "INR" };
-/** Saved guardrails, filled in with the defaults for any field an older save lacks. */
-const GUARD: Codec<G> = { parse: (raw) => { const v = json<Partial<G>>().parse(raw); return v && typeof v === "object" ? { ...DEF, ...v } : undefined; }, stringify: (g) => JSON.stringify(g) };
+import { useStored } from "@/lib/browser-store";
+import { GUARD, GUARD_DEFAULT, GUARD_KEY } from "@/lib/guard";
 
 export default function TradeClient({ init }: { init: { ticker?: string; entry?: string; stop?: string } }) {
-  const [g, save] = useStored("swingt.guard", DEF, GUARD);
+  const [g, save] = useStored(GUARD_KEY, GUARD_DEFAULT, GUARD);
   const [edit, setEdit] = useState(false);
   const [side, setSide] = useState<"LONG" | "SHORT">("LONG");
   const [copied, setCopied] = useState(false);

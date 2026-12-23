@@ -253,6 +253,7 @@ GitHub Actions cron can run several minutes late. Nothing here depends on to-the
 | `mf_schemes`, `mf_nav`, `mf_metrics` | worker | web | fund universe, NAV history, computed metrics |
 | `nfos` | worker | web | open NFOs, first/last seen, matched |
 | `swing_proposals`, `swing_positions`, `swing_trades` | worker + web | worker, web | the swing journal |
+| `paper_trades` | web | web | simulated trades, kept apart from the journal |
 | `settings`, `settings_history` | web (seeded once) | worker, web | all tunable parameters |
 | `job_runs` | worker | web | health and audit |
 
