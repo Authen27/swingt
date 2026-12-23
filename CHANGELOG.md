@@ -12,7 +12,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - Stop and target start from the stock's triggered setup when there is one, otherwise 5% below the price and 2.5 times the risk. Quantity follows the limits set on Trade.
   - The win rate, average R, open P&L and 30-day track record now count these trades.
   - Signed in on LIVE, they are saved to the account (`paper_trades`). In DEMO, or before signing in, they stay in this browser, and the page says so. Browser-kept LIVE trades can be moved to the account.
-  - Migration `0011_paper_trades`: owner-only access, one open paper trade per symbol. Kept apart from the Journal's real trades.
+  - Migration `0011_paper_trades`: owner-only access, one open paper trade per symbol. Applied to the live database on 2026-12-22. Kept apart from the Journal's real trades.
 
 ### Rolled out
 - `@paper`: live (was demo-only).
@@ -26,6 +26,15 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - The `@shell` regression test now finds the error and Briefing page chunks in the build manifest, because Turbopack chunk names are hashes. It also fails if it holds no chunk back.
 
 ### Fixed
+- **The stock chart follows the live price** (plan step 17.10, PR #43). The page header moved with live prices while the chart stayed at the stored close.
+  - The last candle, the open/high/low/close readout, the line view, the moving averages and RSI now use the same price as the header, live or delayed. A stale price, or one older than the newest bar, changes nothing.
+  - In a session that has no stored bar yet, the chart adds a provisional candle (dashed once its price has moved) built only from prices seen since the app was opened. Its open shows as "—" because it isn't known.
+  - A line under the chart says how fresh it is: live, delayed, simulated (DEMO) or "Last close" with its date.
+- **Header price label** (plan step 17.10, PR #43): "Prices: idle", with the age in seconds in a tooltip, is now "Prices stopped 14 days ago".
+- **Missing daily bars** (plan step 17.10, PR #43):
+  - Yahoo blanks the close of the last daily bar for some hours after midnight at the exchange, and the job dropped such bars without a word. It now takes the final price Yahoo reports for that same day.
+  - NSE gold and silver funds are filed under Metals, so their bars waited for the New York close. They now follow the NSE close.
+  - `refresh_prices` reports `partial`, naming the market and dates, when a market's newest bar is older than its last expected session. Exchange holidays aren't known to it, so a holiday also shows this.
 - **React hooks lint warnings** (plan step 17.9, PR #42): the 18 places flagged by the React rules that Next.js 16 added are fixed, and the rules are back to errors.
   - Values kept in the browser (navigation width, paper-loop switch, agent panel, risk guardrails, journal notes, trades and chart lines kept in the browser) are read with a new `lib/browser-store.ts` instead of being loaded in a mount effect.
   - The header clock and feed age use a shared clock from the same file.

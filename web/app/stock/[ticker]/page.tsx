@@ -75,7 +75,7 @@ export default async function StockPage({ params, searchParams }: Props) {
       </section>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-4">
-        <Panel className="xl:col-span-3"><PriceChart bars={bars} levels={levels} ticker={s.ticker} account={account} /></Panel>
+        <Panel className="xl:col-span-3"><PriceChart bars={bars} price={s.price} chgPct={s.chgPct} levels={levels} ticker={s.ticker} account={account} /></Panel>
         <Panel title="Checklist">
           <ul className="space-y-1.5 text-body-sm">
             {checks.map(([k, ok]) => (

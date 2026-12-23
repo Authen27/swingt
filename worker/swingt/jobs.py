@@ -174,7 +174,40 @@ def bar_closed(market: str | None, d: dt.date, now: dt.datetime) -> bool:
     return now >= close
 
 
-def job_refresh_prices(db, cfg, a, detail, force_days: int | None = None):
+def session_market(ticker: str, market: str | None) -> str | None:
+    """The market whose session a symbol trades in: gold and silver funds on the NSE are filed under METALS."""
+    return "IN" if ticker.endswith(".NS") else market
+
+
+def last_session(market: str, now: dt.datetime) -> dt.date:
+    """The newest day whose session has closed. Exchange holidays are not known here, so a holiday counts too."""
+    d = now.date() + dt.timedelta(days=1)
+    while not bar_closed(market, d, now) or (market != "CRYPTO" and d.weekday() > 4):
+        d -= dt.timedelta(days=1)
+    return d
+
+
+LATE_SHARE = 0.2  # a market counts as behind when more than this share of its symbols misses the last session
+
+
+def markets_behind(newest: dict[str, dt.date], market_of: dict[str, str], now: dt.datetime) -> dict[str, dict]:
+    """Markets whose stored bars stop before the last expected session. newest: {ticker: last stored day}."""
+    from .news_measure import CLOSE
+    days: dict[str, list[dt.date]] = {}
+    for t, d in newest.items():
+        m = session_market(t, market_of.get(t))
+        if m in CLOSE:
+            days.setdefault(m, []).append(d)
+    out = {}
+    for m, ds in days.items():
+        want = last_session(m, now)
+        late = sum(d < want for d in ds)
+        if max(ds) < want or late > LATE_SHARE * len(ds):
+            out[m] = {"expected": want.isoformat(), "newest": max(ds).isoformat(), "behind": late, "of": len(ds)}
+    return out
+
+
+def job_refresh_prices(db, cfg, a, detail, force_days: int | None = None, now: dt.datetime | None = None):
     from .sources import YFinanceSource
     inst = _instruments(db, a.markets)
     tickers = sorted(set(inst["ticker"]) | set(cfg.get("fx", {}).values()) if not a.markets else set(inst["ticker"]))
@@ -190,15 +223,24 @@ def job_refresh_prices(db, cfg, a, detail, force_days: int | None = None):
         start = min(dt.date.fromisoformat(lasts[t]) for t in fresh) - dt.timedelta(days=7)
         got.update(src.fetch(fresh, start))
     market_of = dict(zip(inst["ticker"], inst["market"]))
-    now = dt.datetime.now(dt.timezone.utc)
+    now = now or dt.datetime.now(dt.timezone.utc)
     rows = [{"ticker": t, "d": idx.date(), "open": r.open, "high": r.high, "low": r.low,
              "close": r.close, "volume": r.volume}
-            for t, df in got.items() for idx, r in df.iterrows() if bar_closed(market_of.get(t), idx.date(), now)]
+            for t, df in got.items() for idx, r in df.iterrows()
+            if bar_closed(session_market(t, market_of.get(t)), idx.date(), now)]
     detail["open_bars_skipped"] = sum(len(df) for df in got.values()) - len(rows)
     missing = sorted(set(tickers) - set(got))
     detail.update(tickers=len(tickers), fetched=len(got), rows=len(rows), missing=missing[:20])
     if missing and len(missing) > 0.2 * len(tickers):
         detail["partial"] = True
+    newest = {t: dt.date.fromisoformat(d) for t, d in lasts.items() if t in market_of}
+    for r in rows:
+        newest[r["ticker"]] = max(r["d"], newest.get(r["ticker"], r["d"]))
+    behind = markets_behind(newest, market_of, now)
+    if behind:  # shown on the System page, so plain words
+        detail["partial"] = True
+        detail["behind"] = "; ".join(f"{m} newest {b['newest']}, expected {b['expected']} unless a holiday "
+                                     f"({b['behind']} of {b['of']} symbols)" for m, b in sorted(behind.items()))
     if not a.dry_run and rows:
         db.upsert("prices_daily", rows, "ticker,d")
 
