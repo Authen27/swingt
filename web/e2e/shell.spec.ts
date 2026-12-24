@@ -46,13 +46,14 @@ test.describe("app shell", { tag: "@shell" }, () => {
       expect(clipped).toEqual([]);
     });
 
-    test("every page opens from More", async ({ page }) => {
-      for (const [label, heading] of PAGES) {
+    // One test per page: together they ran out of time when the laptop was busy.
+    for (const [label, heading] of PAGES) {
+      test(`${label} opens from More`, async ({ page }) => {
         await open(page, "/more", "More");
         await page.getByRole("main").getByRole("link", { name: label, exact: true }).click();
         await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-      }
-    });
+      });
+    }
   });
 
   // Regression (PR #28): every revisit re-rendered on the server (0.3–0.5 s); visited pages now stay for 30 s.

@@ -1,13 +1,6 @@
-import { test, expect, open } from "./fixtures";
+import { test, expect, open, ROUTES } from "./fixtures";
 
 /** Every page renders its heading without errors. Runs on every change (the @smoke lane). */
-const ROUTES: [string, string][] = [
-  ["/overview", "Overview"], ["/briefing", "Briefing"], ["/screener", "Screener"], ["/watchlist", "Watchlist"],
-  ["/research", "Research"], ["/news", "News"], ["/signals", "Signals"], ["/picks", "Picks"], ["/swing-picks", "Swing Leaders"],
-  ["/paper-trades", "Paper Loop"], ["/portfolio", "Portfolio"], ["/trade", "Trade"], ["/journal", "Journal"],
-  ["/system", "System"], ["/more", "More"],
-];
-
 for (const [path, heading] of ROUTES) {
   test(`${path} renders`, { tag: "@smoke" }, async ({ page }) => {
     await open(page, path, heading);
