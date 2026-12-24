@@ -40,7 +40,8 @@ export type Trade = {
 
 export type EquityPoint = { d: string; equity: number; bench: number };
 
-export type JobRun = { job: string; startedAt: string; seconds: number | null; status: string; detail: string };
+/** A job's latest run. `startedAt` is null if it never ran; `lateSince` is the due time it has missed (lib/jobs.ts). */
+export type JobRun = { job: string; startedAt: string | null; seconds: number | null; status: string; detail: string; lateSince?: string | null };
 
 export type Briefing = {
   date: string;

@@ -6,6 +6,7 @@ import type { Bar, Briefing, EquityPoint, IndexQuote, JobRun, Market, Position, 
 import { label, score } from "./scoring";
 import { openToPosition, rowToOpen, rowToTrade, type OpenTrade, type PositionRow } from "./journal";
 import { istToday } from "./dates";
+import { JOB_CRONS, lateSince } from "./jobs";
 import { rowToPaper, type PaperRow, type PaperTrade } from "./paper";
 import { cleanDrawings, drawingsSymbol, type Drawing } from "./drawings";
 import { retOver, setupToSignal, type SetupRow } from "./setups";
@@ -133,15 +134,25 @@ export async function trades(): Promise<Trade[]> {
 }
 export async function equityCurve(days = 90): Promise<EquityPoint[]> { return (await getMode()) === "demo" ? mock.equityCurve(days) : []; }
 
+/** The latest run of each job, with the due time it has missed if it's late. */
 export async function jobs(): Promise<JobRun[]> {
-  if ((await getMode()) === "demo") return mock.jobs();
-  const { data } = await (await createClient()).from("job_runs").select("*").order("started_at", { ascending: false }).limit(30);
+  const withLate = (runs: JobRun[]) => runs.map((r) => ({ ...r, lateSince: lateSince(r.job, r.startedAt, Date.now()) }));
+  if ((await getMode()) === "demo") return withLate(mock.jobs());
+  const sb = await createClient();
+  const { data } = await sb.from("job_runs").select("*").order("started_at", { ascending: false }).limit(30);
+  if (!data?.length) return [];
   const seen = new Set<string>();
-  return (data ?? []).filter((j) => (seen.has(j.job) ? false : (seen.add(j.job), true))).map((j) => ({
+  const recent = data.filter((j) => (seen.has(j.job) ? false : (seen.add(j.job), true)));
+  // A weekly job's last run is older than those 30 rows, and so is every job's while the price bridge logs its news runs.
+  const older = await Promise.all(Object.keys(JOB_CRONS).filter((job) => !seen.has(job)).map(async (job) => {
+    const { data: last } = await sb.from("job_runs").select("*").eq("job", job).order("started_at", { ascending: false }).limit(1);
+    return last && (last[0] ?? { job, started_at: null, finished_at: null, status: "", detail: null }); // null: the lookup failed
+  }));
+  return withLate([...recent, ...older.filter((j) => j !== null)].map((j) => ({
     job: j.job, startedAt: j.started_at, status: j.status,
     seconds: j.finished_at ? (new Date(j.finished_at).getTime() - new Date(j.started_at).getTime()) / 1000 : null,
     detail: Object.entries(j.detail ?? {}).filter(([k]) => k !== "missing" && k !== "failed").map(([k, v]) => `${k}: ${String(v)}`).join(" · "),
-  }));
+  })));
 }
 
 export async function briefing(): Promise<Briefing | null> {

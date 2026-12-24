@@ -1,5 +1,6 @@
 name: jobs
 # Schedules in UTC. IST = UTC + 5:30. See docs/PRD.md §7.3.
+# System flags late jobs from a copy of these times in web/lib/jobs.ts; a unit test fails if the two differ.
 on:
   schedule:
     - cron: "0 2 * * 2-6"    # 07:30 IST Tue-Sat: global closes + crypto

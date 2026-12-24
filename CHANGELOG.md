@@ -26,6 +26,11 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - The `@shell` regression test now finds the error and Briefing page chunks in the build manifest, because Turbopack chunk names are hashes. It also fails if it holds no chunk back.
 
 ### Fixed
+- **System warns when a scheduled job doesn't run** (plan step 17.11, PR #45). On 23 Dec 2026 a GitHub billing block kept the jobs from starting, and System still said "All healthy", because it only counted runs that had failed.
+  - A job that hasn't started 12 hours after it was due is now marked "Late", with the time it was due. The Jobs tile counts late jobs, and a note names them and says what to check.
+  - The limit is 12 hours because GitHub often starts jobs up to 11 hours behind schedule.
+  - The weekly fundamentals job stays in the list. It used to drop off after about two days.
+  - DEMO shows one late job as a sample.
 - **The stock chart follows the live price** (plan step 17.10, PR #43). The page header moved with live prices while the chart stayed at the stored close.
   - The last candle, the open/high/low/close readout, the line view, the moving averages and RSI now use the same price as the header, live or delayed. A stale price, or one older than the newest bar, changes nothing.
   - In a session that has no stored bar yet, the chart adds a provisional candle (dashed once its price has moved) built only from prices seen since the app was opened. Its open shows as "—" because it isn't known.
