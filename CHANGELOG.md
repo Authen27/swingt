@@ -6,6 +6,8 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-24
+
 ### Added
 - **Paper trades that are saved and can be exited** (plan step 12.4, PR #44). Before, "Paper buy" only changed the button's label.
   - Paper Loop has a **New paper buy** form (from a scan pick or any symbol), an **Exit** button on each open position, and a list of closed paper trades with rupee result, return and R.
