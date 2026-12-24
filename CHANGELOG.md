@@ -6,6 +6,19 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ## [Unreleased]
 
+### Security
+- **The live site closes to signed-out visitors** (plan step 19.1, PR #46). Until now anyone with the address could open it and read market data and news.
+  - The live site and previews always ask for sign-in. `AUTH_DISABLED=1` opens pages on localhost only, so no setting can reopen them.
+  - Migration `0012_close_public_read`: signed-out visitors can read nothing, new tables start closed, and the one sign-in user becomes the owner. Not yet applied to the live database.
+  - The gate no longer skips `/auth` or addresses ending in an image extension.
+  - Live prices now join as the signed-in owner. The feed used to join as a signed-out visitor, so closing the database would have stopped prices while the header still said connected.
+  - `npm run e2e:signedout` replaces the smoke lane for checking production after a release.
+
+### Changed
+- **Real orders and F&O are now in scope** (plan Phase 19, PR #46): guardrail 7 now allows an order that the owner approves themselves. Nothing that can send one is built yet.
+
+## [0.10.0] - 2026-12-24
+
 ### Added
 - **Paper trades that are saved and can be exited** (plan step 12.4, PR #44). Before, "Paper buy" only changed the button's label.
   - Paper Loop has a **New paper buy** form (from a scan pick or any symbol), an **Exit** button on each open position, and a list of closed paper trades with rupee result, return and R.
@@ -17,16 +30,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ### Rolled out
 - `@paper`: live (was demo-only).
 
-### Security
-- **The live site closes to signed-out visitors** (plan step 19.1, PR #46). Until now anyone with the address could open it and read market data and news.
-  - The live site and previews always ask for sign-in. `AUTH_DISABLED=1` opens pages on localhost only, so no setting can reopen them.
-  - Migration `0012_close_public_read`: signed-out visitors can read nothing, new tables start closed, and the one sign-in user becomes the owner. Not yet applied to the live database.
-  - The gate no longer skips `/auth` or addresses ending in an image extension.
-  - Live prices now join as the signed-in owner. The feed used to join as a signed-out visitor, so closing the database would have stopped prices while the header still said connected.
-  - `npm run e2e:signedout` replaces the smoke lane for checking production after a release.
-
 ### Changed
-- **Real orders and F&O are now in scope** (plan Phase 19, PR #46): guardrail 7 now allows an order that the owner approves themselves. Nothing that can send one is built yet.
 - **Next.js 16.5.3 and React 19.3.1** (plan step 17.8, PR #41), up from Next.js 15.5.29 and React 19.1.0 (19.2 bundled). Builds now use Turbopack.
   - `middleware.ts` is now `proxy.ts` (the Next.js 16 name), with the owner gate unchanged. It now runs on Node.js instead of Edge.
   - The ESLint config uses `eslint-config-next`'s own flat config.
