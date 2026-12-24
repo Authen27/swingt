@@ -1,8 +1,8 @@
 -- RLS tests (pgTAP). Run: supabase test db
--- Every table must have RLS enabled; anon may read market data only while sign-in is disabled;
+-- Every table must have RLS enabled; signed-out visitors (anon) can read nothing (0012);
 -- nobody but the service role may write quotes_live.
 begin;
-select plan(41);
+select plan(47);
 
 -- RLS is on for every table in public.
 select is(
@@ -20,7 +20,7 @@ select ok(exists(select 1 from pg_publication_tables where pubname = 'supabase_r
 insert into public.quotes_live (ticker, market, ltp, source, ts) values ('TEST.NS', 'IN', 100, 'test', now());
 
 set local role anon;
-select is((select count(*)::int from public.quotes_live where ticker = 'TEST.NS'), 1, 'anon can read quotes (temporary, sign-in disabled)');
+select throws_ok($$ select 1 from public.quotes_live $$, '42501', null, 'anon cannot read quotes');
 select throws_ok($$ insert into public.quotes_live (ticker, market, ltp, source, ts) values ('X', 'IN', 1, 't', now()) $$,
                  '42501', null, 'anon cannot insert quotes');
 select throws_ok($$ update public.quotes_live set ltp = 1 $$, '42501', null, 'anon cannot update quotes');
@@ -107,6 +107,26 @@ select has_trigger('public', 'news_view_scores', 'news_view_scores_no_update', '
 set local role authenticated;
 select throws_ok($$ insert into public.news_track_record (grp, value, views, hits, misses, unclear) values ('all', 'all', 1, 1, 0, 0) $$, '42501', null, 'signed-in users cannot write the track record');
 reset role;
+
+-- The closed site (0012): signed-out visitors get nothing, the owner still reads everything, new tables start closed.
+select is((select count(*)::int from pg_policies where schemaname = 'public' and roles && array['anon', 'public']::name[]),
+          0, 'no policy lets signed-out visitors in');
+select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind in ('r', 'v') and has_table_privilege('anon', c.oid, 'select, insert, update, delete')),
+          0, 'signed-out visitors have no rights on any table or view');
+select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind in ('r', 'v') and (not has_table_privilege('authenticated', c.oid, 'select')
+             or (c.relkind = 'r' and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname
+                                                   and 'authenticated' = any (p.roles))))),
+          0, 'the signed-in owner can read every table and view');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"intruder@example.com"}', true);
+select is((select count(*)::int from public.quotes_live), 0, 'a non-owner sees no quotes');
+select set_config('request.jwt.claims', '{"email":"rls-owner@example.com"}', true);
+select is((select count(*)::int from public.quotes_live where ticker = 'TEST.NS'), 1, 'the owner reads quotes');
+reset role;
+create table public.rls_new_table (id int);
+select ok(not has_table_privilege('anon', 'public.rls_new_table', 'select'), 'a new table starts closed to signed-out visitors');
 
 select * from finish();
 rollback;

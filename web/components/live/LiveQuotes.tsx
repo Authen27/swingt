@@ -10,6 +10,7 @@ import { useNow } from "@/lib/browser-store";
 import type { Bar, Mode } from "@/lib/model";
 import { demoPrice, demoSeen, feedLabel, freshness, fromRow, upsertQuote, type LiveQuote } from "@/lib/live";
 import { mergeLiveBar, sessionDate, type LiveTick } from "@/lib/live-bar";
+import { watchQuotes } from "@/lib/live-feed";
 
 type Ctx = { quotes: Record<string, LiveQuote>; demoStep: number; now: number; connected: boolean };
 const LiveCtx = createContext<Ctx>({ quotes: {}, demoStep: 0, now: 0, connected: false });
@@ -35,13 +36,11 @@ export function LiveQuotesProvider({ children }: { children: React.ReactNode }) 
       if (!alive || !data) return;
       setQuotes((m) => data.reduce((acc, r) => { const q = fromRow(r); return q ? upsertQuote(acc, q) : acc; }, m));
     });
-    const ch = sb.channel("quotes_live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "quotes_live" }, (p) => {
-        const q = fromRow((p.new ?? {}) as Record<string, unknown>);
-        if (q) setQuotes((m) => upsertQuote(m, q));
-      })
-      .subscribe((status) => setConnected(status === "SUBSCRIBED"));
-    return () => { alive = false; setConnected(false); sb.removeChannel(ch); };
+    const stop = watchQuotes(sb, (row) => {
+      const q = fromRow(row);
+      if (q) setQuotes((m) => upsertQuote(m, q));
+    }, setConnected);
+    return () => { alive = false; setConnected(false); stop(); };
   }, [mode]);
 
   return <LiveCtx.Provider value={{ quotes, demoStep, now, connected }}>{children}</LiveCtx.Provider>;

@@ -30,6 +30,14 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
+/** Every page and its main heading. The smoke and signed-out lanes both use this list. */
+export const ROUTES: [string, string][] = [
+  ["/overview", "Overview"], ["/briefing", "Briefing"], ["/screener", "Screener"], ["/watchlist", "Watchlist"],
+  ["/research", "Research"], ["/news", "News"], ["/signals", "Signals"], ["/picks", "Picks"], ["/swing-picks", "Swing Leaders"],
+  ["/paper-trades", "Paper Loop"], ["/portfolio", "Portfolio"], ["/trade", "Trade"], ["/journal", "Journal"],
+  ["/system", "System"], ["/more", "More"],
+];
+
 /** Open a page and wait for the main heading. */
 export async function open(page: Page, path: string, heading: string | RegExp) {
   const res = await page.goto(path);

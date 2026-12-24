@@ -1,12 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth"];
+const PUBLIC_PATHS = ["/login"];
 
 export async function proxy(request: NextRequest) {
-  // TEMPORARY: AUTH_DISABLED=1 opens pages without sign-in. API routes stay closed.
-  // Remove the env var to restore the owner gate (CLAUDE.md guardrail 3).
-  if (process.env.AUTH_DISABLED?.trim() === "1") {
+  // AUTH_DISABLED=1 opens pages without sign-in on this computer only (dev server, e2e). The live site and
+  // previews ignore it, so no setting can open them (CLAUDE.md guardrail 3).
+  const local = /^localhost(:\d+)?$/.test(request.headers.get("host") ?? "");
+  if (local && process.env.AUTH_DISABLED?.trim() === "1") {
     // The mock agent only reads market/demo data, so it stays reachable; other APIs stay closed.
     if (request.nextUrl.pathname.startsWith("/api/") && !request.nextUrl.pathname.startsWith("/api/agent")) {
       return NextResponse.json({ error: "unavailable" }, { status: 503 });
@@ -36,7 +37,7 @@ export async function proxy(request: NextRequest) {
   const owner = process.env.OWNER_EMAIL?.toLowerCase();
   const isOwner = !!email && !!owner && email === owner;
   const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
+  const isPublic = PUBLIC_PATHS.includes(path);
 
   if (data.user && !isOwner) {
     // Single-user app: any other account is signed out (CLAUDE.md guardrail 3).
@@ -54,5 +55,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // Only build files skip the gate, so no address shows the app to a signed-out visitor.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico$).*)"],
 };
