@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getOwner } from "@/lib/supabase/server";
-import { PaperBuySchema, PaperExitSchema, PaperTradeSchema, paperProblem } from "@/lib/paper";
+import { istToday } from "@/lib/dates";
+import { parseContract } from "@/lib/fno";
+import { PaperBuySchema, PaperExitSchema, PaperTradeSchema, paperKey, paperProblem, type PaperBuy } from "@/lib/paper";
 
 /**
  * Paper trade writes (plan step 12.4). Simulated only: these rows never reach a broker (guardrail 7). Like the Journal's
@@ -31,15 +33,25 @@ async function rate(supabase: Owner["supabase"], currency: string): Promise<numb
   return typeof data?.close === "number" && data.close > 0 ? data.close : null;
 }
 
+/** The columns of a new trade. A contract's underlying comes from its name, so the two can't disagree. */
+const columns = (t: PaperBuy) => ({
+  ticker: (t.contract && parseContract(t.contract)?.underlying) || t.ticker, name: t.name, currency: t.currency, source: t.source,
+  entry: t.entry, qty: t.qty, stop: t.stop, target: t.target, side: t.side ?? "LONG", contract: t.contract ?? null, lot_size: t.lotSize ?? null,
+});
+
 export async function openPaper(raw: unknown): Promise<PaperResult> {
   const parsed = PaperBuySchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Check the trade details." };
-  const problem = paperProblem(parsed.data);
+  const problem = paperProblem(parsed.data, istToday());
   if (problem) return { ok: false, error: problem };
   const owner = await getOwner();
   if (!owner) return { ok: false, error: SIGN_IN };
-  const { error } = await owner.supabase.from("paper_trades").insert(parsed.data);
-  return result("openPaper", error, `You already hold a paper position in ${parsed.data.ticker}. Exit it first.`);
+  if (parsed.data.contract) {
+    const { data: c } = await owner.supabase.from("fno_contracts").select("lot_size").eq("symbol", parsed.data.contract).maybeSingle();
+    if (c?.lot_size !== parsed.data.lotSize) return { ok: false, error: "That contract isn't in today's list. Pick it again." };
+  }
+  const { error } = await owner.supabase.from("paper_trades").insert(columns(parsed.data));
+  return result("openPaper", error, `You already hold a paper position in ${paperKey(parsed.data)}. Exit it first.`);
 }
 
 export async function exitPaper(raw: unknown): Promise<PaperResult> {
@@ -48,8 +60,9 @@ export async function exitPaper(raw: unknown): Promise<PaperResult> {
   const x = parsed.data;
   const owner = await getOwner();
   if (!owner) return { ok: false, error: SIGN_IN };
-  const { data: row } = await owner.supabase.from("paper_trades").select("currency").eq("id", x.id).is("exit_at", null).maybeSingle();
+  const { data: row } = await owner.supabase.from("paper_trades").select("currency, contract").eq("id", x.id).is("exit_at", null).maybeSingle();
   if (!row) return { ok: false, error: "That paper trade is no longer open." };
+  if (x.exit === 0 && !row.contract) return { ok: false, error: "Enter the exit price." };
   const fx = await rate(owner.supabase, row.currency);
   if (fx == null) return { ok: false, error: "No USD/INR rate yet, so this trade can't be valued. Try after the next data run." };
   const { data, error } = await owner.supabase.from("paper_trades")
@@ -75,7 +88,7 @@ export async function movePaper(raw: unknown): Promise<PaperResult> {
   const owner = await getOwner();
   if (!owner) return { ok: false, error: SIGN_IN };
   const { error } = await owner.supabase.from("paper_trades").insert(parsed.data.map((t) => ({
-    ticker: t.ticker, name: t.name, currency: t.currency, source: t.source, entry_at: t.entryAt, entry: t.entry, qty: t.qty, stop: t.stop, target: t.target,
+    ...columns(t), entry_at: t.entryAt,
     exit_at: t.exitAt, exit_price: t.exit, exit_reason: t.exitReason, exit_fx: t.exitFx,
   })));
   return result("movePaper", error, "Your account already has an open paper position in one of these symbols. Exit it first, then move them.");

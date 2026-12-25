@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as fno from "./fno";
+import { parseContract } from "../fno";
 import * as mock from "./index";
 
 afterEach(() => vi.useRealTimers());
@@ -22,5 +24,16 @@ describe("demo data", () => {
     const curve = mock.equityCurve(90);
     expect(curve.at(-1)!.equity).toBeCloseTo(total, 0);
     expect(curve[0].bench).toBeCloseTo(curve[0].equity, 0); // benchmark starts where the portfolio starts
+  });
+});
+
+describe("generated contracts", () => {
+  it("name themselves the way Upstox does and settle after expiry", () => {
+    for (const u of fno.underlyings()) for (const c of fno.contracts(u.ticker)) {
+      expect(parseContract(c.symbol)).toMatchObject({ kind: c.kind, strike: c.strike, expiry: c.expiry });
+      expect(c.ltp).toBeGreaterThan(0);
+    }
+    expect(fno.price(parseContract("RELIANCE 10 CE 24 NOV 26")!, "2026-12-25").settle).toBeGreaterThan(0);
+    expect(fno.price(parseContract("RELIANCE 99999 CE 24 NOV 26")!, "2026-12-25").settle).toBe(0);
   });
 });

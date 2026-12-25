@@ -1,11 +1,13 @@
 /** One data API for every page. Demo mode → lib/mock; Live mode → Supabase (empty where no table exists yet). */
 import * as mock from "./mock";
+import * as mockFno from "./mock/fno";
 import { getMode } from "./mode";
 import { createClient } from "./supabase/server";
 import type { Bar, Briefing, EquityPoint, IndexQuote, JobRun, Market, Position, Signal, StockRow, Trade } from "./model";
 import { label, score } from "./scoring";
 import { openToPosition, rowToOpen, rowToTrade, type OpenTrade, type PositionRow } from "./journal";
 import { istToday } from "./dates";
+import { expired, parseContract, settlementPrice, type Contract } from "./fno";
 import { rowToPaper, type PaperRow, type PaperTrade } from "./paper";
 import { cleanDrawings, drawingsSymbol, type Drawing } from "./drawings";
 import { retOver, setupToSignal, type SetupRow } from "./setups";
@@ -112,10 +114,61 @@ export async function openTrades(): Promise<OpenTrade[]> {
   const { data } = await sb.from("swing_positions").select("*").eq("status", "open").order("entry_date", { ascending: false }).limit(500);
   const rows = (data ?? []) as PositionRow[];
   if (!rows.length) return [];
-  const { data: px } = await sb.from("v_screener").select("ticker, close").in("ticker", [...new Set(rows.map((r) => r.ticker))]);
+  const contracts = rows.flatMap((r) => (r.contract ? [r.contract] : []));
+  const [{ data: px }, fno] = await Promise.all([
+    sb.from("v_screener").select("ticker, close").in("ticker", [...new Set(rows.map((r) => r.ticker))]),
+    contracts.length ? contractPrices(contracts) : Promise.resolve({} as Record<string, ContractPrice>),
+  ]);
   const last = new Map((px ?? []).map((p) => [String(p.ticker), typeof p.close === "number" ? p.close : null]));
   const today = istToday();
-  return rows.map((r) => rowToOpen(r, last.get(r.ticker) ?? null, today));
+  return rows.map((r) => rowToOpen(r, (r.contract ? fno[r.contract]?.price : last.get(r.ticker)) ?? null, today));
+}
+
+/** The shares and indices with futures and options. Empty in LIVE unless signed in (RLS). */
+export async function fnoUnderlyings(): Promise<{ ticker: string; name: string }[]> {
+  if ((await getMode()) === "demo") return mockFno.underlyings();
+  const { data } = await (await createClient()).from("fno_contracts").select("underlying,symbol").eq("kind", "FUT").limit(1000);
+  const names = new Map((data ?? []).map((r) => [String(r.underlying), parseContract(String(r.symbol))?.name ?? String(r.underlying)]));
+  return [...names].map(([ticker, name]) => ({ ticker, name })).sort((a, b) => Number(b.ticker.startsWith("^")) - Number(a.ticker.startsWith("^")) || a.name.localeCompare(b.name));
+}
+
+/** Contracts of one underlying that have a stored price and can still be opened (not on their expiry day). */
+export async function contracts(underlying: string): Promise<Contract[]> {
+  if ((await getMode()) === "demo") return mockFno.contracts(underlying);
+  const { data } = await (await createClient()).from("fno_contracts")
+    .select("symbol,underlying,kind,strike,expiry,lot_size,margin_per_lot,fno_quotes!inner(ltp,bid,ask,ts)")
+    .eq("underlying", underlying).gt("expiry", istToday()).order("expiry").order("strike").limit(1000);
+  type Q = { ltp: number | null; bid: number | null; ask: number | null; ts: string };
+  type Row = { symbol: string; underlying: string; kind: Contract["kind"]; strike: number | null; expiry: string; lot_size: number; margin_per_lot: number | null; fno_quotes: Q | Q[] };
+  return ((data ?? []) as Row[]).map((r) => {
+    const q = Array.isArray(r.fno_quotes) ? r.fno_quotes[0] : r.fno_quotes;
+    return { symbol: r.symbol, underlying: r.underlying, kind: r.kind, strike: r.strike, expiry: r.expiry, lotSize: r.lot_size, marginPerLot: r.margin_per_lot, ltp: q.ltp, bid: q.bid, ask: q.ask, at: q.ts };
+  });
+}
+
+/** The latest price of a contract; or, once it has expired, an estimate of what it settled at. */
+export type ContractPrice = { price: number | null; at: string | null; settle: number | null };
+
+/** Prices for contracts the owner holds. After expiry, `settle` uses the underlying's stored close that day: close to the
+ *  exchange's settlement price, which is an average over the last part of the session, but not the same. */
+export async function contractPrices(symbols: string[]): Promise<Record<string, ContractPrice>> {
+  const today = istToday();
+  const list = [...new Set(symbols)].flatMap((s) => { const c = parseContract(s); return c ? [c] : []; });
+  if (!list.length) return {};
+  if ((await getMode()) === "demo") return Object.fromEntries(list.map((c) => [c.symbol, mockFno.price(c, today)]));
+  const sb = await createClient();
+  const done = list.filter((c) => expired(c.expiry, today)), open = list.filter((c) => !expired(c.expiry, today));
+  const [q, p] = await Promise.all([
+    open.length ? sb.from("fno_quotes").select("symbol,ltp,bid,ask,ts").in("symbol", open.map((c) => c.symbol)) : Promise.resolve({ data: [] }),
+    done.length ? sb.from("prices_daily").select("ticker,d,close").in("ticker", [...new Set(done.map((c) => c.underlying))]).in("d", [...new Set(done.map((c) => c.expiry))]) : Promise.resolve({ data: [] }),
+  ]);
+  const out: Record<string, ContractPrice> = {};
+  for (const r of q.data ?? []) out[r.symbol] = { price: r.ltp ?? (r.bid && r.ask ? (r.bid + r.ask) / 2 : null), at: r.ts, settle: null };
+  for (const c of done) {
+    const spot = (p.data ?? []).find((r) => r.ticker === c.underlying && r.d === c.expiry)?.close;
+    if (typeof spot === "number") out[c.symbol] = { price: null, at: null, settle: settlementPrice(c, spot) };
+  }
+  return out;
 }
 /** The owner's paper trades, open and exited: DEMO samples, or their account in LIVE (empty unless signed in). */
 export async function paperTrades(): Promise<PaperTrade[]> {

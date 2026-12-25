@@ -8,8 +8,13 @@ import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
 import { useStored } from "@/lib/browser-store";
 import { GUARD, GUARD_DEFAULT, GUARD_KEY } from "@/lib/guard";
+import type { Mode } from "@/lib/model";
+import FnoTicket from "./FnoTicket";
 
-export default function TradeClient({ init }: { init: { ticker?: string; entry?: string; stop?: string } }) {
+export default function TradeClient({ init, underlyings, mode, canSave }: {
+  init: { ticker?: string; entry?: string; stop?: string; fno?: boolean }; underlyings: { ticker: string; name: string }[]; mode: Mode; canSave: boolean;
+}) {
+  const [fno, setFno] = useState(init.fno ?? false);
   const [g, save] = useStored(GUARD_KEY, GUARD_DEFAULT, GUARD);
   const [edit, setEdit] = useState(false);
   const [side, setSide] = useState<"LONG" | "SHORT">("LONG");
@@ -46,7 +51,14 @@ export default function TradeClient({ init }: { init: { ticker?: string; entry?:
     <>
       <PageContext data={{ page: "trade", ticker: ticker || undefined, entry, stop }} />
       <div className="grid gap-3 lg:grid-cols-5">
-        <Panel title="Position sizer" className="lg:col-span-3">
+        <Panel title="Position sizer" className="lg:col-span-3" right={
+          <div className="inline-flex overflow-hidden rounded-md border border-[var(--line)] text-xs font-semibold" role="group" aria-label="What to trade">
+            {([[false, "Shares"], [true, "Futures & options"]] as const).map(([v, name]) => (
+              <button key={name} onClick={() => setFno(v)} aria-pressed={fno === v}
+                className={`px-3 py-1.5 ${fno === v ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`}>{name}</button>
+            ))}
+          </div>}>
+          {fno ? <FnoTicket underlyings={underlyings} guard={g} mode={mode} canSave={canSave} /> : (<>
           {/* A neutral direction switch, written like the header's DEMO/LIVE toggle: this is a calculator, not an order ticket. */}
           <div className="mb-3 inline-flex overflow-hidden rounded-md border border-[var(--line)] text-xs font-semibold" role="group" aria-label="Trade direction">
             {(["LONG", "SHORT"] as const).map((v) => (
@@ -87,6 +99,7 @@ export default function TradeClient({ init }: { init: { ticker?: string; entry?:
               </div>
             </div>
           ) : !stopError && <p className="mt-4 text-body-sm text-[var(--muted)]">Enter an entry and a stop-loss {side === "LONG" ? "below" : "above"} it to see the most you can hold within your limits.</p>}
+          </>)}
           <p className="mt-4 rounded-md border border-[var(--line)] p-2.5 text-caption text-[var(--muted)]">swingT does not place orders. Place them yourself with your broker (Upstox for NSE/BSE; your US broker for US stocks), then log the trade in the Journal.</p>
         </Panel>
 

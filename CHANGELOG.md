@@ -7,10 +7,20 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **Futures and options on Trade, Paper Loop and the Journal** (plan step 19.3, PR #49). Records only: nothing can place an order.
+  - Trade has a **Futures & options** switch: pick a share or index, expiry and strike, and see how many lots fit your limits, the most you can lose, the cost or margin, charges and break-even. Futures can be long or short and need a stop; options can only be bought.
+  - **Paper trade it** saves the contract to Paper Loop. It shows days to expiry, "Over your limit" when it is, and after expiry an estimated settlement price you can correct.
+  - **Log this trade** carries the contract into the Journal. Results of contracts are after an estimate of Upstox's charges and taxes.
+  - Portfolio totals leave contracts out, and say so.
+  - While the price bridge runs, contracts in an open trade stay priced even after the market moves away from their strike.
+  - Migration `0014_fno_trades`: `paper_trades` and `swing_positions` gain the contract and lot size, and paper trades a direction. The database refuses an option sold on its own, a future or share without a stop, and part lots. Applied to the live database on 2026-12-25.
 - **Futures and options contracts and prices** (plan step 19.2, PR #48). Data only: no page shows them yet, and nothing can place an order.
   - A daily `fno_contracts` job stores the futures and options of the app's NSE shares, Nifty and Bank Nifty, up to 65 days ahead, with lot size, tick size and expiry.
   - While the price bridge runs, it refreshes the price, bid, ask, open interest and delta of every future and the strikes near the money every 5 minutes in market hours, and the margin for one lot of each future once a day. `--fno-every` changes or stops this.
   - Migration `0013_fno_contracts` adds `fno_contracts` and `fno_quotes`: owner read, worker writes, nothing for signed-out visitors. Applied to the live database on 2026-12-25.
+
+### Rolled out
+- `@fno`: live. In LIVE it needs sign-in, because Upstox's prices are for the owner's own use.
 
 ### Changed
 - **Real orders and F&O are now in scope** (plan Phase 19, PR #48): guardrail 7 now allows an order that the owner approves themselves. Nothing that can send one is built yet.

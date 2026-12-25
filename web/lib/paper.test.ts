@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GUARD_DEFAULT } from "./guard";
-import { PAPER_LIST, paperDay, paperProblem, paperQty, paperStats, paperStatus, type PaperBuy, type PaperTrade } from "./paper";
+import { PAPER_LIST, paperDay, paperKey, paperProblem, paperQty, paperResult, paperStats, paperStatus, type PaperBuy, type PaperTrade } from "./paper";
 
 const buy: PaperBuy = { ticker: "TCS.NS", name: "TCS", currency: "INR", source: "Manual", entry: 2500, qty: 80, stop: 2400, target: 2750 };
 const trade: PaperTrade = { ...buy, id: "P1", entryAt: "2026-12-21T04:00:00.000Z", exitAt: null, exit: null, exitReason: "", exitFx: null };
@@ -66,5 +66,37 @@ describe("PAPER_LIST", () => {
     expect(PAPER_LIST.parse(JSON.stringify([trade, { id: "bad" }]))).toEqual([trade]);
     expect(PAPER_LIST.parse("{}")).toBeUndefined();
     expect(PAPER_LIST.parse("nope")).toBeUndefined();
+  });
+});
+
+describe("contracts on paper", () => {
+  const option: PaperTrade = { ...trade, ticker: "RELIANCE.NS", name: "RELIANCE", contract: "RELIANCE 1300 CE 25 JAN 27", lotSize: 500, side: "LONG", entry: 30, qty: 500, stop: null, target: null };
+  const short: PaperTrade = { ...option, contract: "RELIANCE FUT 25 JAN 27", side: "SHORT", entry: 1234, stop: 1258, target: 1200 };
+  it("checks a contract by the contract rules, and its expiry only for a new trade", () => {
+    expect(paperProblem(option)).toBeNull();
+    expect(paperProblem(short)).toBeNull();
+    expect(paperProblem(option, "2027-01-26")).toMatch(/expires today or has expired/);
+    expect(paperProblem({ ...option, side: "SHORT" })).toMatch(/Selling an option/);
+    expect(paperProblem({ ...buy, stop: null })).toBe("Enter the stop.");
+    expect(paperProblem({ ...buy, side: "SHORT" })).toBe("Paper trades in shares are buys only.");
+  });
+  it("reads the levels the other way round for a short", () => {
+    expect(paperStatus(short, 1258)).toBe("Exit on stop");
+    expect(paperStatus(short, 1200)).toBe("Exit at target");
+    expect(paperStatus(option, 0.05)).toBe("Hold");
+  });
+  it("takes charges off a contract's result, and applies expiry charges when it expired", () => {
+    expect(paperResult(option, 45).pnl).toBeCloseTo(7500 - 30.34 - 66.78, 2);
+    expect(paperResult({ ...option, exitReason: "Expired" }, 0).pnl).toBeCloseTo(-15030.34, 2);
+    expect(paperStats([{ ...option, exit: 0, exitAt: "2027-01-25T10:00:00Z", exitReason: "Expired", exitFx: 1 }])).toMatchObject({ n: 1, winPct: 0 });
+  });
+  it("names an open position by its contract, so two contracts on one share can be held", () => {
+    expect(paperKey(option)).toBe("RELIANCE 1300 CE 25 JAN 27");
+    expect(paperKey(trade)).toBe("TCS.NS");
+  });
+  it("still reads trades saved before contracts existed", () => {
+    const old = JSON.stringify([trade]);
+    expect(PAPER_LIST.parse(old)).toHaveLength(1);
+    expect(PAPER_LIST.parse(PAPER_LIST.stringify([option, short])!)).toHaveLength(2);
   });
 });
