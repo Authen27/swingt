@@ -932,6 +932,96 @@ Left out: selling options on their own, more than two legs, automatic entries, F
 - Put the app key, app secret and Telegram bot token on the server.
 - Approve every real order, the first test included. Claude Code never places or approves one.
 
+## Phase 20 — Algo Lab: build, simulate, paper trade and improve algos (owner request 2026-12-25)
+
+**Status:** design approved by the owner on 2026-12-25. 20.1 is built; 20.2 is next.
+
+**Goal:** a section where the owner can build algos, see what each would have done over the past year, let each one paper trade on its own, and have them improve from their results. Every algo is judged by the same honest test, so a lucky one is not mistaken for a good one.
+
+### What the owner decided (2026-12-25)
+- **Market:** the NSE shares swingT already tracks, on daily prices, held for days to weeks.
+- **Learning:** algos tune their own settings, and Claude also suggests new rules. The owner approves every change.
+- **Models:** Opus and Fable agents build the first set. Later the app calls Claude to suggest new rules.
+- **First set:** ten or more at once, ranked in one table.
+
+### What the checks found (2026-12-25)
+- **ReelRadar** has five testable rule types: average crossover, oversold dip, breakout, volume-level pullback and volume spike. Its "self-improving AI trading" reel gives a loop (idea, test, lesson, next idea) and no proof that it makes money.
+- **The current Desk rules** lost about 5% a year in a quick test on three years of prices, after costs and tax: 117 trades, while the Nifty 50 rose about 6% a year. This was one run that also included three ETFs, and its first ten months or so were warm-up without trades. Those rules stay as they are.
+- **Prices:** Yahoo gives up to seven years for all 49 tracked shares in about 13 seconds. Eternal starts in 2021 and Jio Financial in 2023. Tata Motors, the 50th on the list, has no prices under its old symbol. The database holds 14 months.
+- **Speed:** one algo over three years takes about 3 seconds to simulate.
+
+### The first twelve algos
+All of them only buy: shares held overnight can't be sold short. Each has a stop, and all use the same position limits and costs as the worker's settings.
+
+| Family | Algo | Buys when | From |
+|---|---|---|---|
+| Trend | Average crossover | a short average rises above a long one | ReelRadar |
+| Trend | Relative-strength leaders | the share is among the strongest against the Nifty | Phase 14 |
+| Trend | Pullback in an uptrend | a rising share dips and recovers | Desk rule, for comparison |
+| Breakout | 55-day breakout | it closes above its 55-day high on heavy volume | Desk rule, ReelRadar |
+| Breakout | Squeeze | it breaks out of an unusually narrow range | 13.4 |
+| Breakout | Breakout and retest | it breaks out, returns to that level and holds | ReelRadar, 13.4 |
+| Reversal | Oversold dip | it is oversold inside a long uptrend | ReelRadar |
+| Reversal | Range low | it touches the bottom of a sideways range | 13.4 |
+| Reversal | RSI divergence | the price makes a new low but momentum does not | 13.4 |
+| Volume | Volume-level pullback | it falls back to the price where most volume traded | ReelRadar |
+| Volume | Volume spike | it rises on unusually heavy volume | ReelRadar |
+| Volume | False break | it dips under a recent low and closes back above it | ReelRadar ("smart money trap") |
+
+Two comparison lines sit beside them: the Nifty 50, and holding all the same shares equally.
+
+### How an algo is judged
+1. **Learning years:** settings are chosen on prices up to 24 December 2025 only. The building agents never receive later prices.
+2. **The one-year simulation:** 25 December 2025 to 24 December 2026, run once per algo with settings fixed. Signals use the day's close and buy at the next day's open, with costs and tax. Prices are adjusted for dividends and splits, so an algo and holding are compared fairly.
+3. **Pass mark**, set now and not lowered later. All of these are needed:
+   - at least 30 trades in the year;
+   - a better result after costs than holding the same shares equally;
+   - a fall from its peak of no more than 20%;
+   - at most a 1 in 200 chance of being luck, measured against 1,000 random versions that buy as often, on random days and shares, with the same exits.
+4. **Paper trading from today** is the final test, because nobody can have seen those prices.
+
+The random test matters because of the number of algos. With a normal 1-in-20 luck test, the chance that at least one of twelve useless algos passes is about 46%. At 1 in 200 it is about 6%. **It is possible that none pass.** Then the page says so, and they stay on paper.
+
+Known limits: today's list leaves out shares that have since dropped out of the index, which flatters every past result. The comparison with holding the same shares removes part of that. The pullback and breakout rules have already been measured on 2026 prices, so their one-year result is less clean than the others.
+
+### How an algo improves
+- **Tuning, monthly:** each algo tries up to 8 variations of its own settings. A variation must win on the older prices and on the latest 12 months. The page shows how many were tried.
+- **New rules, monthly:** Claude reads the losing trades and the measured results and suggests up to 3 new rules. It picks from swingT's own building blocks and never writes code. The worker tests each one like any other algo.
+- **The owner decides:** a winner appears as a suggestion with old and new results side by side, and Approve or Reject. Nothing changes without that.
+- **The old version keeps paper trading for 3 months** after a change, so the page can show whether the change helped.
+- Versions, results and rejected ideas are never edited or deleted, so the same failed idea is not tried again.
+
+### How it is built
+- **Each algo is a list of rules, not a program.** One small engine reads the rules. Considered instead: a separate Python program per algo. That is freer, but the owner could not build one on screen, and running code written by a model would be a security risk.
+- **The same engine** runs the simulation and the daily paper trading, so the two can't drift apart.
+- **Paper trading** runs in the 16:30 IST job. Each algo has its own pretend account of ₹5 lakh, apart from the owner's own paper trades.
+- **The Algos section** has the ranked list, a page per algo (rules in plain words, the year's result against both comparison lines, every trade, versions), suggestions to approve, and **Build an algo**. An algo built on screen is simulated by the next 16:30 job, because Vercel does no heavy work (guardrail 4).
+- **Old prices are not stored.** The monthly job downloads them again. Only trades, results and versions are saved, in migration `0016` with owner-only access and tests.
+- **Budget (estimates):** about 30 extra GitHub Actions minutes a month. Claude suggestions are capped at $5 a month, and that part starts only with the last step.
+
+### Limits that do not move
+- Algos are paper only. They never create, suggest or send a real order, and never feed Signals, Trade, the Journal or the order service (guardrail 7).
+- `strategy.py`, `risk.py`, `costs.py`, `desk.py` and the Desk settings are not changed (guardrail 6).
+- The model never computes or states a result. The worker measures every number (guardrail 10).
+
+### Steps (one PR each)
+- [x] **20.1 Engine and honest test.** The rule blocks, the simulator, costs, the random test and both comparison lines. Tests first. *Done when:* two algos worked out by hand match trade for trade, and a test proves that no rule can see a later price.
+  - Built in `worker/swingt/algos.py` (rules) and `worker/swingt/algo_sim.py` (simulator, luck test, pass mark and a command). Both hand-worked algos match, and every block is checked against prices cut off at several dates.
+  - The luck test first read "better than 199 of 200 random versions". That is really about a 1 in 100 chance, so it now uses 1,000 versions to measure the intended 1 in 200.
+  - Checked against the existing backtester on six years of real prices with the same breakout rule: 729 trades in both, 710 with the same exit. The 19 others were stopped on the day of buying.
+  - **Found in the existing backtester** (`backtest.py`, used only by the local command line), not changed here: it ignores a stop hit on the day of buying, and it decides on buying at the open using that same day's index close. Its results are therefore a little too good.
+- [ ] **20.2 The twelve algos.** Four Opus agents build one family each on the learning years only. A Fable agent then tries to break the results. The one-year simulation runs once, and the owner gets a ranked report. *Done when:* the owner has gone through all twelve and marked each keep, change or drop.
+- [ ] **20.3 Algos section and daily paper trading.** Migration `0016`, the daily job, the list and the algo pages, in DEMO and LIVE.
+- [ ] **20.4 Build an algo, and monthly tuning** with suggestions to approve.
+- [ ] **20.5 New rules from Claude,** with the $5 monthly cap.
+
+### Only the owner can do these
+- Approve migration `0016`, each merge, and every change to an algo.
+- Finish the sign-in user parked in 19.1 before using the section in LIVE. Without it, LIVE can't show the owner's algos or save a decision. DEMO and the 20.2 report work without it.
+- Check that the Claude API key is set in GitHub Actions before 20.5.
+
+---
+
 ## Effort and order of risk
 
 | Phase | Sessions | Biggest risk | Kill-switch |
