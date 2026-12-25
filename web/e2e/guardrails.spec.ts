@@ -65,9 +65,10 @@ for (const [p, h] of [["/overview", "Overview"], ["/journal", "Journal"], ["/sto
   });
 }
 
-test("trade page says the app never places orders", { tag: ["@guardrail", "@trade"] }, async ({ page }) => {
+test("trade page says orders are a test and need the owner's phone", { tag: ["@guardrail", "@trade", "@orders"] }, async ({ page }) => {
   await open(page, "/trade", "Trade");
-  await expect(page.getByText(/swingT does not place orders/)).toBeVisible();
+  await expect(page.getByText(/no real order reaches the exchange, and each test order needs your approval on your phone/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Buy|Sell|Place|Approve)/ })).toHaveCount(0); // asking is the most the ticket can do
 });
 
 // Regression (PR #18): small copy slips from the UX audit (F16).

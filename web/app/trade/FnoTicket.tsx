@@ -12,14 +12,16 @@ import { PAPER_LIST, paperKey, type PaperBuy, type PaperTrade } from "@/lib/pape
 import { toast } from "@/lib/toast";
 import { openPaper } from "@/app/paper-trades/actions";
 import { loadContracts } from "./actions";
+import OrderReview from "./OrderReview";
+import type { Desk } from "./useOrderDesk";
 
 const NONE: PaperTrade[] = [];
 const digits = (s: string) => s.replace(/[^\d.]/g, "");
 /** Values the owner typed for one contract. Another contract starts from its own price again. */
 type Typed = { sym: string; entry?: string; stop?: string; target?: string; lots?: string };
 
-/** Pick an NSE contract, size it in lots against the limits, then paper trade or log it. It can't place an order. */
-export default function FnoTicket({ underlyings, guard, mode, canSave }: { underlyings: { ticker: string; name: string }[]; guard: Guard; mode: Mode; canSave: boolean }) {
+/** Pick an NSE contract, size it in lots against the limits, then paper trade it, log it, or ask for a test order. */
+export default function FnoTicket({ underlyings, guard, mode, canSave, desk }: { underlyings: { ticker: string; name: string }[]; guard: Guard; mode: Mode; canSave: boolean; desk: Desk }) {
   const [mine, setMine] = useStored(`swingt.paper.${mode}`, NONE, PAPER_LIST);
   const [under, setUnder] = useState("");
   const [list, setList] = useState<Contract[] | null>(null);
@@ -31,6 +33,7 @@ export default function FnoTicket({ underlyings, guard, mode, canSave }: { under
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [review, setReview] = useState(""); // the contract under review
   const [today] = useState(() => istToday());
   const asked = useRef("");
 
@@ -87,7 +90,7 @@ export default function FnoTicket({ underlyings, guard, mode, canSave }: { under
     toast({ text: `Paper trade saved · ${lots} lot${lots > 1 ? "s" : ""} of ${c.symbol} at ${inr(entry, 2)}. See it on Paper Loop.`, tone: "ok", ms: 6000 });
   };
   const copy = async () => {
-    const text = `${dir === "LONG" ? "Buy" : "Sell short"} ${c!.symbol} · ${lots} lot${lots > 1 ? "s" : ""} (${num(qty, 0)}) · Entry ${inr(entry, 2)}${stop == null ? "" : ` · Stop ${inr(stop, 2)}`}${target == null ? "" : ` · Target ${inr(target, 2)}`} — swingT doesn't place orders; place it yourself with your broker.`;
+    const text = `${dir === "LONG" ? "Buy" : "Sell short"} ${c!.symbol} · ${lots} lot${lots > 1 ? "s" : ""} (${num(qty, 0)}) · Entry ${inr(entry, 2)}${stop == null ? "" : ` · Stop ${inr(stop, 2)}`}${target == null ? "" : ` · Target ${inr(target, 2)}`} — not sent anywhere; place it yourself with your broker.`;
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
   };
   const logHref = c ? `/journal?${new URLSearchParams({ log: "1", ticker: c.underlying, contract: c.symbol, lot: String(c.lotSize), side: dir, entry: String(entry), stop: stop == null ? "" : String(stop), target: target == null ? "" : String(target), qty: String(qty) })}` : "/journal";
@@ -158,9 +161,12 @@ export default function FnoTicket({ underlyings, guard, mode, canSave }: { under
               {kind === "FUT" && <p className="mt-2 text-caption text-[var(--muted)]">A fast move can skip past a stop, so a future can lose more than this.</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 <button className="btn btn-primary" disabled={busy} onClick={() => void paper()}>{busy ? "Saving…" : "Paper trade it"}</button>
+                <button className="btn" aria-expanded={review === c.symbol} onClick={() => setReview(review === c.symbol ? "" : c.symbol)}>Review order</button>
                 <Link href={logHref} className="btn">Log this trade</Link>
                 <button className="btn" onClick={() => void copy()}>{copied ? "Copied" : "Copy order details"}</button>
               </div>
+              {review === c.symbol && <OrderReview desk={desk} onClose={() => setReview("")} margin={tied} bid={c.bid} ask={c.ask}
+                order={{ ticker: c.underlying.startsWith("^") || c.underlying.endsWith(".NS") ? c.underlying : `${c.underlying}.NS`, contract: c.symbol, side: dir, qty, lotSize: c.lotSize, price: entry, stop, target }} />}
             </div>
           )}
           {err && <p role="alert" className="mt-2 text-caption down">{err}</p>}

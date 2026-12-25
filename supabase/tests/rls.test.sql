@@ -2,7 +2,7 @@
 -- Every table must have RLS enabled; anon may read market data only while sign-in is disabled;
 -- nobody but the service role may write quotes_live.
 begin;
-select plan(62);
+select plan(103);
 
 -- RLS is on for every table in public.
 select is(
@@ -156,6 +156,62 @@ select throws_ok($$ insert into public.swing_positions (ticker, market, setup, e
 select throws_ok($$ insert into public.swing_positions (ticker, market, setup, side, entry_date, entry, qty, stop, initial_stop, contract, lot_size)
   values ('RLSTEST.NS', 'IN', 'test', 'SHORT', current_date, 30, 500, 40, 40, 'RLSTEST 1300 PE 25 JAN 27', 500) $$, '23514', null, 'nor an option sold on its own in the Journal');
 reset role;
+
+-- Orders the owner approves (0015): who may write what, which status may follow which, and a history nobody can change.
+grant swingt_orders to current_user;  -- so these tests can act as the service; undone by the rollback
+select ok(not (select rolcanlogin or rolsuper or rolbypassrls from pg_roles where rolname = 'swingt_orders'), 'the order service role cannot sign in until the owner gives it a password');
+select ok(not has_table_privilege('service_role', 'public.order_requests', 'insert') and not has_table_privilege('service_role', 'public.order_requests', 'update')
+          and not has_table_privilege('service_role', 'public.order_service', 'update'), 'the worker key cannot ask for, approve or restart orders');
+set local role anon;
+select throws_ok($$ select 1 from public.order_requests $$, '42501', null, 'anon cannot read orders');
+select throws_ok($$ select 1 from public.order_events $$, '42501', null, 'anon cannot read the order history');
+select throws_ok($$ select 1 from public.order_service $$, '42501', null, 'anon cannot read the order service');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"intruder@example.com"}', true);
+select throws_ok($$ insert into public.order_requests (ticker, side, qty, price, stop) values ('RLSTEST.NS', 'LONG', 1, 290, 280) $$, '42501', null, 'a non-owner cannot ask for an order');
+select is((select count(*)::int from public.order_service), 0, 'a non-owner sees nothing of the order service');
+select set_config('request.jwt.claims', '{"email":"rls-owner@example.com"}', true);
+select lives_ok($$ insert into public.order_requests (ticker, side, qty, price, stop) values ('RLSTEST.NS', 'LONG', 1, 290, 280) $$, 'the owner can ask for an order');
+select throws_ok($$ insert into public.order_requests (ticker, side, qty, price, stop) values ('RLSTEST.NS', 'LONG', 1, 290, 280) $$, '23505', null, 'a second press does not ask twice');
+select throws_ok($$ insert into public.order_requests (ticker, side, qty, price, stop, status) values ('RLSTEST3.NS', 'LONG', 1, 290, 280, 'sending') $$, '42501', null, 'the site cannot choose a status');
+select throws_ok($$ update public.order_requests set status = 'asked' $$, '42501', null, 'the site cannot change a request');
+select throws_ok($$ insert into public.order_requests (ticker, contract, side, qty, lot_size, price) values ('RLSTEST.NS', 'RLSTEST 1300 CE 25 JAN 27', 'SHORT', 500, 500, 30) $$, '23514', null, 'an option cannot be sold on its own');
+select throws_ok($$ insert into public.order_requests (ticker, contract, side, qty, lot_size, price) values ('RLSTEST.NS', 'RLSTEST FUT 25 JAN 27', 'LONG', 500, 500, 1234) $$, '23514', null, 'a future order needs a stop');
+select throws_ok($$ insert into public.order_requests (ticker, side, qty, price, stop) values ('RLSTEST2.NS', 'SHORT', 1, 290, 300) $$, '23514', null, 'a share cannot be sold short');
+select throws_ok($$ insert into public.order_requests (ticker, side, qty, price, stop) values ('AAPL', 'LONG', 1, 290, 280) $$, '23514', null, 'only NSE shares');
+select throws_ok($$ insert into public.order_requests (action, cancels) select 'cancel', id from public.order_requests where ticker = 'RLSTEST.NS' $$, '23514', null, 'only a sent order can be cancelled');
+select throws_ok($$ insert into public.order_events (what) values ('x') $$, '42501', null, 'the owner cannot write the history');
+select throws_ok($$ update public.order_service set last_seen = now() $$, '42501', null, 'the site cannot pretend the service is running');
+select lives_ok($$ update public.order_service set stopped = true $$, 'the owner can stop new orders from the site');
+select throws_ok($$ update public.order_service set stopped = false $$, '42501', null, 'the site cannot allow them again');
+reset role;
+set local role swingt_orders;
+select is((select count(*)::int from public.order_requests where ticker = 'RLSTEST.NS'), 1, 'the service sees requests');
+select throws_ok($$ insert into public.order_requests (ticker, side, qty, price, stop) values ('RLSTEST4.NS', 'LONG', 1, 290, 280) $$, '42501', null, 'the service cannot ask for an order itself');
+select throws_ok($$ update public.order_requests set qty = 2 $$, '42501', null, 'the service cannot change what was asked');
+select throws_ok($$ update public.order_requests set status = 'sending' where ticker = 'RLSTEST.NS' $$, '23514', null, 'nothing is sent before the phone was asked');
+select lives_ok($$ update public.order_requests set status = 'asked', message_id = 1 where ticker = 'RLSTEST.NS' $$, 'the service can ask the phone');
+select throws_ok($$ update public.order_requests set status = 'sending' where ticker = 'RLSTEST.NS' $$, '23514', null, 'nothing new is sent while orders are stopped');
+select lives_ok($$ update public.order_service set stopped = false, last_seen = now() $$, 'the service can allow orders again');
+select lives_ok($$ update public.order_requests set status = 'sending' where ticker = 'RLSTEST.NS' $$, 'an approved request can be claimed');
+select throws_ok($$ update public.order_requests set status = 'sending' where ticker = 'RLSTEST.NS' $$, '23514', null, 'and only once');
+select throws_ok($$ update public.order_requests set status = 'asked' where ticker = 'RLSTEST.NS' $$, '23514', null, 'a claimed request cannot go back');
+select lives_ok($$ update public.order_requests set status = 'sent', broker_order_id = 'T1' where ticker = 'RLSTEST.NS' $$, 'its answer is recorded');
+select throws_ok($$ delete from public.order_requests $$, '42501', null, 'the service cannot delete a request');
+select throws_ok($$ insert into public.order_events (what) values ('x') $$, '42501', null, 'nor write the history itself');
+select throws_ok($$ select 1 from public.paper_trades $$, '42501', null, 'the service cannot read paper trades');
+select throws_ok($$ update public.swing_positions set stop = 1 $$, '42501', null, 'nor change the Journal');
+reset role;
+set local role authenticated;
+select lives_ok($$ insert into public.order_requests (action, cancels) select 'cancel', id from public.order_requests where ticker = 'RLSTEST.NS' $$, 'the owner can ask to cancel a sent order');
+select is((select string_agg(what, ',' order by id) from public.order_events where request_id = (select id from public.order_requests where ticker = 'RLSTEST.NS')), 'waiting,asked,sending,sent', 'every step is in the history');
+select is((select string_agg(what, ',' order by id) from public.order_events where request_id is null), 'orders stopped,orders allowed', 'so are stopping and allowing');
+reset role;
+select throws_ok($$ update public.order_events set what = 'x' $$, '23514', null, 'nobody can change the history');
+select throws_ok($$ delete from public.order_events $$, '23514', null, 'or delete it');
+insert into public.order_requests (ticker, side, qty, price, stop) values ('RLSOLD.NS', 'LONG', 1, 290, 280);
+select throws_ok($$ update public.order_requests set created_at = now() - interval '3 minutes' where ticker = 'RLSOLD.NS' $$, '23514', null, 'nobody can move the time of a request');
 
 select * from finish();
 rollback;

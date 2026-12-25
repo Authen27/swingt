@@ -7,6 +7,12 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **Orders in Upstox's test mode, approved on your phone** (plan step 19.4, PR #51). No real order can be sent: the order service refuses to start with a live token.
+  - Trade has **Review order** for NSE shares, futures and options: what it can lose, cost or margin, charges, and which limits it passes. **Send for approval** asks on your phone, and the request lapses after 2 minutes.
+  - **Orders** on Trade shows how each request ended. **Stop new orders** withdraws requests and cancels open test orders; only the phone can allow orders again. Cancelling one order needs the phone too.
+  - The order service (`python -m swingt.orders`) checks every limit in the plan with live prices, before asking and again after the approval, and never sends a request twice.
+  - DEMO simulates the service and the phone in the browser. System shows whether the service is running.
+  - Migration `0015_order_requests`: `order_requests`, `order_events` and `order_service`, with a separate database role for the service. Applied to the live database on 2026-12-25.
 - **Algo simulator and honest test** (plan step 20.1, PR #50). Worker only: no page shows it yet, nothing is stored, and nothing can place an order.
   - An algo is a list of rules built from 19 blocks, not code. Bad or unknown rules are refused with a reason.
   - The simulator buys at the next day's open, with the worker's position limits, delivery costs, slippage and tax.
@@ -26,8 +32,10 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ### Rolled out
 - `@fno`: live. In LIVE it needs sign-in, because Upstox's prices are for the owner's own use.
+- `@orders`: DEMO only until the owner starts the order service. Until then, LIVE says it is offline.
 
 ### Changed
+- GitHub's checks now run the database access tests (`npm run test:db`) and the order service's SQL on a real Postgres (PR #51).
 - **Real orders and F&O are now in scope** (plan Phase 19, PR #48): guardrail 7 now allows an order that the owner approves themselves. Nothing that can send one is built yet.
 
 ### Fixed

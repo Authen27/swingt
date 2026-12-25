@@ -141,9 +141,9 @@ class Upstox:
         return self._call("GET", "/v2/market-quote/quotes", params={"instrument_key": ",".join(keys)})
 
     def margins(self, legs: list[dict]) -> list[float]:
-        """Margin to buy each contract on its own: a calculation only, nothing is placed."""
+        """Margin to buy (or, with "action": "SELL", to sell short) each contract on its own. A calculation only: nothing is placed."""
         body = {"instruments": [{"instrument_key": x["instrument_key"], "quantity": x["lot_size"],
-                                 "transaction_type": "BUY", "product": "D"} for x in legs]}
+                                 "transaction_type": x.get("action", "BUY"), "product": "D"} for x in legs]}
         got = [m["total_margin"] for m in self._call("POST", "/v2/charges/margin", json=body)["data"]["margins"]]
         if len(got) != len(legs):
             raise LookupFailed("margin answer has the wrong length")

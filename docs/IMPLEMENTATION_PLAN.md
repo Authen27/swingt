@@ -880,7 +880,7 @@ On paper, an order over the limit can still be saved, marked "Over your limit".
 - `0012`: drops the temporary public read policies from 0003, 0004 and 0007 to 0010, and makes the one sign-in user the owner.
 - `0013`: `fno_contracts` (underlying, type, strike, expiry, lot size, margin per lot) and `fno_quotes` (latest price, bid, ask, open interest, delta). No price history. About 12,000 contracts for the 51 underlyings, up to 65 days ahead. Signed-out visitors can't read either table, whether or not `0012` is in place.
 - `0014`: `paper_trades` and `swing_positions` gain the contract, lots and lot size.
-- `0015`: `order_requests`, `order_events` and `order_service`. The owner can add a request and read all three. Only the service changes a status, and events can't be edited or deleted. `order_service` is one row: last seen, signed in today or not, current limits, and the one-time sign-in code until it's used.
+- `0015`: `order_requests`, `order_events` and `order_service`. The owner can add a request, read all three, and stop new orders. Only the service changes a status, under its own role `swingt_orders`, and events can't be edited or deleted. The worker's service key gets no access. `order_service` is one row: last seen, stopped or not, and the current limits. The daily sign-in and its one-time code come with 19.5.
 - RLS tests ship with each one. No account number is stored.
 
 ### Steps (one PR each)
@@ -915,8 +915,18 @@ On paper, an order over the limit can still be saved, marked "Over your limit".
   - Tests first, against a stand-in for Upstox: every limit, repeated and lapsed requests, unclear replies, approval from another chat, a token for another account.
   - DEMO gets a simulated service, so the browser tests cover the whole flow and never reach Upstox.
   - CI runs `rls.test.sql`, which so far has only been run by hand.
+  - Built 2026-12-25. `0015` applied the same day with no new security advisors; waiting for the owner's yes to merge (PR #51). The service has not yet spoken to Upstox's test mode or a real phone: that needs the owner's sandbox token, bot and database password (below).
+  - **Test mode only.** Test orders go to the same address as live ones and only the token decides, so the service first asks Upstox for the account profile and for a price. A token that can read either is live and is refused; so is any answer that isn't a plain "invalid token". Checked on 2026-12-25 with the owner's read-only token, which can't open the profile but can read a price. There is no live mode in the code, and `order_service.mode` can only be `test`.
+  - Upstox's test mode has no trigger orders and can't look an order up. So 19.4 sends only the plain entry order (limit, good for the day, never split) and records Upstox's answer. **Moved to 19.5:** stop and target at the broker, fills and their Journal entry, stop changes, exits, the daily sign-in, looking up an unclear order, the comparison with Upstox's positions, and the expiry reminder.
+  - Sent at most once: the claim is saved in the database before the call, the call is never repeated, and a request found half-sent after a restart becomes "No clear answer". The database itself refuses a second claim, a claim after 2 minutes, and a new order while orders are stopped.
+  - Shares and contracts are looked up in Upstox's own daily file, not in `fno_contracts`: a changed row in our database can't swap the contract behind the name on the phone.
+  - The limits count open NSE trades in the Journal and today's orders. US trades are left out. If a price or a position can't be read, the order is refused.
+  - Upstox hadn't listed the 2027 holidays on 2026-12-25, so until it does, a holiday close to expiry could be counted as a trading day.
+  - Share charges use the shared cost settings with ₹20 brokerage, which is Upstox's [published rate](https://upstox.com/brokerage-charges/). Two shared settings are lower than Upstox's: the depository charge on a sale (₹15.93, Upstox ₹20 plus GST) and the exchange charge (0.00297%, Upstox 0.00307%). Left as they are (guardrail 6); the settings also add 0.1% slippage each way, which more than covers it on orders above about ₹4,000.
+  - Owner, to try it: give the role `swingt_orders` a password; create the Upstox sandbox app and a second Telegram bot; fill in `worker/.env.orders` (names in `worker/.env.example`); copy `worker/order_limits.example.toml` to `order_limits.toml`; run `python -m swingt.orders --check`, then without `--check`.
   - Done when: a test order goes from Trade to the phone to Upstox's test mode and back, and stopping the service mid-order never sends it twice.
 - [ ] **19.5 Server, and one share for real.**
+  - Also everything 19.4 left out because test mode can't do it: stop and target at the broker, fills into the Journal, stop changes and exits, the daily sign-in, looking up unclear orders, the comparison with Upstox's positions, and the expiry reminder.
   - The price bridge moves to the server too, so prices no longer depend on a PC. The server allows key-only login and updates itself.
   - First live order: one NIFTYBEES unit (about ₹290), placed and approved by the owner. This is also the first real test of the stop and target.
   - Done when: the entry, stop, target and exit all show in Upstox, and swingT's record matches the contract note.
