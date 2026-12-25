@@ -14,7 +14,8 @@
     "e2e:affected": "node scripts/affected-tests.mjs",
     "e2e:smoke": "playwright test --grep @smoke",
     "e2e:report": "playwright show-report",
-    "check:release": "node scripts/check-release.mjs"
+    "check:release": "node scripts/check-release.mjs",
+    "test:db": "node scripts/db-tests.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.11.0",
@@ -29,6 +30,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@eslint/eslintrc": "^3",
     "@playwright/test": "1.65.0",
     "@tailwindcss/postcss": "^4",

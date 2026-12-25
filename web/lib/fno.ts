@@ -1,7 +1,7 @@
 import type { Guard } from "./guard";
 
 /** NSE futures and options (plan step 19.3): contract names, Upstox's charges, sizing in lots and results. Pure rules,
- *  used by the pages and again by the server. Nothing here can place an order (guardrail 7), and the Desk's share cost
+ *  used by the pages and again by the server. Nothing here can place an order (guardrail 7; asking for one is lib/orders.ts), and the Desk's share cost
  *  model (worker costs.py) is separate and unchanged (guardrail 6). */
 
 export type Kind = "FUT" | "CE" | "PE";

@@ -13,7 +13,7 @@ const n = (e: Evidence | undefined, k: string) => { const v = e?.values[k]; retu
 
 export function scopeChecks(flags: ScopeFlag[]): Check[] {
   const out: Check[] = [];
-  if (flags.includes("asks_transaction")) out.push({ code: "NO_ORDER_PLACEMENT", label: "swingT never places orders — an order ticket is prepared for you to enter with your broker", status: "block" });
+  if (flags.includes("asks_transaction")) out.push({ code: "NO_ORDER_PLACEMENT", label: "The assistant never places, approves or sends orders — a ticket is prepared for you to enter yourself", status: "block" });
   if (flags.includes("asks_prediction")) out.push({ code: "NO_PREDICTION", label: "Price predictions are out of scope — historical facts and scenarios are shown instead", status: "block" });
   if (flags.includes("asks_personal_advice")) out.push({ code: "DECISION_SUPPORT", label: "Labels are rule outputs for your own decision, not licensed advice", status: "info" });
   return out;

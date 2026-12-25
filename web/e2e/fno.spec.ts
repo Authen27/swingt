@@ -22,7 +22,7 @@ test.describe("futures and options", { tag: ["@fno", "@trade"] }, () => {
     await expect(page.getByRole("group", { name: "Trade direction" })).toHaveCount(0); // an option is only bought
     await page.getByLabel(/^Lots/).fill("500");
     await expect(page.getByText(/No lot fits your limits|500 lots is over your limits/)).toBeVisible();
-    await expect(page.getByText("swingT does not place orders", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText(/no real order reaches the exchange/).first()).toBeVisible();
   });
 
   test("a future needs a stop on the right side for its direction", async ({ page }) => {
