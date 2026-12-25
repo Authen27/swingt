@@ -6,6 +6,7 @@ Personal, single-user investing dashboard and rules engine. Free tier only: Verc
 
 ## Layout
 - `worker/` — Python package `swingt`: data sources, analytics, the Desk rules engine and jobs. Run with `python -m swingt.jobs <job>`.
+- `worker/swingt/algos.py`, `algo_sim.py` — Algo Lab (plan Phase 20): algos as rules, simulated and judged. Paper only; they never feed the Desk rules, Signals, Trade or orders.
 - `web/` — Next.js App Router, TypeScript, Tailwind, shadcn/ui and Recharts. Reads from Supabase. The assistant chat is in `web/app/api/chat`, `web/components/chat` and `web/lib/agents.ts`.
 - `supabase/` — migrations (append-only, numbered `NNNN_name.sql`), seed and RLS tests.
 - `local/` — the offline Streamlit app and YAML config. Keep it working.
