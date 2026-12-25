@@ -934,7 +934,7 @@ Left out: selling options on their own, more than two legs, automatic entries, F
 
 ## Phase 20 — Algo Lab: build, simulate, paper trade and improve algos (owner request 2026-12-25)
 
-**Status:** design approved by the owner on 2026-12-25. 20.1 is built; 20.2 is next.
+**Status:** design approved by the owner on 2026-12-25. 20.1 is built. 20.2 has run: none of the twelve passed, and the owner still has to mark each one.
 
 **Goal:** a section where the owner can build algos, see what each would have done over the past year, let each one paper trade on its own, and have them improve from their results. Every algo is judged by the same honest test, so a lucky one is not mistaken for a good one.
 
@@ -1011,7 +1011,10 @@ Known limits: today's list leaves out shares that have since dropped out of the 
   - Checked against the existing backtester on six years of real prices with the same breakout rule: 729 trades in both, 710 with the same exit. The 19 others were stopped on the day of buying.
   - **Found in the existing backtester** (`backtest.py`, used only by the local command line), not changed here: it ignores a stop hit on the day of buying, and it decides on buying at the open using that same day's index close. Its results are therefore a little too good.
 - [ ] **20.2 The twelve algos.** Four Opus agents build one family each on the learning years only. A Fable agent then tries to break the results. The one-year simulation runs once, and the owner gets a ranked report. *Done when:* the owner has gone through all twelve and marked each keep, change or drop.
+  - Run on 2026-12-25. **None passed.** Results, suggestions and limits: `docs/ALGO_RESULTS.md`. The algos are in `worker/swingt/algo_set.json`.
+  - Fable needs paid usage credits, so a separate Opus agent did the review. It rebuilt the simulator and matched every trade.
 - [ ] **20.3 Algos section and daily paper trading.** Migration `0016`, the daily job, the list and the algo pages, in DEMO and LIVE.
+  - First fix the two flaws the review found: random versions must not buy what the algo's own sell rule rejects at once, and losses carry over the March year end. The pass mark stays the same.
 - [ ] **20.4 Build an algo, and monthly tuning** with suggestions to approve.
 - [ ] **20.5 New rules from Claude,** with the $5 monthly cap.
 

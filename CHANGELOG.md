@@ -7,6 +7,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **The first twelve algos and their one-year test** (plan step 20.2, PR #52). None passed: none beat holding the same shares, and none did better than chance can explain. Results and a suggestion for each are in `docs/ALGO_RESULTS.md`. Paper only, and no page shows them yet.
 - **Algo simulator and honest test** (plan step 20.1, PR #50). Worker only: no page shows it yet, nothing is stored, and nothing can place an order.
   - An algo is a list of rules built from 19 blocks, not code. Bad or unknown rules are refused with a reason.
   - The simulator buys at the next day's open, with the worker's position limits, delivery costs, slippage and tax.
@@ -31,6 +32,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 - **Real orders and F&O are now in scope** (plan Phase 19, PR #48): guardrail 7 now allows an order that the owner approves themselves. Nothing that can send one is built yet.
 
 ### Fixed
+- Prices for the algo simulator (PR #52): a bonus issue that Yahoo adjusted only part of the way back no longer looks like a fall, and days without real trading are left out.
 - Browser tests on Trade, Paper Loop and the Journal no longer fail now and then with "resolved to 2 elements" (PR #50). The app was fine: the tests could catch a hidden copy of the page while it loaded. Tests only.
 
 ## [0.10.0] - 2026-12-24
