@@ -30,6 +30,9 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ### Changed
 - **Real orders and F&O are now in scope** (plan Phase 19, PR #48): guardrail 7 now allows an order that the owner approves themselves. Nothing that can send one is built yet.
 
+### Fixed
+- Browser tests on Trade, Paper Loop and the Journal no longer fail now and then with "resolved to 2 elements" (PR #50). The app was fine: the tests could catch a hidden copy of the page while it loaded. Tests only.
+
 ## [0.10.0] - 2026-12-24
 
 ### Added
