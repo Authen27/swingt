@@ -324,9 +324,10 @@ export function equityCurve(days = 90): EquityPoint[] {
 
 export function jobs(): JobRun[] {
   const now = Date.now();
+  // Fundamentals are weekly, so 204 hours ago is always late and the rest never are: the sample shows the warning.
   return [
     ["refresh_prices", 2.1, 48, "ok", "84 symbols · 1,512 rows"], ["compute", 2.0, 31, "ok", "snapshots 84 · setups 9"],
-    ["refresh_fundamentals", 30, 212, "ok", "saved 71 of 74"], ["intraday_scan", 5.4, 19, "ok", "6 picks"],
+    ["refresh_fundamentals", 204, 212, "ok", "saved 71 of 74"], ["intraday_scan", 5.4, 19, "ok", "6 picks"],
     ["btst_scan", 1.3, 22, "ok", "3 picks"], ["paper_recheck", 0.4, 6, "ok", "6 positions checked"],
     ["prune", 9, 3, "ok", "retention applied"], ["keepalive", 3, 1, "ok", ""],
   ].map(([job, hAgo, secs, status, detail]) => ({

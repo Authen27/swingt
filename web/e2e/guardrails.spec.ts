@@ -105,3 +105,16 @@ test("system page shows the released app version", { tag: "@system" }, async ({ 
   await open(page, "/system", "System");
   await expect(page.getByText(`Version ${pkg.version}`)).toBeVisible();
 });
+
+// Regression (PR #45): System said "All healthy" while GitHub had stopped starting the jobs.
+test("system flags a job that hasn't started since it was due", { tag: "@system" }, async ({ page }) => {
+  await open(page, "/system", "System");
+  const main = page.getByRole("main");
+  await expect(main.getByText("1 late", { exact: true })).toBeVisible();
+  await expect(main.getByText("Late: Refresh fundamentals.", { exact: true })).toBeVisible(); // named, as phones cut the Status column off
+  await expect(main.getByText(/check GitHub billing/)).toBeVisible();
+  const late = main.getByRole("row", { name: /Refresh fundamentals/ });
+  await expect(late.getByRole("cell", { name: "Late", exact: true })).toBeVisible();
+  await expect(late.getByText(/^Due .+ IST, not started since/)).toBeVisible();
+  await expect(main.getByRole("row", { name: /Refresh prices/ }).getByRole("cell", { name: "OK", exact: true })).toBeVisible();
+});

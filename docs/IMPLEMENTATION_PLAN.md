@@ -711,6 +711,15 @@ The main cause: pages render at `iad1` (Washington, D.C.) while requests enter a
     - Exchange holidays aren't known to the worker or to `sessionDate`, so a holiday shows a market as behind.
     - The price bridge has to run on the owner's PC for any live price to show.
 
+- [x] **17.11 System warns when a scheduled job doesn't run** (PR #45).
+  - Cause: on 23 Dec 2026 GitHub refused to start any job over billing. A job that never starts writes no `job_runs` row, and System only looked at the status of the rows it had.
+  - `lib/jobs.ts` (pure) holds each job's cron lines and `lateSince`, the due time a job has missed once 12 hours have passed. A unit test compares the cron lines with `jobs.yml`, leaving out the jobs in the worker's `PENDING`.
+  - `repo.jobs()` looks a scheduled job up on its own when the last 30 rows don't include it.
+  - Checked by replaying the rule over the real start times since 7 Dec: nothing is flagged from the afternoon of 16 Dec until the outage, which is flagged at 04:30 IST on 24 Dec. Between 9 and 16 Dec GitHub ran up to 20 hours late, and jobs would have been flagged for up to 10 hours at a time.
+  - Follow-ups:
+    - The warning shows only on System. The Telegram alert can't report a job that never starts, because it is a step of that job.
+    - In LIVE, the Detail column shows internal names such as `cap_usd` and `open_bars_skipped` (guardrail 9).
+
 ## Phase 18 — Movers & news, with a news analyst that forecasts, measures and learns (owner request 2026-12-11)
 
 Goal: when swingT opens, the first panel answers two questions.
@@ -763,7 +772,7 @@ Design rules:
   - Tagged e2e specs `@news` (DEMO sample data).
 - [x] **Fix: pre-open dry run (2026-12-11)** (PR #35). Owner asked for a pre-open walk-through in LIVE. Fixed: near-trigger setups showing a ₹0 stop and target; the Briefing's market-trend line; missing 3-month and 1-year returns on the stock page; fundamentals never loaded (the weekly job hadn't run yet); the agent not saying what it cannot answer.
   - Follow-ups:
-    - `TATAMOTORS.NS` returns 404 at the fundamentals source (the company has demerged); update the universe.
+    - `TATAMOTORS.NS` returns 404 at the fundamentals source (the company has demerged); update the universe. Yahoo has prices for both new listings, `TMPV.NS` and `TMCV.NS`.
     - The screener's 3-month and 1-year columns are still empty in LIVE (the worker doesn't persist them).
     - Run `refresh_fundamentals` once after any fresh setup, not only on Saturdays.
     - The owner asked about options context, market depth and automatic support and resistance. Options and depth need an owner decision on guardrails 7 and 5; automatic levels are step 13.2.

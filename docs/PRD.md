@@ -163,7 +163,7 @@ Priority: **P0** = v1 must-have, **P1** = v1 if time allows, **P2** = later.
 
 ### 5.9 System (P0)
 - R36. **Job health:**
-  - last run, status and duration for each job;
+  - last run, status and duration for each job, and a warning when a job hasn't started 12 hours after it was due;
   - data freshness per market;
   - stale flags.
 - R37. **Database size** vs the 500 MB limit, with row counts per table. Warning at 70%, alert at 85%.
@@ -287,7 +287,7 @@ A nightly `prune` step enforces this.
 |---|---|---|---|
 | Yahoo throttles or blocks GitHub runner IPs | Medium | Stale prices | Batch requests; retry with backoff; India falls back to bhavcopy; stale flag + alert; last resort: run `jobs refresh_prices` from the laptop against the same database |
 | NSE archive blocks cloud IPs | Medium | India fallback fails | Browser-like headers + pacing; alert; laptop fallback |
-| Scheduled workflows don't fire on a private free repo, or GitHub disables them | Low–Medium | No refresh | Keepalive job; System page shows the last run; fallback trigger via Vercel's daily cron calling `workflow_dispatch` |
+| Scheduled workflows don't fire on a private free repo, or GitHub disables them | Low–Medium | No refresh | Keepalive job; System page flags a job that hasn't started 12 hours after it was due; fallback trigger via Vercel's daily cron calling `workflow_dispatch` |
 | Supabase project pauses | Low | App down | Daily keepalive; System page alert if the last write is more than 36h old |
 | DB passes 500 MB | Low | Writes fail (read-only) | Retention + size monitor at 70% / 85% |
 | Free-tier terms change | Medium over time | Cost | All limits in one config block; a monthly review item in the System page |
