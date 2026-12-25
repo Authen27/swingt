@@ -2,7 +2,7 @@
 -- Every table must have RLS enabled; anon may read market data only while sign-in is disabled;
 -- nobody but the service role may write quotes_live.
 begin;
-select plan(50);
+select plan(62);
 
 -- RLS is on for every table in public.
 select is(
@@ -130,6 +130,32 @@ select throws_ok($$ insert into public.fno_contracts (symbol, instrument_key, un
                    values ('X', 'T|3', 'X.NS', 'T|0', 'CE', current_date, 50, 0.05) $$, '23514', null, 'an option needs a strike');
 select public.prune();
 select is((select count(*)::int from public.fno_quotes where symbol like 'RLSTEST%'), 1, 'clean-up drops an expired contract with its price');
+
+-- F&O trades (0014): same tables and the same owner-only access; these check the new rules.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"intruder@example.com"}', true);
+select throws_ok($$ insert into public.paper_trades (ticker, currency, source, entry, qty, stop, contract, lot_size) values ('RLSTEST.NS', 'INR', 'Manual', 30, 500, null, 'RLSTEST 1300 CE 25 JAN 27', 500) $$, '42501', null, 'a non-owner cannot open an option paper trade');
+select set_config('request.jwt.claims', '{"email":"rls-owner@example.com"}', true);
+select lives_ok($$ insert into public.paper_trades (ticker, currency, source, entry, qty, stop, contract, lot_size) values
+  ('RLSTEST.NS', 'INR', 'Manual', 30, 500, null, 'RLSTEST 1300 CE 25 JAN 27', 500) $$, 'a bought option needs no stop');
+select lives_ok($$ insert into public.paper_trades (ticker, currency, source, side, entry, qty, stop, contract, lot_size) values
+  ('RLSTEST.NS', 'INR', 'Manual', 'SHORT', 1234, 500, 1258, 'RLSTEST FUT 25 JAN 27', 500) $$, 'a second contract on the same share is allowed, and a future can be sold short');
+select throws_ok($$ insert into public.paper_trades (ticker, currency, source, entry, qty, stop, contract, lot_size) values
+  ('RLSTEST.NS', 'INR', 'Manual', 31, 500, null, 'RLSTEST 1300 CE 25 JAN 27', 500) $$, '23505', null, 'only one open paper trade per contract');
+select lives_ok($$ update public.paper_trades set exit_at = now(), exit_price = 0, exit_fx = 1 where contract = 'RLSTEST 1300 CE 25 JAN 27' $$, 'an option can expire worthless');
+select throws_ok($$ insert into public.paper_trades (ticker, currency, source, side, entry, qty, stop, contract, lot_size) values
+  ('RLSTEST.NS', 'INR', 'Manual', 'SHORT', 30, 500, 40, 'RLSTEST 1310 CE 25 JAN 27', 500) $$, '23514', null, 'an option cannot be sold on its own');
+select throws_ok($$ insert into public.paper_trades (ticker, currency, source, entry, qty, stop, contract, lot_size) values
+  ('RLSTEST.NS', 'INR', 'Manual', 1234, 500, null, 'RLSTEST FUT 23 FEB 27', 500) $$, '23514', null, 'a future needs a stop');
+select throws_ok($$ insert into public.paper_trades (ticker, currency, source, entry, qty, stop, contract, lot_size) values
+  ('RLSTEST.NS', 'INR', 'Manual', 30, 750, null, 'RLSTEST 1320 CE 25 JAN 27', 500) $$, '23514', null, 'contracts trade in whole lots');
+select throws_ok($$ insert into public.paper_trades (ticker, currency, source, entry, qty, stop) values ('RLSTEST2.NS', 'INR', 'Manual', 100, 1, null) $$, '23514', null, 'a share still needs a stop');
+select lives_ok($$ insert into public.swing_positions (ticker, market, setup, entry_date, entry, qty, contract, lot_size, status, exit_date, exit_price)
+  values ('RLSTEST.NS', 'IN', 'test', current_date, 30, 500, 'RLSTEST 1300 CE 25 JAN 27', 500, 'closed', current_date, 0) $$, 'the Journal takes an option that expired worthless');
+select throws_ok($$ insert into public.swing_positions (ticker, market, setup, entry_date, entry, qty) values ('RLSTEST.NS', 'IN', 'test', current_date, 100, 1) $$, '23514', null, 'a share in the Journal still needs a stop');
+select throws_ok($$ insert into public.swing_positions (ticker, market, setup, side, entry_date, entry, qty, stop, initial_stop, contract, lot_size)
+  values ('RLSTEST.NS', 'IN', 'test', 'SHORT', current_date, 30, 500, 40, 40, 'RLSTEST 1300 PE 25 JAN 27', 500) $$, '23514', null, 'nor an option sold on its own in the Journal');
+reset role;
 
 select * from finish();
 rollback;

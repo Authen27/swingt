@@ -174,6 +174,18 @@ def test_price_refresh_covers_futures_and_near_strikes():
     assert api.calls == [("NSE_EQ|INE002A01018", "2027-01-25")] and done == {"prices": 2, "failed": 0}
 
 
+def test_held_contracts_stay_priced_after_the_price_moves_away():
+    far = {**STORED[1], "symbol": "RELIANCE 160 CE 25 JAN 27", "instrument_key": "C160", "strike": 160.0}
+    api, asked = FakeUpstox(), []
+    api.quotes = lambda keys: asked.append(keys) or {"data": {k: {"instrument_token": k, "last_price": 2.5} for k in keys}}
+    held = {"paper_trades": [{"contract": far["symbol"]}, {"contract": "RELIANCE 100 CE 25 JAN 27"}],
+            "swing_positions": [{"contract": far["symbol"]}, {"contract": "RELIANCE 90 CE 24 NOV 26"}]}  # the last has expired
+    db = FakeDB({"fno_contracts": [*STORED, far], **held})
+    assert fno.refresh_prices(db, api, now=NOW) == {"prices": 3, "failed": 0}
+    assert asked == [["NSE_FO|10"], ["C160"]]  # only what the option chain left out
+    assert {r["symbol"]: r["ltp"] for r in db.saved[0][1]}[far["symbol"]] == 2.5
+
+
 def test_one_failed_lookup_keeps_the_other_prices_and_is_counted():
     db = FakeDB({"fno_contracts": STORED})
     assert fno.refresh_prices(db, FakeUpstox(fail_chain=True), now=NOW) == {"prices": 1, "failed": 1}

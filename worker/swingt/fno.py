@@ -170,8 +170,15 @@ def _contracts(db, now: dt.datetime) -> list[dict]:
     return db.select("fno_contracts", {"select": COLUMNS, "expiry": f"gte.{today}", "order": "symbol"})
 
 
+def _held(db) -> set[str]:
+    """Contracts in the owner's open paper and Journal trades."""
+    rows = db.select("paper_trades", {"select": "contract", "exit_at": "is.null", "contract": "not.is.null"})
+    rows += db.select("swing_positions", {"select": "contract", "status": "eq.open", "contract": "not.is.null"})
+    return {r["contract"] for r in rows}
+
+
 def refresh_prices(db, api, now: dt.datetime | None = None) -> dict:
-    """Latest price, bid, ask and open interest for every future and the strikes near the money."""
+    """Latest price, bid, ask and open interest for every future, the strikes near the money, and every held contract."""
     now = now or dt.datetime.now(UTC)
     contracts = _contracts(db, now)
     names = {c["instrument_key"]: c["symbol"] for c in contracts}
@@ -187,6 +194,13 @@ def refresh_prices(db, api, now: dt.datetime | None = None) -> dict:
             failed += 1
             if failed >= MAX_FAILURES:
                 break
+    done = {r["symbol"] for r in rows}
+    held = _held(db) - done if failed < MAX_FAILURES else set()
+    if far := [k for k, s in names.items() if s in held]:
+        try:
+            rows += future_rows(api.quotes(far), names, now)  # the full quote reads options too
+        except LookupFailed:
+            failed += 1
     if rows:
         db.upsert("fno_quotes", rows, "symbol")
     return {"prices": len(rows), "failed": failed}

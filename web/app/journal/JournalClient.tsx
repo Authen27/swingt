@@ -14,7 +14,10 @@ import { PageContext } from "@/components/shell/ShellContext";
 import { term } from "@/lib/glossary";
 import { stockHref } from "@/lib/links";
 import { baseSymbol } from "@/lib/symbols";
-import { outcome, tradeProblem, type OpenTrade, type TradeInput } from "@/lib/journal";
+import ContractName from "@/components/fno/ContractName";
+import { useContractPrices } from "@/components/fno/useContractPrices";
+import { expired, EXPIRED, parseContract } from "@/lib/fno";
+import { toStopPct, tradeProblem, tradeResult, type OpenTrade, type TradeInput } from "@/lib/journal";
 import { closeTrade, deleteTrade, logTrade } from "./actions";
 import { toast } from "@/lib/toast";
 import { useStored, type Codec } from "@/lib/browser-store";
@@ -25,16 +28,18 @@ const MINE_OPEN = "swingt.myOpenTrades";
 const SIGN_IN = "Sign in to save trades to your account.";
 
 type Form = { ticker: string; market: "IN" | "US"; side: "LONG" | "SHORT"; strategy: string; date: string; entry: string; qty: string; stop: string;
-  target: string; exit: string; exitDate: string; tags: string; notes: string };
+  target: string; exit: string; exitDate: string; tags: string; notes: string; contract: string; lot: string };
 const blank = (): Form => ({ ticker: "", market: "IN", side: "LONG", strategy: "55-day breakout", date: istToday(), entry: "", qty: "", stop: "",
-  target: "", exit: "", exitDate: "", tags: "", notes: "" });
+  target: "", exit: "", exitDate: "", tags: "", notes: "", contract: "", lot: "" });
 const toNum = (v: string) => (v.trim() === "" ? NaN : Number(v));
 const toInput = (f: Form): TradeInput => ({
   ticker: f.ticker.trim(), market: f.market, side: f.side, strategy: f.strategy.trim(), entryDate: f.date,
-  entry: toNum(f.entry) || 0, qty: toNum(f.qty) || 0, stop: toNum(f.stop) || 0,
+  entry: toNum(f.entry) || 0, qty: toNum(f.qty) || 0, stop: f.stop.trim() ? toNum(f.stop) || 0 : null,
   target: f.target.trim() ? toNum(f.target) : null, exitPrice: f.exit.trim() ? toNum(f.exit) : null, exitDate: f.exitDate || null,
   notes: f.notes, tags: f.tags.split(",").map((v) => v.trim()).filter(Boolean),
+  contract: f.contract || null, lotSize: f.contract ? toNum(f.lot) || null : null,
 });
+const nameOf = (t: { ticker: string; contract?: string | null }) => t.contract ?? t.ticker;
 // Kept in this browser. Module constants, so an unchanged value keeps its identity between renders.
 const listOf = <T,>(): Codec<T[]> => ({
   parse: (raw) => { try { const v = JSON.parse(raw); return Array.isArray(v) ? (v as T[]) : undefined; } catch { return undefined; } },
@@ -48,7 +53,7 @@ const NOTE_MAP: Codec<Record<string, string>> = {
 const NO_TRADES: Trade[] = [], NO_OPEN: OpenTrade[] = [], NO_NOTES: Record<string, string> = {};
 
 /** Trade's "Log this trade" link: /journal?log=1&ticker=…&entry=…&stop=…&qty=… opens the form filled in. */
-export type Prefill = { ticker: string; entry: string; stop: string; qty: string } | null;
+export type Prefill = { ticker: string; entry: string; stop: string; qty: string } & Partial<Pick<Form, "contract" | "lot" | "side" | "target" | "strategy">> | null;
 
 /**
  * mode "live": trades are the owner's database rows (Server Actions in ./actions.ts), saved only when signed in.
@@ -86,12 +91,13 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
   const local = !(live && canSave);
   const trades = useMemo(() => [...(local ? mine : []), ...seed].filter((t) => !hidden.has(t.id)).sort((a, b) => b.date.localeCompare(a.date)), [mine, seed, local, hidden]);
   const price = (t: string): number | null => lastPrices[t] ?? Object.entries(lastPrices).find(([k]) => baseSymbol(k) === baseSymbol(t))?.[1] ?? null;
+  const contracts = useContractPrices([...(local ? mineOpen : []), ...(live ? serverOpen : [])].flatMap((t) => (t.contract ? [t.contract] : [])));
+  const expiryOf = (t: OpenTrade) => { const c = t.contract ? parseContract(t.contract) : null; return c && expired(c.expiry, istToday()) ? c.expiry : null; };
   const open: OpenTrade[] = useMemo(() => (local ? mineOpen.map((t): OpenTrade => {
-    const ltp = price(t.ticker);
-    const o = ltp == null ? null : outcome({ side: t.side, entry: t.entry, at: ltp, qty: t.qty, stop: t.stop });
-    const toStopPct = ltp == null ? null : ((t.side === "LONG" ? ltp - t.stop : t.stop - ltp) / ltp) * 100;
-    return { ...t, ltp, pnl: o?.pnl ?? null, pnlPct: o?.pnlPct ?? null, toStopPct };
-  }) : []).concat(live ? serverOpen : []).filter((t) => !hidden.has(t.id)), [mineOpen, serverOpen, local, live, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
+    const ltp = t.contract ? contracts[t.contract]?.price ?? null : price(t.ticker);
+    const o = ltp == null ? null : tradeResult(t, ltp);
+    return { ...t, ltp, pnl: o?.pnl ?? null, pnlPct: o?.pnlPct ?? null, toStopPct: toStopPct(t, ltp) };
+  }) : []).concat(live ? serverOpen : []).filter((t) => !hidden.has(t.id)), [mineOpen, serverOpen, local, live, hidden, contracts]); // eslint-disable-line react-hooks/exhaustive-deps
   const toMove = live && canSave ? mine.length + mineOpen.length : 0;
   const strategies = ["All strategies", ...new Set(trades.map((t) => t.strategy))];
   const tags = ["All tags", ...new Set(trades.flatMap((t) => t.tags))];
@@ -117,14 +123,16 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
   const keepLocally = (t: TradeInput) => {
     const ticker = t.ticker.toUpperCase(), cur = t.market === "US" ? "USD" : "INR";
     if (t.exitPrice != null && t.exitDate) {
-      const o = outcome({ side: t.side, entry: t.entry, at: t.exitPrice, qty: t.qty, stop: t.stop });
+      const o = tradeResult(t, t.exitPrice, t.settled);
       const tr: Trade = { id: `M${Date.now()}`, date: t.exitDate, ticker, name: ticker, market: t.market, strategy: t.strategy, side: t.side,
         entry: t.entry, exit: t.exitPrice, qty: t.qty, pnl: o.pnl, pnlPct: o.pnlPct, r: o.r,
-        holdDays: Math.max(0, Math.round((Date.parse(t.exitDate) - Date.parse(t.entryDate)) / 864e5)), tags: t.tags, notes: t.notes, currency: cur };
+        holdDays: Math.max(0, Math.round((Date.parse(t.exitDate) - Date.parse(t.entryDate)) / 864e5)), tags: t.tags, notes: t.notes, currency: cur,
+        contract: t.contract, lotSize: t.lotSize, stop: t.stop, settled: t.settled };
       setMine([tr, ...mine]);
     } else {
       const ot: OpenTrade = { id: `M${Date.now()}`, ticker, market: t.market, side: t.side, strategy: t.strategy, entryDate: t.entryDate, entry: t.entry,
-        qty: t.qty, stop: t.stop, target: t.target, ltp: null, pnl: null, pnlPct: null, toStopPct: null, days: 0, currency: cur, notes: t.notes, tags: t.tags };
+        qty: t.qty, stop: t.stop, target: t.target, ltp: null, pnl: null, pnlPct: null, toStopPct: null, days: 0, currency: cur, notes: t.notes, tags: t.tags,
+        contract: t.contract, lotSize: t.lotSize };
       setMineOpen([ot, ...mineOpen]);
     }
   };
@@ -142,7 +150,7 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
       if (!r.ok) { setErr(r.error); return; }
       router.refresh();
     } else keepLocally(input);
-    const shownTicker = input.ticker.toUpperCase();
+    const shownTicker = input.contract ?? input.ticker.toUpperCase();
     setFresh(shownTicker);
     toast({ text: `Saved ${shownTicker} · ${input.exitPrice != null ? "closed" : "open"}`, tone: "ok", ms: 3000 });
     setAdding(false); setForm(blank());
@@ -151,9 +159,10 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
   const saveClose = async () => {
     if (!closing) return;
     const exit = toNum(closing.exit);
-    if (!(exit > 0)) { setClosing({ ...closing, err: "Enter the exit price." }); return; }
     const t = open.find((x) => x.id === closing.id);
     if (!t) return;
+    if (!(t.contract ? exit >= 0 : exit > 0)) { setClosing({ ...closing, err: "Enter the exit price." }); return; }
+    const settled = expiryOf(t) != null;
     if (closing.date < t.entryDate) { setClosing({ ...closing, err: "The exit date can't be before the entry date." }); return; }
     if (t.id.startsWith("S")) {
       setBusy(true);
@@ -164,13 +173,14 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
     } else {
       setMineOpen(mineOpen.filter((x) => x.id !== t.id));
       keepLocally({ ticker: t.ticker, market: t.market as "IN" | "US", side: t.side, strategy: t.strategy, entryDate: t.entryDate, entry: t.entry, qty: t.qty,
-        stop: t.stop, target: t.target, exitPrice: exit, exitDate: closing.date, notes: [t.notes, closing.reason].filter(Boolean).join(" · ").slice(0, 500), tags: t.tags });
+        stop: t.stop, target: t.target, exitPrice: exit, exitDate: closing.date, notes: [t.notes, closing.reason].filter(Boolean).join(" · ").slice(0, 500), tags: t.tags,
+        contract: t.contract, lotSize: t.lotSize, settled });
     }
     setClosing(null);
     // The ending of the trade's story: its result in plain numbers, no praise or blame (audit I9, guardrail 10).
-    const o = outcome({ side: t.side, entry: t.entry, at: exit, qty: t.qty, stop: t.stop });
-    toast({ text: `Closed ${t.ticker} · ${o.r > 0 ? "+" : ""}${num(o.r, 2)}R · ${o.pnl > 0 ? "+" : ""}${money(o.pnl, t.currency, 0)}`, tone: "ok", ms: 6000 });
-    setFresh(t.ticker);
+    const o = tradeResult(t, exit, settled);
+    toast({ text: `Closed ${nameOf(t)} · ${o.r > 0 ? "+" : ""}${num(o.r, 2)}R · ${o.pnl > 0 ? "+" : ""}${money(o.pnl, t.currency, 0)}`, tone: "ok", ms: 6000 });
+    setFresh(nameOf(t));
   };
 
   /** Delete at once with a 5-second Undo, never a blocking dialog (audit I8). */
@@ -207,17 +217,19 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
     const failed: string[] = [];
     for (const t of mine) {
       // The stop isn't kept with a browser trade; it follows exactly from the R multiple it was saved with.
-      const stop = t.r ? (t.side === "LONG" ? t.entry - (t.exit - t.entry) / t.r : t.entry + (t.entry - t.exit) / t.r) : NaN;
-      if (!(stop > 0)) { failed.push(t.ticker); continue; }
+      const stop = t.contract ? t.stop ?? null : t.r ? (t.side === "LONG" ? t.entry - (t.exit - t.entry) / t.r : t.entry + (t.entry - t.exit) / t.r) : NaN;
+      if (stop !== null && !(stop > 0)) { failed.push(nameOf(t)); continue; }
       const r = await logTrade({ ticker: t.ticker, market: t.market === "US" ? "US" : "IN", side: t.side, strategy: t.strategy || "Logged trade",
         entryDate: t.holdDays ? new Date(Date.parse(t.date) - t.holdDays * 864e5).toISOString().slice(0, 10) : t.date, entry: t.entry, qty: t.qty,
-        stop: Math.round(stop * 100) / 100, target: null, exitPrice: t.exit, exitDate: t.date, notes: t.notes, tags: t.tags });
-      if (!r.ok) failed.push(t.ticker);
+        stop: stop === null ? null : Math.round(stop * 100) / 100, target: null, exitPrice: t.exit, exitDate: t.date, notes: t.notes, tags: t.tags,
+        contract: t.contract, lotSize: t.lotSize, settled: t.settled });
+      if (!r.ok) failed.push(nameOf(t));
     }
     for (const t of mineOpen) {
       const r = await logTrade({ ticker: t.ticker, market: t.market === "US" ? "US" : "IN", side: t.side, strategy: t.strategy, entryDate: t.entryDate,
-        entry: t.entry, qty: t.qty, stop: t.stop, target: t.target, exitPrice: null, exitDate: null, notes: t.notes, tags: t.tags });
-      if (!r.ok) failed.push(t.ticker);
+        entry: t.entry, qty: t.qty, stop: t.stop, target: t.target, exitPrice: null, exitDate: null, notes: t.notes, tags: t.tags,
+        contract: t.contract, lotSize: t.lotSize });
+      if (!r.ok) failed.push(nameOf(t));
     }
     setBusy(false);
     if (failed.length) { setErr(`Couldn't move ${failed.join(", ")}. They're still in this browser.`); return; }
@@ -270,7 +282,7 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
             placeholder="Pre-market plan, what went right, what to fix. Saved in this browser." aria-label="Journal note" />
           <div className="mt-2 space-y-1">
             {trades.filter((t) => t.date === day).map((t) => (
-              <p key={t.id} className="flex justify-between text-xs"><span>{t.ticker} · {t.strategy}</span><span className={`num ${tone(t.pnl)}`}>{money(t.pnl, "INR", 0)} · {num(t.r, 2)}R</span></p>
+              <p key={t.id} className="flex justify-between text-xs"><span>{nameOf(t)} · {t.strategy}</span><span className={`num ${tone(t.pnl)}`}>{money(t.pnl, "INR", 0)} · {num(t.r, 2)}R</span></p>
             ))}
           </div>
           <div className="mt-2"><AskButton prompt="Review my journal" agent="risk" label="Review with agent" /></div>
@@ -311,19 +323,20 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
               <tbody>
                 {open.map((t) => (
                   <Fragment key={t.id}>
-                    <tr className={fresh && t.ticker.toUpperCase().startsWith(fresh) ? "row-new" : undefined}>
-                      <td><Link href={stockHref(t.ticker, "journal")} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link><div className="text-caption text-[var(--muted)]">{t.strategy}</div></td>
+                    <tr className={fresh && nameOf(t).toUpperCase().startsWith(fresh) ? "row-new" : undefined}>
+                      <td>{t.contract ? <ContractName t={t} open /> : <Link href={stockHref(t.ticker, "journal")} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link>}<div className="text-caption text-[var(--muted)]">{t.strategy}</div></td>
                       <td className="l">{t.side === "LONG" ? "Long" : "Short"}</td>
                       <td className="num text-[var(--muted)]"><time dateTime={t.entryDate}>{dateShort(t.entryDate)}</time></td>
                       <td className="num">{money(t.entry, t.currency)}</td><td className="num">{num(t.qty, 0)}</td>
-                      <td className="num down">{money(t.stop, t.currency)}</td><td className="num up">{t.target == null ? "—" : money(t.target, t.currency)}</td>
-                      <td className="num">{t.ltp == null ? "—" : money(t.ltp, t.currency)}</td>
+                      <td className="num down">{t.stop == null ? "—" : money(t.stop, t.currency)}</td><td className="num up">{t.target == null ? "—" : money(t.target, t.currency)}</td>
+                      <td className="num">{expiryOf(t) ? EXPIRED : t.ltp == null ? "—" : money(t.ltp, t.currency)}</td>
                       <td className={`num ${tone(t.pnl)}`}>{t.pnl == null ? "—" : `${money(t.pnl, t.currency, 0)} (${pct(t.pnlPct)})`}</td>
                       <td className={`num ${t.toStopPct != null && t.toStopPct < 2 ? "font-semibold down" : ""}`}>{t.toStopPct == null ? "—" : pct(t.toStopPct, 1, false)}</td>
                       <td className="num">{t.days}d</td>
                       <td><div className="flex justify-end gap-1">
-                        <button className="btn" aria-label={`Close ${t.ticker}`} onClick={() => setClosing({ id: t.id, exit: "", date: istToday(), reason: "", err: null })}>Close</button>
-                        <button className="min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${t.ticker}`} onClick={() => remove(t.id, t.ticker)}>✕</button>
+                        <button className="btn" aria-label={`Close ${nameOf(t)}`} onClick={() => { const e = expiryOf(t), s = e ? contracts[t.contract!]?.settle : null;
+                          setClosing({ id: t.id, exit: s == null ? "" : s.toFixed(2), date: e ?? istToday(), reason: e ? EXPIRED : "", err: null }); }}>Close</button>
+                        <button className="min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${nameOf(t)}`} onClick={() => remove(t.id, nameOf(t))}>✕</button>
                       </div></td>
                     </tr>
                     {closing?.id === t.id && (
@@ -334,10 +347,11 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
                               <input id="close-exit" inputMode="decimal" value={closing.exit} onChange={(e) => setClosing({ ...closing, exit: e.target.value.replace(/[^\d.]/g, ""), err: null })} className="input num w-28" /></span>
                             <span className="flex flex-col gap-0.5"><label htmlFor="close-date" className="text-[var(--muted)]">Date closed</label>
                               <input id="close-date" type="date" value={closing.date} onChange={(e) => setClosing({ ...closing, date: e.target.value, err: null })} className="input" /></span>
-                            <span className="flex flex-col gap-0.5"><label htmlFor="close-reason" className="text-[var(--muted)]">Reason (optional)</label>
-                              <input id="close-reason" value={closing.reason} maxLength={120} placeholder="e.g. Stop hit" onChange={(e) => setClosing({ ...closing, reason: e.target.value })} className="input w-48" /></span>
+                            {!expiryOf(t) && <span className="flex flex-col gap-0.5"><label htmlFor="close-reason" className="text-[var(--muted)]">Reason (optional)</label>
+                              <input id="close-reason" value={closing.reason} maxLength={120} placeholder="e.g. Stop hit" onChange={(e) => setClosing({ ...closing, reason: e.target.value })} className="input w-48" /></span>}
                             <button className="btn btn-primary" disabled={busy} onClick={saveClose}>{busy ? "Saving…" : "Save close"}</button>
                             <button className="btn" onClick={() => setClosing(null)}>Cancel</button>
+                            {expiryOf(t) && <p className="w-full text-[var(--muted)]">This contract has expired. {contracts[t.contract!]?.settle == null ? "Enter the price it settled at; 0 if it expired worthless." : "The price is an estimate from the closing price that day; use the figure on your contract note if it differs."}</p>}
                             {closing.err && <p role="alert" className="down">{closing.err}</p>}
                           </div>
                         </td>
@@ -359,22 +373,24 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
         </div>}>
         {adding && (
           <div className="border-b border-[var(--line)] bg-[var(--panel2)] p-3">
+            {form.contract && <p className="mb-2 text-body-sm"><span className="font-medium">{form.contract}</span> <span className="text-[var(--muted)]">· {form.side === "SHORT" ? "short" : "bought"} · lots of {form.lot}</span>{" "}
+              <button className="text-[var(--accent)] hover:underline" onClick={() => setForm(blank())}>Log a share instead</button></p>}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
               {([["Symbol", "ticker", "e.g. RELIANCE"], ["Date opened", "date", ""], ["Entry", "entry", "e.g. 1450"], ["Qty", "qty", "e.g. 10"], ["Initial stop", "stop", "e.g. 1390"],
-                ["Target (optional)", "target", ""], ["Strategy name", "strategy", ""], ["Exit price (if closed)", "exit", ""], ["Date closed", "exitDate", ""], ["Tags (comma)", "tags", ""], ["Notes", "notes", ""]] as const).map(([l, k, ph]) => (
-                <label key={k} className={`text-caption ${k === "notes" ? "lg:col-span-2" : ""}`}><span className="text-[var(--muted)]">{l}</span>
+                ["Target (optional)", "target", ""], ["Strategy name", "strategy", ""], ["Exit price (if closed)", "exit", ""], ["Date closed", "exitDate", ""], ["Tags (comma)", "tags", ""], ["Notes", "notes", ""]] as const).filter(([, k]) => !form.contract || k !== "ticker").map(([l, k, ph]) => (
+                <label key={k} className={`text-caption ${k === "notes" ? "lg:col-span-2" : ""}`}><span className="text-[var(--muted)]">{k === "stop" && form.contract && !form.contract.includes(" FUT ") ? "Initial stop (optional)" : l}</span>
                   <input type={k === "date" || k === "exitDate" ? "date" : "text"} inputMode={["entry", "qty", "stop", "target", "exit"].includes(k) ? "decimal" : undefined}
-                    placeholder={ph} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="input mt-0.5 w-full" /></label>
+                    placeholder={form.contract ? "" : ph} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="input mt-0.5 w-full" /></label>
               ))}
-              <label className="text-caption"><span className="text-[var(--muted)]">Market</span>
+              {!form.contract && <><label className="text-caption"><span className="text-[var(--muted)]">Market</span>
                 <select value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value as Form["market"] })} className="input mt-0.5 w-full">
                   <option value="IN">India</option><option value="US">US</option></select></label>
               <label className="text-caption"><span className="text-[var(--muted)]">Side</span>
                 <select value={form.side} onChange={(e) => setForm({ ...form, side: e.target.value as Form["side"] })} className="input mt-0.5 w-full">
-                  <option value="LONG">Long</option><option value="SHORT">Short</option></select></label>
+                  <option value="LONG">Long</option><option value="SHORT">Short</option></select></label></>}
               <div className="flex items-end"><button className="btn btn-primary w-full" disabled={busy} onClick={addTrade}>{busy ? "Saving…" : "Save trade"}</button></div>
             </div>
-            <p className="mt-2 text-caption text-[var(--muted)]">Leave the exit empty for a trade that&apos;s still open; close it later from Open trades. swingT records trades you placed with your broker; it never places them.</p>
+            <p className="mt-2 text-caption text-[var(--muted)]">Leave the exit empty for a trade that&apos;s still open; close it later from Open trades. swingT records trades you placed with your broker; it never places them.{form.contract ? " Results are after an estimate of Upstox's charges and taxes." : ""}</p>
             {err && <p role="alert" className="mt-1 text-caption down">{err}</p>}
           </div>
         )}
@@ -385,16 +401,16 @@ export default function JournalClient({ trades: seed, openTrades: serverOpen = [
               <thead><tr><th>Date</th><th className="l">Symbol</th><th className="l">Strategy</th><th>Entry</th><th>Exit</th><th>Qty</th><th>P&L</th><th>P&L %</th><th><span title={term("r").title} className={term("r").className}>R-multiple</span></th><th><span title={term("held").title} className={term("held").className}>Held</span></th><th className="l">Tags</th><th /></tr></thead>
               <tbody>
                 {shown.map((t) => (
-                  <tr key={t.id} onClick={() => setDay(t.date)} className={`cursor-pointer ${fresh && t.ticker.toUpperCase().startsWith(fresh) ? "row-new" : ""}`}>
+                  <tr key={t.id} onClick={() => setDay(t.date)} className={`cursor-pointer ${fresh && nameOf(t).toUpperCase().startsWith(fresh) ? "row-new" : ""}`}>
                     <td className="num text-[var(--muted)]"><time dateTime={t.date}>{dateShort(t.date)}</time></td>
-                    <td className="l"><Link href={stockHref(t.ticker, "journal")} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link></td>
+                    <td className="l">{t.contract ? <ContractName t={t} /> : <Link href={stockHref(t.ticker, "journal")} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link>}</td>
                     <td className="l text-[var(--muted)]">{t.strategy}</td><td className="num">{money(t.entry, t.currency)}</td><td className="num">{money(t.exit, t.currency)}</td><td className="num">{num(t.qty, 0)}</td>
                     <td className={`num ${tone(t.pnl)}`}>{money(t.pnl, "INR", 0)}</td><td className={`num ${tone(t.pnlPct)}`}>{pct(t.pnlPct)}</td>
                     <td className={`num font-medium ${tone(t.r)}`}>{num(t.r, 2)}R</td><td className="num">{t.holdDays}d</td>
                     <td className="l">{t.tags.map((g) => <span key={g} className="mr-1 rounded bg-[var(--chip)] px-1.5 py-0.5 text-caption">{g}</span>)}</td>
                     <td>{(t.id.startsWith("S") || t.id.startsWith("M")) && (
-                      <button className="min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${t.ticker} trade from ${dateShort(t.date)}`}
-                        onClick={(e) => { e.stopPropagation(); remove(t.id, t.ticker); }}>✕</button>)}</td>
+                      <button className="min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${nameOf(t)} trade from ${dateShort(t.date)}`}
+                        onClick={(e) => { e.stopPropagation(); remove(t.id, nameOf(t)); }}>✕</button>)}</td>
                   </tr>
                 ))}
               </tbody>

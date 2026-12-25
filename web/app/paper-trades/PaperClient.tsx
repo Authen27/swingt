@@ -7,14 +7,17 @@ import type { Mode, StockRow } from "@/lib/model";
 import { dateShort, istDateTime, money, num, pct, tone } from "@/lib/format";
 import { Empty, Kpi, Panel } from "@/components/kit";
 import AskButton from "@/components/AskButton";
+import ContractName from "@/components/fno/ContractName";
+import { useContractPrices } from "@/components/fno/useContractPrices";
 import { useLivePrices } from "@/components/live/LiveQuotes";
 import { PageContext } from "@/components/shell/ShellContext";
 import { useStored } from "@/lib/browser-store";
 import { istToday } from "@/lib/dates";
+import { expired, EXPIRED, overLimit, parseContract } from "@/lib/fno";
 import { term } from "@/lib/glossary";
 import { GUARD, GUARD_DEFAULT, GUARD_KEY } from "@/lib/guard";
 import { stockHref } from "@/lib/links";
-import { PAPER_LIST, paperDay, paperProblem, paperQty, paperResult, paperStats, paperStatus, type PaperBuy, type PaperSource, type PaperTrade } from "@/lib/paper";
+import { PAPER_LIST, paperDay, paperKey, paperProblem, paperQty, paperResult, paperStats, paperStatus, type PaperBuy, type PaperSource, type PaperTrade } from "@/lib/paper";
 import { findBySymbol, sameSymbol } from "@/lib/symbols";
 import { toast } from "@/lib/toast";
 import { deletePaper, exitPaper, movePaper, openPaper } from "./actions";
@@ -66,9 +69,13 @@ export default function PaperClient({ trades: seed, rows, levels, fx, mode, canS
   const day = paperDay(all, today);
   const rateOf = (currency: string) => (currency === "INR" ? 1 : fx);
   const priceOf = (ticker: string) => { const r = findBySymbol(rows, ticker); return r ? latest(r.ticker, r.price, r.chgPct) : null; };
-  const holds = (ticker: string) => open.some((t) => sameSymbol(t.ticker, ticker));
+  const holds = (ticker: string) => open.some((t) => !t.contract && sameSymbol(t.ticker, ticker));
+  const contracts = useContractPrices(open.flatMap((t) => (t.contract ? [t.contract] : [])));
+  const hasExpired = (t: PaperTrade) => { const c = t.contract ? parseContract(t.contract) : null; return c != null && expired(c.expiry, today); };
 
-  const valued = open.map((t) => { const p = priceOf(t.ticker)?.price ?? null; return { t, last: p, o: p == null ? null : paperResult(t, p) }; });
+  const isOver = (t: PaperTrade) => { const c = t.contract ? parseContract(t.contract) : null; return c != null && overLimit({ ...t, kind: c.kind, side: t.side ?? "LONG" }, guard); };
+
+  const valued = open.map((t) => { const p = (t.contract ? contracts[t.contract]?.price : priceOf(t.ticker)?.price) ?? null; return { t, last: p, o: p == null ? null : paperResult(t, p) }; });
   const priced = valued.filter((v) => v.o && rateOf(v.t.currency) != null);
   const openPnl = priced.reduce((a, v) => a + v.o!.pnl * rateOf(v.t.currency)!, 0);
 
@@ -118,6 +125,7 @@ export default function PaperClient({ trades: seed, rows, levels, fx, mode, canS
   };
 
   const startExit = (t: PaperTrade, last: number | null) => {
+    if (hasExpired(t)) { const s = contracts[t.contract!]?.settle; setExiting({ id: t.id, price: s == null ? "" : s.toFixed(2), reason: EXPIRED, err: null }); return; }
     const s = last == null ? "Hold" : paperStatus(t, last);
     setExiting({ id: t.id, price: last == null ? "" : last.toFixed(2), reason: s === "Exit on stop" ? "Stop reached" : s === "Exit at target" ? "Target reached" : "", err: null });
   };
@@ -125,7 +133,7 @@ export default function PaperClient({ trades: seed, rows, levels, fx, mode, canS
     const t = exiting && open.find((x) => x.id === exiting.id);
     if (!exiting || !t) return;
     const exit = toNum(exiting.price), reason = exiting.reason.trim();
-    if (!(exit > 0)) { setExiting({ ...exiting, err: "Enter the exit price." }); return; }
+    if (!(t.contract ? exit >= 0 : exit > 0)) { setExiting({ ...exiting, err: "Enter the exit price." }); return; }
     if (canSave) {
       setBusy(true);
       const r = await exitPaper({ id: Number(t.id.slice(1)), exit, reason });
@@ -140,19 +148,19 @@ export default function PaperClient({ trades: seed, rows, levels, fx, mode, canS
     }
     setExiting(null);
     const o = paperResult(t, exit);
-    toast({ text: `Exited ${t.ticker} · ${o.r > 0 ? "+" : ""}${num(o.r, 2)}R · ${o.pnl > 0 ? "+" : ""}${money(o.pnl, t.currency, 0)}`, tone: "ok", ms: 6000 });
+    toast({ text: `Exited ${paperKey(t)} · ${o.r > 0 ? "+" : ""}${num(o.r, 2)}R · ${o.pnl > 0 ? "+" : ""}${money(o.pnl, t.currency, 0)}`, tone: "ok", ms: 6000 });
   };
 
   /** Delete at once with Undo, like the Journal (audit I8). */
   const remove = (t: PaperTrade) => {
     if (!canSave) {
       setMine((cur) => cur.filter((x) => x.id !== t.id));
-      toast({ text: `Deleted ${t.ticker}`, action: { label: "Undo", run: () => setMine((cur) => (cur.some((x) => x.id === t.id) ? cur : [t, ...cur])) } });
+      toast({ text: `Deleted ${paperKey(t)}`, action: { label: "Undo", run: () => setMine((cur) => (cur.some((x) => x.id === t.id) ? cur : [t, ...cur])) } });
       return;
     }
     const show = () => setHidden((h) => { const n = new Set(h); n.delete(t.id); return n; });
     setHidden((h) => new Set(h).add(t.id));
-    toast({ text: `Deleted ${t.ticker}`, action: { label: "Undo", run: show }, onExpire: async () => {
+    toast({ text: `Deleted ${paperKey(t)}`, action: { label: "Undo", run: show }, onExpire: async () => {
       const r = await deletePaper(Number(t.id.slice(1)));
       if (!r.ok) { show(); toast({ text: r.error, tone: "error" }); return; }
       router.refresh();
@@ -177,17 +185,17 @@ export default function PaperClient({ trades: seed, rows, levels, fx, mode, canS
   };
   const nowMin = (() => { const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()).split(":"); return Number(p[0]) * 60 + Number(p[1]); })();
   const deleteButton = (t: PaperTrade) => !isSample(t.id) && (
-    <button className="min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${t.ticker}`} onClick={() => remove(t)}>✕</button>
+    <button className="min-h-8 min-w-8 rounded text-[var(--muted)] hover:bg-[var(--down-soft)] hover:text-[var(--down)]" aria-label={`Delete ${paperKey(t)}`} onClick={() => remove(t)}>✕</button>
   );
 
   return (
     <>
-      <PageContext data={{ page: "paper", open: open.map((p) => p.ticker) }} />
+      <PageContext data={{ page: "paper", open: open.map(paperKey) }} />
       <section className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Open paper P&L" value={priced.length ? money(openPnl, "INR", 0) : "—"} cls={priced.length ? tone(openPnl) : ""}
           sub={!open.length ? "No open paper positions" : priced.length < open.length ? `${priced.length} of ${open.length} positions have a price` : `${open.length} position${open.length > 1 ? "s" : ""}`} />
         <Kpi label="Paper win rate" value={stats ? `${num(stats.winPct, 0)}%` : "—"} sub={stats ? `${stats.n} closed paper trade${stats.n > 1 ? "s" : ""}` : "No closed paper trades yet"} />
-        <Kpi label="Avg R" value={stats ? num(stats.avgR, 2) : "—"} sub={stats ? `Net ${money(stats.netInr, "INR", 0)} before charges` : "per closed paper trade"} />
+        <Kpi label="Avg R" value={stats ? num(stats.avgR, 2) : "—"} sub={stats ? `Net ${money(stats.netInr, "INR", 0)}` : "per closed paper trade"} />
         <div className="card p-3.5">
           <p className="text-caption font-medium uppercase tracking-wide text-[var(--muted)]">Paper track record</p>
           <p className="num mt-1 text-xl font-semibold">{day ? `Day ${day} / 30` : "Not started"}</p>
@@ -273,20 +281,20 @@ export default function PaperClient({ trades: seed, rows, levels, fx, mode, canS
                 <thead><tr><th>Symbol</th><th className="l">Source</th><th>Opened</th><th>Qty</th><th>Entry</th><th><span title={term("ltp").title} className={term("ltp").className}>Last price</span></th><th>P&L</th><th>Stop</th><th>Target</th><th className="l">Status</th><th>Actions</th></tr></thead>
                 <tbody>
                   {valued.map(({ t, last, o }) => {
-                    const status = last == null ? null : paperStatus(t, last);
+                    const status = hasExpired(t) ? EXPIRED : last == null ? null : paperStatus(t, last);
                     return (
                       <Fragment key={t.id}>
                         <tr>
-                          <td><Link href={stockHref(t.ticker, "paper-trades")} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link>{isSample(t.id) && <div className="text-caption text-[var(--muted)]">Sample</div>}</td>
+                          <td>{t.contract ? <ContractName t={t} open over={isOver(t)} /> : <Link href={stockHref(t.ticker, "paper-trades")} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link>}{isSample(t.id) && <div className="text-caption text-[var(--muted)]">Sample</div>}</td>
                           <td className="l text-[var(--muted)]">{t.source}</td>
                           <td className="num text-caption text-[var(--muted)]">{istDateTime(t.entryAt)}</td>
                           <td className="num">{qtyText(t.qty)}</td>
                           <td className="num">{money(t.entry, t.currency)}</td><td className="num">{last == null ? "—" : money(last, t.currency)}</td>
                           <td className={`num ${tone(o?.pnl)}`}>{o ? <>{money(o.pnl, t.currency, 0)}<div className="text-caption">{pct(o.pnlPct, 2)}</div></> : "—"}</td>
-                          <td className="num down">{money(t.stop, t.currency)}</td><td className="num up">{t.target == null ? "—" : money(t.target, t.currency)}</td>
+                          <td className="num down">{t.stop == null ? "—" : money(t.stop, t.currency)}</td><td className="num up">{t.target == null ? "—" : money(t.target, t.currency)}</td>
                           <td className={`l font-medium ${status === "Exit on stop" ? "down" : status === "Exit at target" ? "up" : ""}`}>{status ?? "No price"}</td>
                           <td><div className="flex justify-end gap-1">
-                            <button className="btn" aria-label={`Exit ${t.ticker}`} onClick={() => startExit(t, last)}>Exit</button>{deleteButton(t)}
+                            <button className="btn" aria-label={`Exit ${paperKey(t)}`} onClick={() => startExit(t, last)}>Exit</button>{deleteButton(t)}
                           </div></td>
                         </tr>
                         {exiting?.id === t.id && (
@@ -295,10 +303,11 @@ export default function PaperClient({ trades: seed, rows, levels, fx, mode, canS
                               <form className="flex flex-wrap items-end gap-2 py-1 text-caption" onSubmit={(e) => { e.preventDefault(); void saveExit(); }}>
                                 <label className="flex flex-col gap-0.5"><span className="text-[var(--muted)]">Exit price</span>
                                   <input autoFocus inputMode="decimal" value={exiting.price} onChange={(e) => setExiting({ ...exiting, price: digits(e.target.value), err: null })} className="input num w-28" /></label>
-                                <label className="flex flex-col gap-0.5"><span className="text-[var(--muted)]">Reason (optional)</span>
-                                  <input value={exiting.reason} maxLength={120} placeholder="e.g. Stop reached" onChange={(e) => setExiting({ ...exiting, reason: e.target.value })} className="input w-48" /></label>
+                                {!hasExpired(t) && <label className="flex flex-col gap-0.5"><span className="text-[var(--muted)]">Reason (optional)</span>
+                                  <input value={exiting.reason} maxLength={120} placeholder="e.g. Stop reached" onChange={(e) => setExiting({ ...exiting, reason: e.target.value })} className="input w-48" /></label>}
                                 <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save exit"}</button>
                                 <button type="button" className="btn" onClick={() => setExiting(null)}>Cancel</button>
+                                {hasExpired(t) && <p className="w-full text-[var(--muted)]">This contract has expired. {contracts[t.contract!]?.settle == null ? "Enter the price it settled at; 0 if it expired worthless." : "The price is an estimate from the closing price that day; correct it if the exchange settled at another price."}</p>}
                                 {exiting.err && <p role="alert" className="down">{exiting.err}</p>}
                               </form>
                             </td>
@@ -324,7 +333,7 @@ export default function PaperClient({ trades: seed, rows, levels, fx, mode, canS
                     return (
                       <tr key={t.id}>
                         <td className="num text-[var(--muted)]"><time dateTime={t.exitAt!}>{dateShort(istToday(new Date(t.exitAt!)))}</time></td>
-                        <td className="l"><Link href={stockHref(t.ticker, "paper-trades")} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link>{isSample(t.id) && <div className="text-caption text-[var(--muted)]">Sample</div>}</td>
+                        <td className="l">{t.contract ? <ContractName t={t} /> : <Link href={stockHref(t.ticker, "paper-trades")} className="font-medium hover:text-[var(--accent)]">{t.ticker}</Link>}{isSample(t.id) && <div className="text-caption text-[var(--muted)]">Sample</div>}</td>
                         <td className="l text-[var(--muted)]">{t.source}</td>
                         <td className="num">{money(t.entry, t.currency)}</td><td className="num">{money(t.exit, t.currency)}</td><td className="num">{qtyText(t.qty)}</td>
                         <td className={`num ${tone(inr)}`}>{money(inr, "INR", 0)}</td><td className={`num ${tone(o.pnlPct)}`}>{pct(o.pnlPct)}</td><td className={`num ${tone(o.r)}`}>{num(o.r, 2)}R</td>
@@ -336,7 +345,7 @@ export default function PaperClient({ trades: seed, rows, levels, fx, mode, canS
               </table>
             </div>
           ) : <Empty>No closed paper trades yet. Exit an open position to see its result here.</Empty>}
-          <p className="border-t border-[var(--line)] px-4 py-2 text-caption text-[var(--muted)]">Results use the prices you entered and leave out brokerage, taxes and slippage, so real trades would earn less.</p>
+          <p className="border-t border-[var(--line)] px-4 py-2 text-caption text-[var(--muted)]">Results use the prices you entered. Share results leave out brokerage, taxes and slippage, so real trades would earn less. Futures and options results take off an estimate of Upstox&apos;s charges and taxes, but not slippage.</p>
         </Panel>
       </div>
     </>

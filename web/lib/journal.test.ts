@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeTicker, openToPosition, outcome, rowToOpen, rowToTrade, tradeProblem, type PositionRow, type TradeInput } from "./journal";
+import { normalizeTicker, openToPosition, outcome, rowToOpen, rowToTrade, tradeProblem, tradeResult, type PositionRow, type TradeInput } from "./journal";
 
 const base: TradeInput = {
   ticker: "RELIANCE", market: "IN", side: "LONG", strategy: "55-day breakout", entryDate: "2026-12-01",
@@ -62,5 +62,33 @@ describe("rows", () => {
     const us = rowToOpen({ ...row, market: "US", ticker: "AAPL", status: "open", exit_date: null, exit_price: null }, 104, "2026-12-10");
     expect(openToPosition(us, 84)?.valueInr).toBe(1040 * 84);
     expect(openToPosition(rowToOpen({ ...row, status: "open" }, null, "2026-12-10"), 84)).toBeNull();
+  });
+});
+
+describe("contracts in the Journal", () => {
+  const option: TradeInput = { ...base, ticker: "RELIANCE", contract: "RELIANCE 1300 CE 25 JAN 27", lotSize: 500, entry: 30, qty: 500, stop: null };
+  const optionRow: PositionRow = { ...row, contract: option.contract!, lot_size: 500, entry: 30, qty: 500, stop: null, initial_stop: null, target: null,
+    exit_price: 0, exit_reason: "Expired", pnl_inr: -15030.34, r_multiple: -1 };
+  it("takes a bought option without a stop, and one that expired worthless", () => {
+    expect(tradeProblem(option)).toBeNull();
+    expect(tradeProblem({ ...option, exitPrice: 0, exitDate: "2027-01-25" })).toBeNull();
+  });
+  it("still wants a stop for shares and futures, and never a zero exit for a share", () => {
+    expect(tradeProblem({ ...base, stop: null })).toBe("Enter the initial stop.");
+    expect(tradeProblem({ ...option, contract: "RELIANCE FUT 25 JAN 27" })).toBe("A future needs a stop.");
+    expect(tradeProblem({ ...base, exitPrice: 0, exitDate: "2026-12-05" })).toBe("The exit must be a positive price.");
+  });
+  it("works out results after charges for a contract, before charges for a share", () => {
+    expect(tradeResult(option, 0, true)).toMatchObject({ charges: 30.34 });
+    expect(tradeResult(base, 1510)).toEqual({ pnl: 600, pnlPct: (60 / 1450) * 100, r: 1, charges: 0 });
+  });
+  it("reads contract rows back", () => {
+    expect(rowToTrade(optionRow)).toMatchObject({ contract: "RELIANCE 1300 CE 25 JAN 27", exit: 0, pnl: -15030.34, r: -1 });
+    const open = rowToOpen({ ...optionRow, status: "open", exit_date: null, exit_price: null }, 45, "2026-12-25");
+    expect(open).toMatchObject({ contract: "RELIANCE 1300 CE 25 JAN 27", stop: null, toStopPct: null });
+    expect(open.pnl).toBeCloseTo(7500 - 30.34 - 66.78, 2);
+  });
+  it("keeps contracts out of Portfolio totals, which are for shares", () => {
+    expect(openToPosition(rowToOpen({ ...optionRow, status: "open", exit_date: null, exit_price: null }, 45, "2026-12-25"), 84)).toBeNull();
   });
 });

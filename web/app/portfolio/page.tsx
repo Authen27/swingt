@@ -13,7 +13,8 @@ export const metadata: Metadata = { title: "Portfolio" };
 const FX = (c: string) => (c === "USD" ? 88.4 : 1);
 
 export default async function PortfolioPage() {
-  const [pos, eq] = await Promise.all([repo.positions(), repo.equityCurve(90)]);
+  const [pos, eq, open] = await Promise.all([repo.positions(), repo.equityCurve(90), repo.openTrades()]);
+  const contracts = open.filter((t) => t.contract).length;
   const total = pos.reduce((a, p) => a + p.valueInr, 0);
   const cost = pos.reduce((a, p) => a + p.avg * p.qty * FX(p.currency), 0);
   const day = pos.reduce((a, p) => a + p.dayPnl * FX(p.currency), 0);
@@ -25,6 +26,7 @@ export default async function PortfolioPage() {
       <PageContext data={{ page: "portfolio", positions: pos.length, heat: Number(heat.toFixed(1)) }} />
       <PageHeader title="Portfolio" sub="Open positions, allocation and performance against the benchmark. Totals are in ₹; each position shows its own currency." asOf={null}
         right={<AskButton prompt="Check my portfolio heat" agent="risk" label="Risk check" />} />
+      {contracts > 0 && <p className="mb-3 text-body-sm text-[var(--muted)]">{contracts} open futures and options trade{contracts > 1 ? "s aren't" : " isn't"} in these totals. See {contracts > 1 ? "them" : "it"} in the <Link href="/journal" className="text-[var(--accent)] hover:underline">Journal</Link>.</p>}
       {!pos.length ? <div className="card"><Empty action={{ href: "/journal", label: "Open the Journal" }}>{NO_POSITIONS}</Empty></div> : (<>
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi label="Total value" value={money(total, "INR", 0)} spark={eq.map((e) => e.equity)} />

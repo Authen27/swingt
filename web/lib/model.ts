@@ -36,6 +36,8 @@ export type Trade = {
   entry: number; exit: number; qty: number; pnl: number; pnlPct: number; r: number; holdDays: number;
   /** Currency of entry/exit prices; pnl is always INR. */
   tags: string[]; notes: string; currency: string;
+  /** A futures or options trade: the contract, its lot size, and the initial stop (an option may have none). */
+  contract?: string | null; lotSize?: number | null; stop?: number | null; settled?: boolean;
 };
 
 export type EquityPoint = { d: string; equity: number; bench: number };

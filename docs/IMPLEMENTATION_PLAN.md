@@ -895,16 +895,20 @@ On paper, an order over the limit can still be saved, marked "Over your limit".
   - Why first: Upstox's prices are [for private use only](https://upstox.com/developer/api-documentation/api-usage-policy), and nothing can be saved in LIVE without sign-in.
   - Done when: a signed-out visitor sees only the sign-in page, and the public key can't read a price or news row.
 - [ ] **19.2 Contracts and prices (worker and bridge).**
-  - Built 2026-12-25. `0013` applied the same day with no new security advisors; waiting for the owner's yes to merge.
+  - Built 2026-12-25. `0013` applied and merged the same day (PR #48) with no new security advisors.
   - Checked live on 2026-12-25: the job ran on GitHub in 45 seconds and stored 11,829 contracts; one bridge refresh stored 5,625 prices and 153 futures margins in 22 seconds. Of those prices, 647 have no last trade because the contract hasn't traded.
   - Contracts load once a day on GitHub Actions from Upstox's public file (`fno_contracts` job). The price bridge refreshes every future and the 21 strikes nearest the money every 5 minutes in market hours, and futures margins once a day. It uses about 1,330 of the 2,000 requests Upstox allows per half hour.
-  - Moved to 19.3: contracts the owner holds joining the live prices, because a trade can't name a contract until `0014`.
+  - Moved to 19.3: keeping prices for contracts the owner holds, because a trade can't name a contract until `0014`.
   - Checked on 2026-12-25 against NSE's own file for 24 December: 11,756 contracts match on strike, expiry and lot size, none differ, and 73 are not in that file. The two tables settle at about 8 MB in a local copy of the database.
   - Done when: lots and expiries match Upstox's app for Nifty, Bank Nifty and five shares, and the database grows by less than 10 MB.
 - [ ] **19.3 F&O on Trade, Paper trades and the Journal (web).**
-  - Contracts the owner holds join the live prices, inside the 60-symbol cap.
+  - Built 2026-12-25. Waiting for the owner's yes to apply `0014`, then to merge.
+  - Contracts the owner holds stay priced in `fno_quotes` every 5 minutes, even when their strike is no longer near the money. Changed from the plan, which had them join the live prices: signed-out visitors can read `quotes_live` until 19.1 merges, so it would show them what the owner holds.
   - A contract picker, sizing in lots, cost or margin, charges, and the most that can be lost. "No lot fits" comes with the numbers. F&O charge rates are stored apart from the frozen `costs.py`.
-  - Paper trades show days to expiry and settle at the exchange's price: since 7 December 2026, the average of the last 30 minutes of regular trading.
+  - Paper trades show days to expiry. After it, the exit form suggests a settlement price worked out from the underlying's stored close that day. It is an estimate: the exchange settles on an average over the end of the session, and sources disagree on the exact window, so the owner can correct it.
+  - Portfolio leaves contracts out of its totals and says so; they are in the Journal. A future's contract value isn't money held.
+  - Results of contracts are after charges. Share results on Paper Loop still leave them out.
+  - Checked: the ten order totals from Upstox's calculator match to the paisa (futures and options, bought and sold). A paper option runs from entry to exit, and an expired one settles, in the DEMO browser tests. Not checked: saving in LIVE, which needs the sign-in user (19.1).
   - Done when: charges for five sample orders match Upstox's calculator, and a paper option trade runs from entry to exit and from entry to expiry.
 - [ ] **19.4 Order service in Upstox's test mode.**
   - The service, the phone approval, the limits, the history and **Stop new orders**. Needs a `/security-review` pass.
