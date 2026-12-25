@@ -902,7 +902,7 @@ On paper, an order over the limit can still be saved, marked "Over your limit".
   - Checked on 2026-12-25 against NSE's own file for 24 December: 11,756 contracts match on strike, expiry and lot size, none differ, and 73 are not in that file. The two tables settle at about 8 MB in a local copy of the database.
   - Done when: lots and expiries match Upstox's app for Nifty, Bank Nifty and five shares, and the database grows by less than 10 MB.
 - [ ] **19.3 F&O on Trade, Paper trades and the Journal (web).**
-  - Built 2026-12-25. Waiting for the owner's yes to apply `0014`, then to merge.
+  - Built 2026-12-25. `0014` applied the same day with no new security advisors; waiting for the owner's yes to merge (PR #49).
   - Contracts the owner holds stay priced in `fno_quotes` every 5 minutes, even when their strike is no longer near the money. Changed from the plan, which had them join the live prices: signed-out visitors can read `quotes_live` until 19.1 merges, so it would show them what the owner holds.
   - A contract picker, sizing in lots, cost or margin, charges, and the most that can be lost. "No lot fits" comes with the numbers. F&O charge rates are stored apart from the frozen `costs.py`.
   - Paper trades show days to expiry. After it, the exit form suggests a settlement price worked out from the underlying's stored close that day. It is an estimate: the exchange settles on an average over the end of the session, and sources disagree on the exact window, so the owner can correct it.

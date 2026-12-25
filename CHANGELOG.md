@@ -13,7 +13,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - **Log this trade** carries the contract into the Journal. Results of contracts are after an estimate of Upstox's charges and taxes.
   - Portfolio totals leave contracts out, and say so.
   - While the price bridge runs, contracts in an open trade stay priced even after the market moves away from their strike.
-  - Migration `0014_fno_trades`: `paper_trades` and `swing_positions` gain the contract and lot size, and paper trades a direction. The database refuses an option sold on its own, a future or share without a stop, and part lots.
+  - Migration `0014_fno_trades`: `paper_trades` and `swing_positions` gain the contract and lot size, and paper trades a direction. The database refuses an option sold on its own, a future or share without a stop, and part lots. Applied to the live database on 2026-12-25.
 - **Futures and options contracts and prices** (plan step 19.2, PR #48). Data only: no page shows them yet, and nothing can place an order.
   - A daily `fno_contracts` job stores the futures and options of the app's NSE shares, Nifty and Bank Nifty, up to 65 days ahead, with lot size, tick size and expiry.
   - While the price bridge runs, it refreshes the price, bid, ask, open interest and delta of every future and the strikes near the money every 5 minutes in market hours, and the margin for one lot of each future once a day. `--fno-every` changes or stops this.
