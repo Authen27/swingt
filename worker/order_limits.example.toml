@@ -1,0 +1,16 @@
+# Limits for the order service (plan Phase 19, "Starting limits"). Copy to order_limits.toml (git-ignored) on the machine
+# that runs `python -m swingt.orders`. The site shows these and can't change them: raising one is a deliberate edit here,
+# then a restart. Every line is required.
+capital = 1000000           # rupees the percentages below are taken from
+max_loss = 10000            # most one order can lose, charges included
+max_position_pct = 20       # money tied up in one position, % of capital
+max_lots = 1                # lots per order (futures and options)
+orders_per_day = 2          # new orders a day
+day_loss = 20000            # loss in a day that stops new orders, closed and open positions together
+open_risk_pct = 6           # most all open positions can lose together, % of capital
+price_band_pct = 2          # limit price: how far from the live price
+option_price_band_pct = 5   # the same, for options
+max_spread_pct = 3          # widest gap between bid and ask
+first_time = "09:20"        # IST, trading days
+last_time = "15:15"
+stock_expiry_sessions = 5   # no new stock contract in its last N trading days
