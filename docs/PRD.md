@@ -31,9 +31,9 @@ The SwingT prototype works on a laptop: a Python package that pulls prices for I
 
 ### Non-goals (v1)
 - Other users, sharing, or any commercial use (also a Vercel Hobby condition).
-- **Automated order placement.** Kite API orders need a static whitelisted IP and a daily 2FA login; neither Vercel nor GitHub runners provide that. Orders stay manual in the broker app, and the app records them.
+- **Automated order placement.** No rule, job or assistant ever places an order. From plan Phase 19 the owner can send an order they approve themselves (R41, D6). Until then orders stay manual in the broker app, and the app records them.
 - Intraday data, tick polling, real-time quotes.
-- Derivatives in any form (blocked by the Desk's standing orders).
+- Derivatives in the Desk's rules, backtests and assistant, which stay shares-only. From plan Phase 19 the owner can paper trade, log and send NSE futures and options (R40, R41).
 - Price prediction. "Setups forming" stays a rules-and-base-rates view, never a forecast.
 - Running Streamlit in the cloud. It stays as an optional local tool only.
 
@@ -172,6 +172,10 @@ Priority: **P0** = v1 must-have, **P1** = v1 if time allows, **P2** = later.
 ### 5.10 Local tools kept (P1)
 - R39. The `swingt` CLI (backtest, paper scan) keeps working locally, pointed at either SQLite or the cloud database via an env var.
 
+### 5.11 F&O and real orders (plan Phase 19)
+- R40. **NSE futures and options:** pick a contract, size it in lots, and see its cost or margin, charges and the most that can be lost. Paper trade it or log it like a share.
+- R41. **Real orders:** an order goes to Upstox only after the owner approves that exact order on their phone, and only inside limits kept on the order server. Entry, stop and target go in together, and every step is recorded.
+
 ## 6. User experience
 
 - Mobile-first layout. Bottom nav on phone: Brief · Movers · Setups · Portfolio · More. Sidebar on desktop.
@@ -218,7 +222,7 @@ Priority: **P0** = v1 must-have, **P1** = v1 if time allows, **P2** = later.
 | D3 | **Precompute everything** into tables; pages are read-only queries | Pages stay fast, need no market API calls, and fit Hobby function limits | Computing analytics in Vercel functions |
 | D4 | Worker writes through **Postgres (pooler connection)** for bulk data, plus one REST call per run as a heartbeat | `COPY`/batched upserts are far faster than REST for ~100k rows; the REST heartbeat guards against the 7-day inactivity pause | REST-only (slow bulk loads) |
 | D5 | **Settings in the database** (`settings` jsonb rows), seeded from `config.yaml` | Editable from a phone; one source of truth for worker and web | YAML in the repo (needs a commit to change) |
-| D6 | **Orders stay manual** | SEBI static-IP rule plus the daily Kite 2FA login; no free static-IP host | Paid VM with a static IP (later, if ever) |
+| D6 | **Orders go out only with the owner's approval, from a small rented server** (2026-12-24; manual until plan step 19.5) | API orders must come from a registered fixed address, which Vercel and GitHub can't give. Approving each order on the phone keeps the owner in control. | Zerodha's order page (stop, target and fills entered by hand); sending from the owner's PC (order keys on a daily-use machine) |
 | D7 | Charts with **Recharts**, UI with **Tailwind + shadcn/ui** | Small, well known, works in Server/Client Component splits | Heavy charting libraries |
 
 ### 7.3 Schedules (cron in UTC; IST = UTC + 5:30)
@@ -275,6 +279,7 @@ A nightly `prune` step enforces this.
 | GitHub Actions (private repo) | 2,000 min/month | ~400 min (≈ 4 runs/day × ~3 min) | 5× |
 | Vercel functions | 300s max per call; Hobby usage caps | Page reads < 1s; Server Actions < 2s | Large |
 | Vercel commercial use | Personal only | Personal only | ✔ |
+| Order server (from plan step 19.5) | None: about $5 a month, paid by the owner | One small server | n/a |
 
 ## 10. Risks and mitigations
 
@@ -302,7 +307,6 @@ A nightly `prune` step enforces this.
 
 ## 12. Later (P2)
 
-- Kite execution through a local runner with a static IP.
 - Backtest runs triggered from the UI, with results stored in the database.
 - Corporate-action adjustment and an NSE holiday calendar.
 - Earnings / results calendar on the Setups page.

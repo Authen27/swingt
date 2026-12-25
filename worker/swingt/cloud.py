@@ -76,6 +76,13 @@ class CloudDB:
                             headers={"Prefer": "return=minimal"})
         r.raise_for_status()
 
+    def delete(self, table: str, params: dict) -> None:
+        """Delete the rows that match PostgREST filters, e.g. {"d": "lt.2026-01-01"}. A filter is required."""
+        if not params:
+            raise ValueError("delete needs a filter")
+        r = self.http.delete(f"{self.base}/{table}", params=params, headers={"Prefer": "return=minimal"})
+        r.raise_for_status()
+
     def rpc(self, fn: str, args: dict | None = None):
         r = self.http.post(f"{self.base}/rpc/{fn}", content=json.dumps(args or {}))
         r.raise_for_status()

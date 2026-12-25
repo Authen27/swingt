@@ -330,6 +330,8 @@ def run(argv=None) -> int:
     ap.add_argument("--any-hours", action="store_true", help="poll Upstox outside NSE hours (to check the token)")
     ap.add_argument("--news-every", type=float, default=0,
                     help="also fetch and link news every N minutes in market hours (plan 18.1; 0 = off)")
+    ap.add_argument("--fno-every", type=float, default=5,
+                    help="with the Upstox feed, refresh futures and options prices every N minutes (plan 19.2; 0 = off)")
     ap.add_argument("--env-file", default=os.path.join(os.path.dirname(__file__), "..", ".env"),
                     help="KEY=VALUE file loaded first; shell values win (default: worker/.env)")
     a = ap.parse_args(argv)
@@ -366,6 +368,9 @@ def run(argv=None) -> int:
         th.start()
     if a.news_every > 0 and not a.dry_run:
         threading.Thread(target=_news_loop, args=(a.news_every, stop, log, a.any_hours), daemon=True, name="news").start()
+    if a.fno_every > 0 and "upstox" in feeds and not a.dry_run:
+        from . import fno
+        threading.Thread(target=fno.loop, args=(a.fno_every, stop, log, a.any_hours), daemon=True, name="fno").start()
 
     throttle, written = Throttle(a.min_interval, a.heartbeat), 0
     # The session shows as one job_runs row on the System page; a crash marks it failed.
