@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# the order service's own limits (copy of order_limits.example.toml)
+worker/order_limits.toml
 
 # python
 __pycache__/
