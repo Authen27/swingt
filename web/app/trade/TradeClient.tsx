@@ -8,8 +8,13 @@ import AskButton from "@/components/AskButton";
 import { PageContext } from "@/components/shell/ShellContext";
 import { useStored } from "@/lib/browser-store";
 import { GUARD, GUARD_DEFAULT, GUARD_KEY } from "@/lib/guard";
+import { normalizeTicker } from "@/lib/journal";
 import type { Mode } from "@/lib/model";
+import type { OrderInput } from "@/lib/orders";
 import FnoTicket from "./FnoTicket";
+import OrderReview from "./OrderReview";
+import OrdersPanel from "./OrdersPanel";
+import { useOrderDesk } from "./useOrderDesk";
 
 export default function TradeClient({ init, underlyings, mode, canSave }: {
   init: { ticker?: string; entry?: string; stop?: string; fno?: boolean }; underlyings: { ticker: string; name: string }[]; mode: Mode; canSave: boolean;
@@ -23,6 +28,9 @@ export default function TradeClient({ init, underlyings, mode, canSave }: {
   const [entry, setEntry] = useState(init.entry ?? "");
   const [stop, setStop] = useState(init.stop ?? "");
   const [rr, setRr] = useState("2.5");
+  const desk = useOrderDesk(mode, canSave);
+  const [review, setReview] = useState(false);
+  const [typedQty, setTypedQty] = useState<{ ticker: string; qty: string } | null>(null); // belongs to one symbol
 
   const r = useMemo(() => {
     const e = Number(entry), s = Number(stop), k = Number(rr) || 2.5;
@@ -38,9 +46,11 @@ export default function TradeClient({ init, underlyings, mode, canSave }: {
   const stopError = e > 0 && s > 0 && (side === "LONG" ? s >= e : s <= e)
     ? `For a ${side === "LONG" ? "long" : "short"} trade, the stop must be ${side === "LONG" ? "below" : "above"} the entry (${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(e)}).`
     : null;
-  const details = r ? `${side === "LONG" ? "Long" : "Short"} ${ticker || "symbol"} · Qty ${r.qty} · Entry ${money(e, g.currency)} · Stop ${money(s, g.currency)} · Target ${money(r.target, g.currency)} — swingT doesn't place orders; place it yourself with your broker.` : "";
+  const details = r ? `${side === "LONG" ? "Long" : "Short"} ${ticker || "symbol"} · Qty ${r.qty} · Entry ${money(e, g.currency)} · Stop ${money(s, g.currency)} · Target ${money(r.target, g.currency)} — not sent anywhere; place it yourself with your broker.` : "";
   const copy = async () => { try { await navigator.clipboard.writeText(details); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} };
   const logHref = r ? `/journal?${new URLSearchParams({ log: "1", ticker, entry, stop, qty: String(r.qty) })}` : "/journal";
+  const orderQty = typedQty?.ticker === ticker ? typedQty.qty : r ? String(r.qty) : "";
+  const order: OrderInput | null = r && side === "LONG" && ticker ? { ticker: normalizeTicker(ticker, "IN"), contract: null, side: "LONG", qty: Number(orderQty), lotSize: null, price: e, stop: s, target: Math.round(r.target * 100) / 100 } : null;
 
   const field = (label: string, v: string, set: (s: string) => void, ph = "") => (
     <label className="block text-xs"><span className="text-[var(--muted)]">{label}</span>
@@ -58,7 +68,7 @@ export default function TradeClient({ init, underlyings, mode, canSave }: {
                 className={`px-3 py-1.5 ${fno === v ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted)] hover:bg-[var(--chip)]"}`}>{name}</button>
             ))}
           </div>}>
-          {fno ? <FnoTicket underlyings={underlyings} guard={g} mode={mode} canSave={canSave} /> : (<>
+          {fno ? <FnoTicket underlyings={underlyings} guard={g} mode={mode} canSave={canSave} desk={desk} /> : (<>
           {/* A neutral direction switch, written like the header's DEMO/LIVE toggle: this is a calculator, not an order ticket. */}
           <div className="mb-3 inline-flex overflow-hidden rounded-md border border-[var(--line)] text-xs font-semibold" role="group" aria-label="Trade direction">
             {(["LONG", "SHORT"] as const).map((v) => (
@@ -93,14 +103,21 @@ export default function TradeClient({ init, underlyings, mode, canSave }: {
               </dl>
               {r.byCap < r.byRisk && <p className="mt-2 text-xs text-[var(--warn)]">Capped by the {g.maxPosPct}% single-position limit.</p>}
               <div className="mt-3 flex flex-wrap gap-2">
+                {order && <button className="btn" aria-expanded={review} onClick={() => { setTypedQty(null); setReview(!review); }}>Review order</button>}
                 <Link href={logHref} className="btn">Log this trade</Link>
                 <button className="btn" onClick={copy}>{copied ? "Copied" : "Copy order details"}</button>
                 {ticker && <AskButton prompt={`Analyze ${ticker}`} agent="risk" label="Sanity-check with Risk Manager" />}
               </div>
+              {review && order && (
+                <OrderReview order={order} desk={desk} onClose={() => setReview(false)}>
+                  <label className="mt-2 block w-36 text-xs"><span className="text-[var(--muted)]">Shares to buy (NSE)</span>
+                    <input inputMode="numeric" value={orderQty} onChange={(x) => setTypedQty({ ticker, qty: x.target.value.replace(/\D/g, "") })} className="input num mt-1 w-full" /></label>
+                </OrderReview>
+              )}
             </div>
           ) : !stopError && <p className="mt-4 text-body-sm text-[var(--muted)]">Enter an entry and a stop-loss {side === "LONG" ? "below" : "above"} it to see the most you can hold within your limits.</p>}
           </>)}
-          <p className="mt-4 rounded-md border border-[var(--line)] p-2.5 text-caption text-[var(--muted)]">swingT does not place orders. Place them yourself with your broker (Upstox for NSE/BSE; your US broker for US stocks), then log the trade in the Journal.</p>
+          <p className="mt-4 rounded-md border border-[var(--line)] p-2.5 text-caption text-[var(--muted)]">Orders run in Upstox&apos;s test mode: no real order reaches the exchange, and each test order needs your approval on your phone. Place real trades yourself with your broker (Upstox for NSE/BSE; your US broker for US stocks), then log them in the Journal.</p>
         </Panel>
 
         <Panel title="Capital & guardrails" className="lg:col-span-2" right={<button className="btn" onClick={() => setEdit(!edit)}>{edit ? "Done" : "Edit"}</button>}>
@@ -113,6 +130,8 @@ export default function TradeClient({ init, underlyings, mode, canSave }: {
           ))}
           <p className="mt-3 text-caption text-[var(--muted)]">Saved in this browser. Planning capital is the amount you size trades against; it is separate from your current portfolio value. Defaults follow the Desk rules: 1% risk per trade, 20% max position, 6% max heat.</p>
         </Panel>
+
+        <OrdersPanel desk={desk} />
       </div>
     </>
   );

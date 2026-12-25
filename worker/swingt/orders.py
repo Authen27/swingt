@@ -3,7 +3,7 @@
   python -m swingt.orders [--check]
 
 Upstox's TEST MODE ONLY. Test orders go to the same address as real ones and only the token tells them apart, so the
-service refuses to start unless Upstox says the token can't read an account. There is no live mode to switch on.
+service refuses to start if the token can read an account or a price. There is no live mode to switch on.
 
 One loop, one thread, outgoing connections only:
   request on the site -> checks -> message on the phone -> Approve -> checks again -> claim in the database -> one HTTP call
@@ -61,19 +61,21 @@ class Quote:
 
 # ---------------------------------------------------------------- Upstox: orders, test mode only
 def require_test_token(token: str, env: dict, transport: httpx.BaseTransport | None = None) -> None:
-    """Refuse a token that is, or might be, a live one. A test token can't read the account; a live one can.
-    Anything but a plain "invalid token" refuses: at night Upstox turns live tokens away too, with another code."""
+    """Refuse a token that is, or might be, a live one. A test token works for test orders only, so it can read neither the
+    account nor a price. Both are asked: the read-only live token can't open the account either. Anything but a plain
+    "invalid token" refuses: at night Upstox turns live tokens away too, with another code."""
     if any(v == token for k, v in env.items() if k != "UPSTOX_SANDBOX_TOKEN"):
         raise SetupError("UPSTOX_SANDBOX_TOKEN is also used for something else. Use the token of the Upstox sandbox app.")
     try:
-        with httpx.Client(timeout=10, transport=transport) as http:
-            r = http.get(f"{API}/v2/user/profile", headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+        with httpx.Client(timeout=10, transport=transport, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"}) as http:
+            replies = [http.get(API + "/v2/user/profile"), http.get(live.UPSTOX_LTP, params={"instrument_key": "NSE_INDEX|Nifty 50"})]
     except httpx.HTTPError as e:
         raise SetupError(f"Couldn't check the test token ({type(e).__name__}).") from None
-    if r.status_code == 200:
-        raise SetupError("UPSTOX_SANDBOX_TOKEN can read an Upstox account, so it is a live token. Nothing was started.")
-    if not (r.status_code == 401 or (400 <= r.status_code < 500 and "UDAPI100050" in r.text)):
-        raise SetupError(f"Couldn't tell whether the token is a test token (HTTP {r.status_code}).")
+    if any(r.status_code == 200 for r in replies):
+        raise SetupError("UPSTOX_SANDBOX_TOKEN can read account or price data, so it is a live token. Nothing was started.")
+    for r in replies:
+        if not (r.status_code == 401 or (400 <= r.status_code < 500 and "UDAPI100050" in r.text)):
+            raise SetupError(f"Couldn't tell whether the token is a test token (HTTP {r.status_code}).")
 
 
 class SandboxBroker:

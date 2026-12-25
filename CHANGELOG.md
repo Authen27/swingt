@@ -7,6 +7,12 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **Orders in Upstox's test mode, approved on your phone** (plan step 19.4, PR #51). No real order can be sent: the order service refuses to start with a live token.
+  - Trade has **Review order** for NSE shares, futures and options: what it can lose, cost or margin, charges, and which limits it passes. **Send for approval** asks on your phone, and the request lapses after 2 minutes.
+  - **Orders** on Trade shows how each request ended. **Stop new orders** withdraws requests and cancels open test orders; only the phone can allow orders again. Cancelling one order needs the phone too.
+  - The order service (`python -m swingt.orders`) checks every limit in the plan with live prices, before asking and again after the approval, and never sends a request twice.
+  - DEMO simulates the service and the phone in the browser. System shows whether the service is running.
+  - Migration `0015_order_requests`: `order_requests`, `order_events` and `order_service`, with a separate database role for the service. Not applied to the live database yet; until it is, Trade says the service isn't set up.
 - **Futures and options on Trade, Paper Loop and the Journal** (plan step 19.3, PR #49). Records only: nothing can place an order.
   - Trade has a **Futures & options** switch: pick a share or index, expiry and strike, and see how many lots fit your limits, the most you can lose, the cost or margin, charges and break-even. Futures can be long or short and need a stop; options can only be bought.
   - **Paper trade it** saves the contract to Paper Loop. It shows days to expiry, "Over your limit" when it is, and after expiry an estimated settlement price you can correct.
@@ -21,8 +27,10 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ### Rolled out
 - `@fno`: live. In LIVE it needs sign-in, because Upstox's prices are for the owner's own use.
+- `@orders`: DEMO only until migration `0015` is applied and the owner starts the order service.
 
 ### Changed
+- GitHub's checks now run the database access tests (`npm run test:db`) and the order service's SQL on a real Postgres (PR #51).
 - **Real orders and F&O are now in scope** (plan Phase 19, PR #48): guardrail 7 now allows an order that the owner approves themselves. Nothing that can send one is built yet.
 
 ## [0.10.0] - 2026-12-24

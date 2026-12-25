@@ -411,6 +411,20 @@ def test_a_token_that_might_be_live_is_refused(status, body, ok):
         assert "sandbox-token" not in str(e.value)
 
 
+@pytest.mark.parametrize("readable", ["/v2/user/profile", "/v3/market-quote/ltp"])
+def test_a_token_that_can_read_anything_is_refused(readable):
+    """Upstox's read-only token can't open the profile, so the profile alone doesn't tell (found on 2026-12-25)."""
+    seen = []
+
+    def handler(r):
+        seen.append(r.url.path)
+        return httpx.Response(200 if r.url.path == readable else 401)
+    with pytest.raises(orders.SetupError, match="live token"):
+        orders.require_test_token("t", {}, httpx.MockTransport(handler))
+    orders.require_test_token("t", {}, httpx.MockTransport(lambda r: seen.append(r.url.path) or httpx.Response(401)))
+    assert seen[-2:] == ["/v2/user/profile", "/v3/market-quote/ltp"]
+
+
 def test_a_token_used_elsewhere_or_unreachable_is_refused():
     def down(r):
         raise httpx.ConnectError("x")

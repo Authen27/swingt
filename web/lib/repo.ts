@@ -8,6 +8,7 @@ import { label, score } from "./scoring";
 import { openToPosition, rowToOpen, rowToTrade, type OpenTrade, type PositionRow } from "./journal";
 import { istToday } from "./dates";
 import { expired, parseContract, settlementPrice, type Contract } from "./fno";
+import { ORDER_COLUMNS, rowToOrder, serviceState, type OrderDesk, type OrderRow } from "./orders";
 import { rowToPaper, type PaperRow, type PaperTrade } from "./paper";
 import { cleanDrawings, drawingsSymbol, type Drawing } from "./drawings";
 import { retOver, setupToSignal, type SetupRow } from "./setups";
@@ -169,6 +170,17 @@ export async function contractPrices(symbols: string[]): Promise<Record<string, 
     if (typeof spot === "number") out[c.symbol] = { price: null, at: null, settle: settlementPrice(c, spot) };
   }
   return out;
+}
+/** The order service's state and the latest requests. LIVE and signed in only: DEMO's live in the browser (lib/mock/orders.ts).
+ *  `service` is null when nobody is signed in or migration 0015 isn't in place. */
+export async function orderDesk(): Promise<OrderDesk> {
+  if ((await getMode()) === "demo") return { service: null, orders: [] };
+  const sb = await createClient();
+  const [s, o] = await Promise.all([
+    sb.from("order_service").select("last_seen,stopped,limits").maybeSingle(),
+    sb.from("order_requests").select(ORDER_COLUMNS).order("id", { ascending: false }).limit(12),
+  ]);
+  return { service: s.data ? serviceState(s.data, new Date()) : null, orders: ((o.data ?? []) as OrderRow[]).map(rowToOrder) };
 }
 /** The owner's paper trades, open and exited: DEMO samples, or their account in LIVE (empty unless signed in). */
 export async function paperTrades(): Promise<PaperTrade[]> {

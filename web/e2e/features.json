@@ -30,6 +30,8 @@
       "paths": ["app/trade/", "lib/guard.ts"] },
     { "tag": "@fno", "name": "Futures and options: size an NSE contract in lots, paper trade it, log it, settle it at expiry; never sends orders", "since": "Unreleased", "status": "live",
       "paths": ["app/trade/", "app/paper-trades/", "app/journal/", "components/fno/", "lib/fno.ts", "lib/paper.ts", "lib/journal.ts"] },
+    { "tag": "@orders", "name": "Orders in Upstox's test mode: review against the limits, approve on the phone, cancel, stop new orders; DEMO simulates the service", "since": "Unreleased", "status": "demo-only",
+      "paths": ["app/trade/", "app/system/", "lib/orders.ts", "lib/mock/orders.ts"] },
     { "tag": "@journal", "name": "Journal: calendar, stats, open and closed trades, notes", "since": "0.3.0", "status": "live",
       "paths": ["app/journal/", "lib/journal.ts"] },
     { "tag": "@system", "name": "System: data mode, job runs, agent provider, app version", "since": "0.2.0", "status": "live",

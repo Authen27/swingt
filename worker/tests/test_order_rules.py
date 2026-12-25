@@ -41,6 +41,11 @@ def test_contract_charges_match_upstox(kind, action, price, qty, total):
     assert rules.charges(kind, action, price, qty, CFG) == pytest.approx(total, abs=0.005)
 
 
+@pytest.mark.parametrize("action, price, qty, total", [("BUY", 290, 100, 87.0006), ("SELL", 280, 100, 96.5443), ("BUY", 1234.5, 8, 45.1912), ("SELL", 50, 1, 39.6318)])
+def test_share_charges_match_the_site(action, price, qty, total):  # the same four numbers are pinned in web/lib/orders.test.ts
+    assert rules.charges("EQ", action, price, qty, CFG) == pytest.approx(total, abs=0.0005)
+
+
 def test_most_that_can_be_lost():
     assert rules.most_lost(call, CFG) == pytest.approx(7500 + rules.charges("CE", "BUY", 15, 500, CFG))
     assert rules.most_lost(dataclasses.replace(call, stop=10.0), CFG) == rules.most_lost(call, CFG)  # a stop doesn't make an option safer
