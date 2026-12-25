@@ -2,7 +2,7 @@
 -- Every table must have RLS enabled; anon may read market data only while sign-in is disabled;
 -- nobody but the service role may write quotes_live.
 begin;
-select plan(41);
+select plan(50);
 
 -- RLS is on for every table in public.
 select is(
@@ -107,6 +107,29 @@ select has_trigger('public', 'news_view_scores', 'news_view_scores_no_update', '
 set local role authenticated;
 select throws_ok($$ insert into public.news_track_record (grp, value, views, hits, misses, unclear) values ('all', 'all', 1, 1, 0, 0) $$, '42501', null, 'signed-in users cannot write the track record');
 reset role;
+
+-- fno_contracts and fno_quotes (0013): worker-written; the owner reads; signed-out visitors never do.
+select ok((select relrowsecurity from pg_class where oid = 'public.fno_contracts'::regclass), 'fno_contracts has RLS');
+select ok((select relrowsecurity from pg_class where oid = 'public.fno_quotes'::regclass), 'fno_quotes has RLS');
+insert into public.fno_contracts (symbol, instrument_key, underlying, underlying_key, kind, strike, expiry, lot_size, tick_size)
+  values ('RLSTEST 100 CE', 'T|1', 'RLSTEST.NS', 'T|0', 'CE', 100, current_date, 50, 0.05),
+         ('RLSTEST OLD FUT', 'T|2', 'RLSTEST.NS', 'T|0', 'FUT', null, current_date - 8, 50, 0.05);
+insert into public.fno_quotes (symbol, ltp, ts) values ('RLSTEST 100 CE', 5, now()), ('RLSTEST OLD FUT', 5, now());
+set local role anon;
+select throws_ok($$ select 1 from public.fno_contracts $$, '42501', null, 'anon cannot read contracts');
+select throws_ok($$ select 1 from public.fno_quotes $$, '42501', null, 'anon cannot read contract prices');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"intruder@example.com"}', true);
+select is((select count(*)::int from public.fno_quotes), 0, 'a non-owner sees no contract prices');
+select set_config('request.jwt.claims', '{"email":"rls-owner@example.com"}', true);
+select is((select count(*)::int from public.fno_contracts where symbol = 'RLSTEST 100 CE'), 1, 'the owner sees contracts');
+select throws_ok($$ update public.fno_quotes set ltp = 1 $$, '42501', null, 'signed-in users cannot write contract prices');
+reset role;
+select throws_ok($$ insert into public.fno_contracts (symbol, instrument_key, underlying, underlying_key, kind, expiry, lot_size, tick_size)
+                   values ('X', 'T|3', 'X.NS', 'T|0', 'CE', current_date, 50, 0.05) $$, '23514', null, 'an option needs a strike');
+select public.prune();
+select is((select count(*)::int from public.fno_quotes where symbol like 'RLSTEST%'), 1, 'clean-up drops an expired contract with its price');
 
 select * from finish();
 rollback;

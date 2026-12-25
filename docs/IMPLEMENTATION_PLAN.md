@@ -795,6 +795,138 @@ Design rules:
 - [ ] **18.6 First thing on launch.**
   - Movers & news becomes Overview's first panel, with an "Updated 4 min ago" freshness line.
   - An optional Telegram digest at 08:30 IST, shared with 16.3.
+
+## Phase 19 — F&O and real orders through Upstox (owner request 2026-12-24)
+
+**Status: approved by the owner on 2026-12-24.** 19.1 is built (PR #46) and on hold since 2026-12-25: the owner chose to skip creating the sign-in user for now, and merging it without one would lock everyone out. 19.2 onwards go ahead without it. Nothing that can send an order exists yet.
+
+Goal: trade NSE futures and options from swingT the way shares work today. Pick a contract, size it and check it against the limits, then paper trade it, log it, or send the real order to Upstox.
+
+Owner decision (2026-12-24): F&O with real orders, not only paper trades and records.
+
+**New wording for guardrail 7** (in `CLAUDE.md` since 2026-12-24):
+
+> 7. **No order without the owner's own approval.**
+>    - A real order leaves only through the order service on the owner's server, and only after the owner approves that exact order on their phone. The Desk rules, the paper loop, the assistant, scheduled jobs and Claude Code never create, approve or send one.
+>    - Allowed: NSE shares, futures (bought or sold short, always with a stop), and options bought outright or as a two-leg spread. Never: an option sold on its own, commodities, currency, or shares bought on a broker loan.
+>    - Every order is a limit order inside limits kept on the server. An order over a limit is refused, never resized.
+>    - The assistant gives decision support, not licensed advice, and never predicts prices.
+
+The same change also touches:
+- guardrail 4: order keys and the day's order token live only on the order server, never in Supabase, Vercel, GitHub or the browser;
+- guardrail 5: a second paid exception beside the Claude API, the order server;
+- the PRD's non-goals and decision D6;
+- the `@guardrail` test that expects "swingT does not place orders" on Trade. It changes in 19.4, when Trade gets its order flow.
+
+Unchanged: guardrail 6 (the Desk rules stay shares-only) and guardrail 8 (no account number, PIN, password or authenticator secret is stored).
+
+### What the checks found (2026-12-24)
+- **Data:** the existing read-only Upstox token returns contracts, option chains, charges and margins for Nifty and all 49 listed shares. It can't place orders. History for expired contracts needs Upstox's paid plan, so F&O backtests are out.
+- **Size:** at the default limit of ₹10,000 a trade, no future on the list fits one lot with the usual 2 × ATR stop (cheapest ₹13,185, median ₹31,752). No at-the-money January call fits either (median about ₹21,000 a lot). A call spread about one day's range wide fits for 28 of the 49 that could be priced.
+- **Exchange rules:** every order sent through an API counts as an algo order, even one the owner clicks ([NSE FAQ](https://nsearchives.nseindia.com/web/sites/default/files/inline-files/FAQ_Retail_Algo_03112025_NSE.pdf)). It must come from a registered fixed IP address and can't be a market order. Under 10 orders a second, no strategy registration is needed ([Upstox](https://upstox.com/developer/api-documentation/announcements/algo-trading-circular)).
+- **Undertaking:** since 20 November 2026 only people running a program they wrote themselves may do this. They accept that they can't use the exchange's investor-grievance process for losses the program causes ([MediaNama](https://www.medianama.com/2026/11/223-nse-bse-algorithmic-trading-tech-savvy-traders-static-ip-address/)). Upstox asks its customers to accept it ([forum](https://community.upstox.com/t/19185)).
+- **Own server:** Upstox's forum answer is that a self-written program on a rented server is fine for one's own account ([forum](https://community.upstox.com/t/19363)).
+- **Test mode:** Upstox's test mode covers placing, changing and cancelling plain orders. It doesn't list trigger orders, which carry the stop and target.
+- **Expiry:** stock contracts settle in shares. Upstox closes the position at 12:00 on expiry day unless the owner agreed to delivery and holds the full contract value ([Upstox](https://upstox.com/announcements/physical-settlement/important-update-on-physical-settlement-of-contracts-with-an-oct-2026-expiry/)).
+
+### Ways to send the order
+
+| Way | For | Against |
+|---|---|---|
+| **Upstox's API from a small rented server (recommended)** | The broker already in use. Entry, stop and target go in together, and fills come back by themselves. | About $5 a month, the undertaking, and a service to look after |
+| Zerodha's order page: swingT fills it in, the owner confirms there | No server and no order keys. swingT can't send anything by itself. | Needs a Zerodha account with F&O. Stop, target and fills are entered by hand. |
+| Upstox's own order page (Uplink Business) | The same, with the current broker | Not open to personal accounts |
+| This PC with a fixed address from the internet provider | No server bill | The PC must stay on, and order keys would sit on a daily-use machine |
+
+### How an order travels
+1. On Trade, **Review order** shows the contract, lots, limit price, stop, target, cost or margin, charges, the most that can be lost, and which limits pass.
+2. **Send for approval** saves a request. It lapses after 2 minutes.
+3. The order service checks the request against its own limits and Upstox's live price. It then shows the order on the owner's phone in Telegram, written from what it will actually send, with Approve and Reject.
+4. On Approve it checks the price once more and sends one trigger order (Upstox calls it GTT): entry at the limit price, stop and target. Upstox holds the stop and target, so they work even if the server is off.
+5. Trade shows the state: waiting, sent, open, filled, refused (with the reason) or lapsed. A fill writes the Journal entry with the real price and charges.
+6. Changing a stop, cancelling and exiting use the same approval. Limits never block an exit.
+7. **Stop new orders** cancels entries that haven't filled and refuses new ones until the owner switches it back on from the phone. Open positions keep their stop and target.
+
+**Each trading day** the owner presses **Connect Upstox** and signs in on Upstox's own page. Upstox hands swingT a one-time code, and only the server can swap it for that day's token, because only the server has the app secret. The token ends at 03:30 IST. No sign-in, no orders.
+
+**The service** is `python -m swingt.orders`, running on the server beside the price bridge. It only makes outgoing connections, so no web port is open. Its database login can read contracts and prices, and write only the order tables and the Journal.
+
+### Starting limits
+Kept in a file on the server. The site shows them but can't change them, so raising one is a deliberate edit there.
+
+| Limit | Starting value |
+|---|---|
+| Most that can be lost on one order | ₹10,000, charges included. A bought option or spread counts at its full cost; a share or future counts the distance to its stop. |
+| Size | One lot, and one position per contract |
+| Money tied up in one position | 20% of capital: shares by value, options by cost, futures by margin |
+| New orders a day | 2 |
+| Loss in a day that stops new orders | ₹20,000, closed and open positions together |
+| Open risk across all positions | 6% of capital |
+| Price | Within 2% of the live price (5% for options). Refused if the gap between bid and ask is over 3%. |
+| Hours | 09:20 to 15:15 IST on trading days |
+| Expiry | No new contract on its expiry day. Stock contracts: none in the last 5 trading days, with a daily reminder to exit. |
+
+On paper, an order over the limit can still be saved, marked "Over your limit".
+
+### When something goes wrong
+- **No clear reply from Upstox:** the service looks the order up and tells the owner. It never sends the same request twice.
+- **Records differ:** every minute in market hours it compares positions and waiting stops at Upstox with swingT's records. A difference, or a position without a stop, sends an alert and blocks new orders. This uses the read-only token, which can read positions [from a registered address](https://upstox.com/developer/api-documentation/announcements/analytics-token-static-ip), so it also works on days the owner hasn't signed in.
+- **Fills** come from Upstox's trade list, not from the trigger order's status. Users have [reported it wrong](https://community.upstox.com/t/17893), once with the stop cancelled after a target that was never reached. The check above catches a missing stop within a minute.
+- **Service offline:** System and Trade say so, and Trade can't send.
+- **Turning it off:** stop the service on the server. Paper trades and records carry on without it.
+- **A stop is not a guarantee.** It becomes a limit order, and a fast fall can skip past it.
+
+### Data (each migration waits for the owner's yes)
+- `0012`: drops the temporary public read policies from 0003, 0004 and 0007 to 0010, and makes the one sign-in user the owner.
+- `0013`: `fno_contracts` (underlying, type, strike, expiry, lot size, margin per lot) and `fno_quotes` (latest price, bid, ask, open interest, delta). No price history. About 12,000 contracts for the 51 underlyings, up to 65 days ahead. Signed-out visitors can't read either table, whether or not `0012` is in place.
+- `0014`: `paper_trades` and `swing_positions` gain the contract, lots and lot size.
+- `0015`: `order_requests`, `order_events` and `order_service`. The owner can add a request and read all three. Only the service changes a status, and events can't be edited or deleted. `order_service` is one row: last seen, signed in today or not, current limits, and the one-time sign-in code until it's used.
+- RLS tests ship with each one. No account number is stored.
+
+### Steps (one PR each)
+- [ ] **19.1 Close the live site.**
+  - Found on 24 December 2026: Supabase had no sign-in user, `app_owner` was empty (so the database recognised no owner), sign-ups were on, and every new table started out readable by anyone. The live price feed joined as a signed-out visitor even when the owner was signed in, so closing the database would have stopped it without a word.
+  - Build: the live site and previews always ask for sign-in (`AUTH_DISABLED=1` works on localhost only); migration `0012`; the price feed reads the session before it joins; a signed-out test lane, `npm run e2e:signedout`, that also runs against production.
+  - Order, because merging closes the site:
+    1. Owner: add the sign-in user in Supabase and turn sign-ups off.
+    2. Owner: sign in on the live site. System must say "Signed in as the owner."
+    3. Check there is exactly one sign-in user, apply `0012` with the owner's yes, then the owner checks LIVE. Live prices need the bridge running to check.
+    4. Merge with the owner's yes, then run the signed-out lane against production.
+  - Why first: Upstox's prices are [for private use only](https://upstox.com/developer/api-documentation/api-usage-policy), and nothing can be saved in LIVE without sign-in.
+  - Done when: a signed-out visitor sees only the sign-in page, and the public key can't read a price or news row.
+- [ ] **19.2 Contracts and prices (worker and bridge).**
+  - Built 2026-12-25; waiting for the owner's yes to apply `0013`, then to merge.
+  - Contracts load once a day on GitHub Actions from Upstox's public file (`fno_contracts` job). The price bridge refreshes every future and the 21 strikes nearest the money every 5 minutes in market hours, and futures margins once a day. It uses about 1,330 of the 2,000 requests Upstox allows per half hour.
+  - Moved to 19.3: contracts the owner holds joining the live prices, because a trade can't name a contract until `0014`.
+  - Checked on 2026-12-25 against NSE's own file for 24 December: 11,756 contracts match on strike, expiry and lot size, none differ, and 73 are not in that file. The two tables settle at about 8 MB in a local copy of the database.
+  - Done when: lots and expiries match Upstox's app for Nifty, Bank Nifty and five shares, and the database grows by less than 10 MB.
+- [ ] **19.3 F&O on Trade, Paper trades and the Journal (web).**
+  - Contracts the owner holds join the live prices, inside the 60-symbol cap.
+  - A contract picker, sizing in lots, cost or margin, charges, and the most that can be lost. "No lot fits" comes with the numbers. F&O charge rates are stored apart from the frozen `costs.py`.
+  - Paper trades show days to expiry and settle at the exchange's price: since 7 December 2026, the average of the last 30 minutes of regular trading.
+  - Done when: charges for five sample orders match Upstox's calculator, and a paper option trade runs from entry to exit and from entry to expiry.
+- [ ] **19.4 Order service in Upstox's test mode.**
+  - The service, the phone approval, the limits, the history and **Stop new orders**. Needs a `/security-review` pass.
+  - Tests first, against a stand-in for Upstox: every limit, repeated and lapsed requests, unclear replies, approval from another chat, a token for another account.
+  - DEMO gets a simulated service, so the browser tests cover the whole flow and never reach Upstox.
+  - CI runs `rls.test.sql`, which so far has only been run by hand.
+  - Done when: a test order goes from Trade to the phone to Upstox's test mode and back, and stopping the service mid-order never sends it twice.
+- [ ] **19.5 Server, and one share for real.**
+  - The price bridge moves to the server too, so prices no longer depend on a PC. The server allows key-only login and updates itself.
+  - First live order: one NIFTYBEES unit (about ₹290), placed and approved by the owner. This is also the first real test of the stop and target.
+  - Done when: the entry, stop, target and exit all show in Upstox, and swingT's record matches the contract note.
+- [ ] **19.6 F&O live, one lot at a time.**
+  - Opens once 19.5 passes and 10 paper F&O trades have closed or settled with charges that match Upstox's calculator. The owner confirms the limits first.
+- [ ] **19.7 Two-leg spreads,** on paper first and then live. The bought leg goes first and is sold last, so a half-filled spread is never an option sold on its own.
+
+Left out: selling options on their own, more than two legs, automatic entries, F&O backtests, and BSE, commodity or currency contracts.
+
+### Only the owner can do these
+- Rent the server and pay for it: about $5 a month for the smallest [AWS Lightsail](https://aws.amazon.com/lightsail/pricing/) plan with a public IPv4 address. It has a Mumbai region. Needed from 19.5.
+- In Upstox: check that F&O is switched on, create the order app, register the server's address (it can change once a week), and accept the undertaking. For shares, also allow Upstox to sell from the demat account (eDIS or DDPI), or a stop on shares held overnight can't sell.
+- Put the app key, app secret and Telegram bot token on the server.
+- Approve every real order, the first test included. Claude Code never places or approves one.
+
 ## Effort and order of risk
 
 | Phase | Sessions | Biggest risk | Kill-switch |

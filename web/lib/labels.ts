@@ -46,7 +46,7 @@ export const label = (k: string) => LABELS[k] ?? k;
 export const JOB_NAMES: Record<string, string> = {
   seed: "Seed reference data", refresh_prices: "Refresh prices", backfill: "Backfill price history",
   refresh_fundamentals: "Refresh fundamentals", compute: "Compute scores and signals", prune: "Clean up old data",
-  keepalive: "Keep database awake", live_bridge: "Live price bridge", intraday_scan: "Intraday paper scan",
+  keepalive: "Keep database awake", live_bridge: "Live price bridge", fno_contracts: "Refresh F&O contracts", intraday_scan: "Intraday paper scan",
   btst_scan: "BTST paper scan", paper_recheck: "Paper re-check", refresh_mf: "Refresh fund NAVs",
   compute_funds: "Compute fund metrics", brief: "Morning briefing",
 };

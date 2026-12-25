@@ -6,6 +6,7 @@ Jobs
   backfill             like refresh_prices but always fetches --days of history
   refresh_fundamentals company metrics from yfinance into fundamentals (weekly is enough)
   compute              regimes, snapshots, setups, setup_edge -> one compute_runs row
+  fno_contracts        futures and options contracts from Upstox's public file into fno_contracts
   prune                retention via public.prune()
   keepalive            one tiny read so the free project is never paused
 
@@ -507,6 +508,11 @@ def job_news_measure(db, cfg, a, detail):
         db.upsert("news_impacts", rows, "news_id,symbol,horizon")
 
 
+def job_fno_contracts(db, cfg, a, detail):
+    from . import fno
+    fno.load_contracts(db, a, detail)
+
+
 def job_prune(db, cfg, a, detail):
     if not a.dry_run:
         db.rpc("prune")
@@ -522,6 +528,7 @@ JOBS = {
     "backfill": lambda db, cfg, a, d: job_refresh_prices(db, cfg, a, d, force_days=a.days),
     "refresh_fundamentals": job_refresh_fundamentals,
     "compute": job_compute,
+    "fno_contracts": job_fno_contracts,
     "prune": job_prune,
     "news": job_news,
     "news_measure": job_news_measure,
