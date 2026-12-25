@@ -10,7 +10,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 - **Futures and options contracts and prices** (plan step 19.2, PR #48). Data only: no page shows them yet, and nothing can place an order.
   - A daily `fno_contracts` job stores the futures and options of the app's NSE shares, Nifty and Bank Nifty, up to 65 days ahead, with lot size, tick size and expiry.
   - While the price bridge runs, it refreshes the price, bid, ask, open interest and delta of every future and the strikes near the money every 5 minutes in market hours, and the margin for one lot of each future once a day. `--fno-every` changes or stops this.
-  - Migration `0013_fno_contracts` adds `fno_contracts` and `fno_quotes`: owner read, worker writes, nothing for signed-out visitors. Not yet applied to the live database.
+  - Migration `0013_fno_contracts` adds `fno_contracts` and `fno_quotes`: owner read, worker writes, nothing for signed-out visitors. Applied to the live database on 2026-12-25.
 
 ### Changed
 - **Real orders and F&O are now in scope** (plan Phase 19, PR #48): guardrail 7 now allows an order that the owner approves themselves. Nothing that can send one is built yet.

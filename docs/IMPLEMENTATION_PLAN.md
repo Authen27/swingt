@@ -895,7 +895,8 @@ On paper, an order over the limit can still be saved, marked "Over your limit".
   - Why first: Upstox's prices are [for private use only](https://upstox.com/developer/api-documentation/api-usage-policy), and nothing can be saved in LIVE without sign-in.
   - Done when: a signed-out visitor sees only the sign-in page, and the public key can't read a price or news row.
 - [ ] **19.2 Contracts and prices (worker and bridge).**
-  - Built 2026-12-25; waiting for the owner's yes to apply `0013`, then to merge.
+  - Built 2026-12-25. `0013` applied the same day with no new security advisors; waiting for the owner's yes to merge.
+  - Checked live on 2026-12-25: the job ran on GitHub in 45 seconds and stored 11,829 contracts; one bridge refresh stored 5,625 prices and 153 futures margins in 22 seconds. Of those prices, 647 have no last trade because the contract hasn't traded.
   - Contracts load once a day on GitHub Actions from Upstox's public file (`fno_contracts` job). The price bridge refreshes every future and the 21 strikes nearest the money every 5 minutes in market hours, and futures margins once a day. It uses about 1,330 of the 2,000 requests Upstox allows per half hour.
   - Moved to 19.3: contracts the owner holds joining the live prices, because a trade can't name a contract until `0014`.
   - Checked on 2026-12-25 against NSE's own file for 24 December: 11,756 contracts match on strike, expiry and lot size, none differ, and 73 are not in that file. The two tables settle at about 8 MB in a local copy of the database.
