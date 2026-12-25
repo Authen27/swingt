@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { test, expect } from "./fixtures";
+import { test, expect, open } from "./fixtures";
 
 /**
  * Regression (PR #40): the Briefing smoke test failed about once in 900 production loads with React hydration
@@ -74,3 +74,27 @@ for (let run = 1; run <= RUNS; run++) {
     expect(held.page, "Briefing page chunks held").toBeGreaterThan(0);
   });
 }
+
+// Regression (PR #50): tests failed now and then with "resolved to 2 elements" on Trade, Paper Loop and the Journal.
+// A page streams in hidden (<div hidden id="S:0">) and is then swapped into place. On a busy machine React can render
+// the visible page before that swap, so both exist for up to a second. Users never see the hidden copy, but a strict
+// locator finds it. This holds the swap back to force the overlap: opening or reloading a page must wait it out.
+test("a page is only used once its hidden streamed copy is gone", { tag: "@shell" }, async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { heldSwaps: number };
+    w.heldSwaps = 0;
+    const later = window.setTimeout.bind(window), frame = window.requestAnimationFrame.bind(window);
+    const swap = (f: unknown) => typeof f === "function" && f.name === "bound $RV" && ++w.heldSwaps > 0;
+    window.requestAnimationFrame = (f) => (swap(f) ? Number(later(f, 1500)) : frame(f));
+    window.setTimeout = ((f: TimerHandler, ms?: number, ...a: unknown[]) => later(f, swap(f) ? 1500 : ms, ...a)) as typeof window.setTimeout;
+  });
+  const copies = async () => ({
+    symbol: await page.getByLabel("Symbol").count(),
+    held: await page.evaluate(() => (window as unknown as { heldSwaps: number }).heldSwaps),
+  });
+  await open(page, "/trade", "Trade");
+  expect(await copies()).toEqual({ symbol: 1, held: 1 });
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Trade" })).toBeVisible();
+  expect(await copies()).toEqual({ symbol: 1, held: 1 });
+});
