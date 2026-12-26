@@ -2,10 +2,11 @@ import argparse
 import datetime as dt
 
 import pandas as pd
+import pytest
 
 from swingt.jobs import (bar_closed, fundamentals_row, job_refresh_prices, last_session, markets_behind,
                          session_market)
-from swingt.sources import YFinanceSource, fill_last_close
+from swingt.sources import YFinanceSource, fill_last_close, finish_splits
 
 UTC = dt.timezone.utc
 
@@ -138,3 +139,95 @@ def test_a_blank_close_bar_with_an_impossible_range_is_left_out():
     azn = _bars([("2026-12-21", 13644.0, 16636.0, 13484.0, None, 1634956)])
     at = dt.datetime(2026, 12, 21, 16, 36, tzinfo=UTC)
     assert pd.isna(fill_last_close(azn, 13678.0, at, "Europe/London")["Close"].iloc[-1])
+
+
+# ---------------------------------------------------------------- splits, bonus issues and days without trading
+def _days(n, close=300.0, start="2025-12-01"):
+    d = pd.bdate_range(start, periods=n)
+    return pd.DataFrame({"open": close, "high": close * 1.01, "low": close * 0.99, "close": close, "volume": 900.0}, index=d)
+
+
+def _splits(df, day, ratio):
+    return pd.Series([ratio if d == pd.Timestamp(day) else 0.0 for d in df.index], index=df.index)
+
+
+def _unadjusted_before(df, day, ratio):
+    df = df.copy()
+    early = df.index < day
+    df.loc[early, ["open", "high", "low", "close"]] *= ratio
+    df.loc[early, "volume"] /= ratio
+    return df
+
+
+@pytest.mark.parametrize("ratio", [1.5, 5.0, 0.1])
+def test_a_split_adjusted_only_part_of_the_way_back_is_finished(ratio):
+    # Yahoo, Dec 2026: Trent's 1:2 bonus of 4 June 2026 was adjusted back to 1 January only, a false 33% fall.
+    good = _days(180)
+    half = _unadjusted_before(good, "2026-01-01", ratio)
+    pd.testing.assert_frame_equal(finish_splits(half, _splits(good, "2026-06-04", ratio)), good)
+    pd.testing.assert_frame_equal(finish_splits(good, _splits(good, "2026-06-04", ratio)), good)
+
+
+def test_a_real_fall_is_never_taken_for_a_split():
+    fell = _unadjusted_before(_days(180), "2026-01-01", 1.5)
+    none = _splits(fell, "2026-06-04", 0.0)
+    pd.testing.assert_frame_equal(finish_splits(fell, none), fell)
+    pd.testing.assert_frame_equal(finish_splits(fell, _splits(fell, "2026-06-04", 5.0)), fell)      # another size
+    pd.testing.assert_frame_equal(finish_splits(fell, _splits(fell, "2025-12-15", 1.5)), fell)      # before the fall
+
+
+def test_a_small_stock_dividend_does_not_change_normal_days():
+    # 1.03 is within a normal day's move, so there is no telling whether it was adjusted.
+    df = _days(180)
+    pd.testing.assert_frame_equal(finish_splits(df, _splits(df, "2026-06-04", 1.03)), df)
+
+
+def test_fetch_finishes_splits_and_leaves_out_days_without_trading(monkeypatch):
+    import yfinance as yf
+    good = _days(180)
+    raw = _unadjusted_before(good, "2026-01-01", 1.5)
+    raw["Stock Splits"] = _splits(good, "2026-06-04", 1.5)
+    shut = pd.Timestamp("2026-01-15")                        # NSE holiday: Yahoo repeats the last price
+    raw.loc[shut, ["open", "high", "low", "close", "volume"]] = [300.0, 300.0, 300.0, 300.0, 0.0]
+    index = _days(180).assign(volume=0.0)                    # an index has no volume and must stay
+    index.loc[shut, ["high", "low"]] = 300.0
+    asked = {}
+
+    def download(*a, **kw):
+        asked.update(kw)
+        title = {"open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume"}
+        return pd.concat({"TRENT.NS": raw.rename(columns=title), "^NSEI": index.rename(columns=title)}, axis=1)
+    monkeypatch.setattr(yf, "download", download)
+    out = YFinanceSource().fetch(["TRENT.NS", "^NSEI"], dt.date(2025, 12, 1))
+    assert asked["actions"] is True
+    assert out["TRENT.NS"]["close"].eq(300.0).all() and shut not in out["TRENT.NS"].index
+    assert len(out["TRENT.NS"]) == 179 and len(out["^NSEI"]) == 180
+    assert out["TRENT.NS"].attrs.get("split") is True and not out["^NSEI"].attrs.get("split")
+
+
+def test_a_new_split_reloads_the_whole_stored_history(monkeypatch):
+    # A refresh fetches about a week. Without this, every older day would stay at the price before the split.
+    class DB(FakeDB):
+        def select(self, table, params=None):
+            if table == "prices_daily":
+                assert params["ticker"] == "eq.TCS.NS" and params["order"] == "d" and params["limit"] == 1
+                return [{"d": "2025-10-13"}]
+            return super().select(table, params)
+    calls = []
+
+    def fetch(self, tickers, start):
+        calls.append((tickers, start))
+        out = {}
+        for t in tickers:
+            out[t] = pd.DataFrame({c: [1.0] for c in ("open", "high", "low", "close", "volume")},
+                                  index=[pd.Timestamp("2026-12-21") if len(calls) == 1 else pd.Timestamp("2025-10-13")])
+            if t == "TCS.NS":
+                out[t].attrs["split"] = True
+        return out
+    monkeypatch.setattr(YFinanceSource, "fetch", fetch)
+    db, detail = DB({"TCS.NS": "2026-12-18", "INFY.NS": "2026-12-18"}), {}
+    args = argparse.Namespace(markets=["IN"], dry_run=False)
+    job_refresh_prices(db, {"data": {"history_days": 400}}, args, detail, now=dt.datetime(2026, 12, 21, 20, 0, tzinfo=UTC))
+    assert calls == [(["INFY.NS", "TCS.NS"], dt.date(2026, 12, 11)), (["TCS.NS"], dt.date(2025, 10, 13))]
+    assert {(r["ticker"], str(r["d"])) for r in db.saved} == {("INFY.NS", "2026-12-21"), ("TCS.NS", "2025-10-13")}
+    assert detail["split_history_reloaded"] == ["TCS.NS"]
