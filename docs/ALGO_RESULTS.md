@@ -31,20 +31,20 @@ One year is noisy, so this adds the five learning years (2021 to 2025). The gap 
 
 | Algo | Gap, learning years | Gap, test year | Gap, all six | Tries | Suggested | Why | Owner's decision |
 |---|---|---|---|---|---|---|---|
-| Volume-level pullback | 0.0 | -2.8 | -0.5 | 32 | **Keep** | Level with holding in the learning years and close in the test year. Sensitive to its settings, so it may be luck. | |
-| Relative-strength leaders | -1.6 | -7.6 | -2.6 | 37 | **Keep** | Second-smallest gap over six years. Its luck score was flattered by a flaw in the test (see below). | |
-| RSI divergence | -6.7 | -0.3 | -5.6 | 40 | **Keep** | Best in the test year, and made money in all six years. | |
-| Range low | -6.1 | -7.9 | -6.4 | 33 | **Keep** | Made money in all five learning years, with falls under 10%. Costs and tax were most of the loss in the test year. | |
-| Volume spike | -5.6 | -14.4 | -7.1 | 33 | **Drop** | Made money in every learning year, then fell 21% from its peak in the test year. | |
-| False break | -5.2 | -17.7 | -7.3 | 37 | **Drop** | Two good years out of six, and the deepest fall of all. | |
-| Oversold dip | -9.8 | -5.3 | -9.1 | 39 | **Drop** | Behind holding in all six years. | |
-| Average crossover | -10.4 | -12.8 | -10.8 | 20 | **Drop** | Behind holding in all six years, with few trades. | |
-| Breakout and retest | -11.8 | -9.6 | -11.4 | 22 | **Drop** | Behind holding in all six years. | |
-| Pullback in an uptrend | -13.4 | -12.4 | -13.2 | 15 | **Drop** | Behind holding in all six years. Costs alone took 6 points. Close to the Desk's pullback rule. | |
-| Squeeze | -18.1 | -14.0 | -17.4 | 18 | **Drop** | Behind holding in all six years. A loss or almost nothing in four of them. | |
-| 55-day breakout | -21.4 | -18.9 | -21.0 | 10 | **Drop** | The worst of the twelve in both tests. It follows the Desk's breakout rule. | |
+| Volume-level pullback | 0.0 | -2.8 | -0.5 | 32 | **Keep** | Level with holding in the learning years and close in the test year. Sensitive to its settings, so it may be luck. | Keep |
+| Relative-strength leaders | -1.6 | -7.6 | -2.6 | 37 | **Keep** | Second-smallest gap over six years. Its luck score was flattered by a flaw in the test (see below). | Keep |
+| RSI divergence | -6.7 | -0.3 | -5.6 | 40 | **Keep** | Best in the test year, and made money in all six years. | Keep |
+| Range low | -6.1 | -7.9 | -6.4 | 33 | **Keep** | Made money in all five learning years, with falls under 10%. Costs and tax were most of the loss in the test year. | Keep |
+| Volume spike | -5.6 | -14.4 | -7.1 | 33 | **Drop** | Made money in every learning year, then fell 21% from its peak in the test year. | Drop |
+| False break | -5.2 | -17.7 | -7.3 | 37 | **Drop** | Two good years out of six, and the deepest fall of all. | Drop |
+| Oversold dip | -9.8 | -5.3 | -9.1 | 39 | **Drop** | Behind holding in all six years. | Drop |
+| Average crossover | -10.4 | -12.8 | -10.8 | 20 | **Drop** | Behind holding in all six years, with few trades. | Drop |
+| Breakout and retest | -11.8 | -9.6 | -11.4 | 22 | **Drop** | Behind holding in all six years. | Drop |
+| Pullback in an uptrend | -13.4 | -12.4 | -13.2 | 15 | **Drop** | Behind holding in all six years. Costs alone took 6 points. Close to the Desk's pullback rule. | Drop |
+| Squeeze | -18.1 | -14.0 | -17.4 | 18 | **Drop** | Behind holding in all six years. A loss or almost nothing in four of them. | Drop |
+| 55-day breakout | -21.4 | -18.9 | -21.0 | 10 | **Drop** | The worst of the twelve in both tests. It follows the Desk's breakout rule. | Drop |
 
-**Keep** means it goes on with paper trading only. The four with the smallest six-year gap are suggested. All four also failed the test, so none is suggested for real money. No algo is marked **change**: adjusting one now would fit it to a year that has already been seen.
+**Keep** means it goes on with paper trading only. The four with the smallest six-year gap are suggested. All four also failed the test, so none is suggested for real money. The owner agreed with all twelve on 2026-12-26. No algo is marked **change**: adjusting one now would fit it to a year that has already been seen.
 
 ## What this says about the Desk rules
 

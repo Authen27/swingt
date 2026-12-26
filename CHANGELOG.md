@@ -7,7 +7,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
-- **The first twelve algos and their one-year test** (plan step 20.2, PR #52). None passed: none beat holding the same shares, and none did better than chance can explain. Results and a suggestion for each are in `docs/ALGO_RESULTS.md`. Paper only, and no page shows them yet.
+- **The first twelve algos and their one-year test** (plan step 20.2, PR #52). None passed: none beat holding the same shares, and none did better than chance can explain. The owner kept four for paper trading and dropped eight. Results are in `docs/ALGO_RESULTS.md`. Paper only, and no page shows them yet.
 - **Orders in Upstox's test mode, approved on your phone** (plan step 19.4, PR #51). No real order can be sent: the order service refuses to start with a live token.
   - Trade has **Review order** for NSE shares, futures and options: what it can lose, cost or margin, charges, and which limits it passes. **Send for approval** asks on your phone, and the request lapses after 2 minutes.
   - **Orders** on Trade shows how each request ended. **Stop new orders** withdraws requests and cancels open test orders; only the phone can allow orders again. Cancelling one order needs the phone too.
