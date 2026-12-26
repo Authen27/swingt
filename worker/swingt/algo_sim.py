@@ -239,24 +239,11 @@ def judge(algo: dict, p: algos.Panel, cfg: dict, sectors: dict, start, end, trie
 
 
 # ---------------------------------------------------------------- real prices and the command
-def _finish_splits(df: pd.DataFrame, splits: pd.Series) -> pd.DataFrame:
-    """Yahoo sometimes adjusts for a split or bonus only part of the way back, which leaves a false fall in the year
-    before it (Trent, 2026). Only a one-day move of exactly the split's size, with a recorded split, is corrected."""
-    for day, ratio in splits[(splits > 0) & (splits != 1)].items():
-        near = (df["close"] / df["close"].shift(1) * ratio).loc[day - pd.Timedelta(days=365):day]
-        gap = near.index[(near - 1).abs() < 0.05]
-        if len(gap):
-            early = df.index < gap[-1]
-            df.loc[early, ["open", "high", "low", "close"]] /= ratio
-            df.loc[early, "volume"] *= ratio
-    return df
-
-
 def load_prices(cfg: dict, years: int = 7, until: str | None = LEARN_UNTIL, download=None) -> tuple[algos.Panel, dict, list[str]]:
     """(prices, sector of each share, shares without prices). Adjusted for dividends and splits, so holding a share and
     trading it are compared fairly. Pass until=None to include the year after the learning date."""
     from .jobs import UNIVERSE
-    from .sources import _clean
+    from .sources import _clean, finish_splits
     if download is None:
         import yfinance
         download = yfinance.download
@@ -269,7 +256,7 @@ def load_prices(cfg: dict, years: int = 7, until: str | None = LEARN_UNTIL, down
         df = _clean(raw[t]) if t in raw.columns.get_level_values(0) else pd.DataFrame()
         if len(df):
             if "Stock Splits" in raw[t]:
-                df = _finish_splits(df, raw[t]["Stock Splits"].dropna())
+                df = finish_splits(df, raw[t]["Stock Splits"].dropna())
             got[t] = df.loc[:until]
     index = got.pop(INDEX)
     # Yahoo repeats the last price on a market holiday, and on 18 March 2025 it has no trades for 48 of the 49 shares

@@ -711,6 +711,14 @@ The main cause: pages render at `iad1` (Washington, D.C.) while requests enter a
     - Exchange holidays aren't known to the worker or to `sessionDate`, so a holiday shows a market as behind.
     - The price bridge has to run on the owner's PC for any live price to show.
 
+- [x] **17.11 Stored prices survive a split or bonus issue** (PR #53). Migration `0016` applied and Trent's page checked on 2026-12-26.
+  - Trent showed a 33% fall on 1 January 2026 that never happened. Yahoo adjusted its bonus issue of 4 June 2026 only part of the way back. The app therefore showed Trent 26.0% below its one-year high instead of 7.3%.
+  - `finish_splits` corrects this when a split is recorded and one day moved by exactly its size. Splits smaller than 1.2 are left alone, because they can't be told apart from a normal day.
+  - A new split now reloads the stock's whole stored history. Before, the daily job fetched about a week, so every older day would have stayed at the price before the split.
+  - Rows without volume whose high equals their low are no longer stored for NSE symbols. Yahoo makes them up on market holidays.
+  - Migration `0016_trent_prices` repairs the stored rows: 55 for Trent corrected, 53 made-up rows removed.
+  - Checked: apart from Trent, the stored closes of 76 of 77 other symbols average the same as Yahoo's. The other one, NIFTYBEES, had one of the made-up rows. Currency pairs were not compared.
+
 ## Phase 18 — Movers & news, with a news analyst that forecasts, measures and learns (owner request 2026-12-11)
 
 Goal: when swingT opens, the first panel answers two questions.
@@ -1006,7 +1014,7 @@ Known limits: today's list leaves out shares that have since dropped out of the 
 - **The same engine** runs the simulation and the daily paper trading, so the two can't drift apart.
 - **Paper trading** runs in the 16:30 IST job. Each algo has its own pretend account of ₹5 lakh, apart from the owner's own paper trades.
 - **The Algos section** has the ranked list, a page per algo (rules in plain words, the year's result against both comparison lines, every trade, versions), suggestions to approve, and **Build an algo**. An algo built on screen is simulated by the next 16:30 job, because Vercel does no heavy work (guardrail 4).
-- **Old prices are not stored.** The monthly job downloads them again. Only trades, results and versions are saved, in migration `0016` with owner-only access and tests.
+- **Old prices are not stored.** The monthly job downloads them again. Only trades, results and versions are saved, in migration `0017` with owner-only access and tests.
 - **Budget (estimates):** about 30 extra GitHub Actions minutes a month. Claude suggestions are capped at $5 a month, and that part starts only with the last step.
 
 ### Limits that do not move
@@ -1023,13 +1031,13 @@ Known limits: today's list leaves out shares that have since dropped out of the 
 - [ ] **20.2 The twelve algos.** Four Opus agents build one family each on the learning years only. A Fable agent then tries to break the results. The one-year simulation runs once, and the owner gets a ranked report. *Done when:* the owner has gone through all twelve and marked each keep, change or drop.
   - Run on 2026-12-25. **None passed.** Results, suggestions and limits: `docs/ALGO_RESULTS.md`. The algos are in `worker/swingt/algo_set.json`.
   - Fable needs paid usage credits, so a separate Opus agent did the review. It rebuilt the simulator and matched every trade.
-- [ ] **20.3 Algos section and daily paper trading.** Migration `0016`, the daily job, the list and the algo pages, in DEMO and LIVE.
+- [ ] **20.3 Algos section and daily paper trading.** Migration `0017`, the daily job, the list and the algo pages, in DEMO and LIVE.
   - First fix the two flaws the review found: random versions must not buy what the algo's own sell rule rejects at once, and losses carry over the March year end. The pass mark stays the same.
 - [ ] **20.4 Build an algo, and monthly tuning** with suggestions to approve.
 - [ ] **20.5 New rules from Claude,** with the $5 monthly cap.
 
 ### Only the owner can do these
-- Approve migration `0016`, each merge, and every change to an algo.
+- Approve migration `0017`, each merge, and every change to an algo.
 - Finish the sign-in user parked in 19.1 before using the section in LIVE. Without it, LIVE can't show the owner's algos or save a decision. DEMO and the 20.2 report work without it.
 - Check that the Claude API key is set in GitHub Actions before 20.5.
 

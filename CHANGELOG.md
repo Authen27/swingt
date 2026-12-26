@@ -41,6 +41,10 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 
 ### Fixed
 - Prices for the algo simulator (PR #52): a bonus issue that Yahoo adjusted only part of the way back no longer looks like a fall, and days without real trading are left out.
+- **Prices around a split or bonus issue** (plan step 17.11, PR #53). Trent showed a 33% fall on 1 January 2026 that never happened, and stood 26.0% below its one-year high instead of 7.3%.
+  - A new split now reloads the stock's whole history, so older prices no longer stay at the old level.
+  - Made-up prices on NSE market holidays are no longer stored.
+  - Migration `0016_trent_prices` repairs the stored prices. Applied to the live database on 2026-12-26.
 - Browser tests on Trade, Paper Loop and the Journal no longer fail now and then with "resolved to 2 elements" (PR #50). The app was fine: the tests could catch a hidden copy of the page while it loaded. Tests only.
 
 ## [0.10.0] - 2026-12-24

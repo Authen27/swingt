@@ -47,6 +47,25 @@ def blank_close(df: pd.DataFrame):
     return df.index[gap][-1] if gap.any() else None
 
 
+MIN_SPLIT = 1.2  # a smaller split or stock dividend can't be told apart from a normal day
+
+
+def finish_splits(df: pd.DataFrame, splits: pd.Series) -> pd.DataFrame:
+    """Yahoo sometimes adjusts for a split or bonus issue only part of the way back, which leaves a false fall in the
+    year before it (Trent, 2026). Corrected only when a split is recorded and one day moved by exactly its size."""
+    df = df.copy()
+    for day, ratio in splits[splits > 0].items():
+        if max(ratio, 1 / ratio) < MIN_SPLIT:
+            continue
+        left = (df["close"] / df["close"].shift(1) * ratio).loc[day - pd.Timedelta(days=365):day]
+        gap = left.index[(left - 1).abs() < 0.05]
+        if len(gap):
+            early = df.index < gap[-1]
+            df.loc[early, ["open", "high", "low", "close"]] /= ratio
+            df.loc[early, "volume"] *= ratio
+    return df
+
+
 MAX_WICK = 0.10  # a high or low further than this beyond both the open and the close is not believed
 
 
@@ -94,13 +113,19 @@ class YFinanceSource:
         for i in range(0, len(tickers), 100):  # batch to stay polite
             chunk = tickers[i:i + 100]
             raw = yf.download(chunk, start=start.isoformat(), group_by="ticker", auto_adjust=False,
-                              progress=False, threads=True)
+                              actions=True, progress=False, threads=True)
             for t in chunk:
                 try:
                     df = raw[t] if len(chunk) > 1 else raw
                     if isinstance(df.columns, pd.MultiIndex):
                         df.columns = df.columns.get_level_values(-1)
-                    df = _clean(self._with_last_close(t, df))
+                    splits = df["Stock Splits"].fillna(0.0) if "Stock Splits" in df else pd.Series(dtype=float)
+                    splits.index = pd.to_datetime(splits.index).tz_localize(None)
+                    df = finish_splits(_clean(self._with_last_close(t, df)), splits)
+                    if t.endswith(".NS"):  # on a market holiday Yahoo repeats the last price, without volume
+                        df = df[(df["volume"] > 0) | (df["high"] > df["low"])]
+                    if (splits > 0).any():
+                        df.attrs["split"] = True
                     if not df.empty:
                         out[t] = df
                 except KeyError:
