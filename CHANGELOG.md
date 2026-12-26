@@ -7,6 +7,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **The first twelve algos and their one-year test** (plan step 20.2, PR #52). None passed: none beat holding the same shares, and none did better than chance can explain. The owner kept four for paper trading and dropped eight. Results are in `docs/ALGO_RESULTS.md`. Paper only, and no page shows them yet.
 - **Orders in Upstox's test mode, approved on your phone** (plan step 19.4, PR #51). No real order can be sent: the order service refuses to start with a live token.
   - Trade has **Review order** for NSE shares, futures and options: what it can lose, cost or margin, charges, and which limits it passes. **Send for approval** asks on your phone, and the request lapses after 2 minutes.
   - **Orders** on Trade shows how each request ended. **Stop new orders** withdraws requests and cancels open test orders; only the phone can allow orders again. Cancelling one order needs the phone too.
@@ -39,6 +40,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 - **Real orders and F&O are now in scope** (plan Phase 19, PR #48): guardrail 7 now allows an order that the owner approves themselves. Nothing that can send one is built yet.
 
 ### Fixed
+- Prices for the algo simulator (PR #52): a bonus issue that Yahoo adjusted only part of the way back no longer looks like a fall, and days without real trading are left out.
 - **Prices around a split or bonus issue** (plan step 17.11, PR #53). Trent showed a 33% fall on 1 January 2026 that never happened, and stood 26.0% below its one-year high instead of 7.3%.
   - A new split now reloads the stock's whole history, so older prices no longer stay at the old level.
   - Made-up prices on NSE market holidays are no longer stored.

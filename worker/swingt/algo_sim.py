@@ -243,20 +243,27 @@ def load_prices(cfg: dict, years: int = 7, until: str | None = LEARN_UNTIL, down
     """(prices, sector of each share, shares without prices). Adjusted for dividends and splits, so holding a share and
     trading it are compared fairly. Pass until=None to include the year after the learning date."""
     from .jobs import UNIVERSE
-    from .sources import _clean
+    from .sources import _clean, finish_splits
     if download is None:
         import yfinance
         download = yfinance.download
     u = pd.read_csv(UNIVERSE)
     u = u[(u["market"] == "IN") & (u["asset_class"] == "equity")].set_index("ticker")
     start = (dt.date.today() - dt.timedelta(days=int(365.25 * years))).isoformat()
-    raw = download([*u.index, INDEX], start=start, auto_adjust=True, group_by="ticker", progress=False, threads=True)
+    raw = download([*u.index, INDEX], start=start, auto_adjust=True, actions=True, group_by="ticker", progress=False, threads=True)
     got = {}
     for t in (*u.index, INDEX):
         df = _clean(raw[t]) if t in raw.columns.get_level_values(0) else pd.DataFrame()
         if len(df):
+            if "Stock Splits" in raw[t]:
+                df = finish_splits(df, raw[t]["Stock Splits"].dropna())
             got[t] = df.loc[:until]
     index = got.pop(INDEX)
+    # Yahoo repeats the last price on a market holiday, and on 18 March 2025 it has no trades for 48 of the 49 shares
+    idle = pd.DataFrame({t: df["volume"] for t, df in got.items()})
+    shut = idle.index[(idle == 0).sum(axis=1) > idle.notna().sum(axis=1) / 2]
+    got = {t: df.drop(shut, errors="ignore") for t, df in got.items()}
+    index = index.drop(shut, errors="ignore")
     return algos.Panel.of(got, index), u["sector"].to_dict(), [t for t in u.index if t not in got]
 
 
