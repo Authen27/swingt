@@ -223,6 +223,13 @@ def job_refresh_prices(db, cfg, a, detail, force_days: int | None = None, now: d
     if fresh:
         start = min(dt.date.fromisoformat(lasts[t]) for t in fresh) - dt.timedelta(days=7)
         got.update(src.fetch(fresh, start))
+        # Yahoo restates every earlier price after a split, so the stored history has to be loaded again
+        split = [t for t in fresh if t in got and got[t].attrs.get("split")]
+        for t in split:
+            first = db.select("prices_daily", {"select": "d", "ticker": f"eq.{t}", "order": "d", "limit": 1})
+            got.update(src.fetch([t], dt.date.fromisoformat(first[0]["d"])))
+        if split:
+            detail["split_history_reloaded"] = split
     market_of = dict(zip(inst["ticker"], inst["market"]))
     now = now or dt.datetime.now(dt.timezone.utc)
     rows = [{"ticker": t, "d": idx.date(), "open": r.open, "high": r.high, "low": r.low,
