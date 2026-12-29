@@ -21,7 +21,7 @@ jobs:
           /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" --data-only --no-owner \
             -t public.app_owner -t public.settings -t public.settings_history -t public.markets \
             -t public.instruments -t public.holdings -t public.lrs_remittances \
-            -t public.swing_proposals -t public.swing_positions | gzip > swingt-$(date +%F).sql.gz
+            -t public.swing_proposals -t public.swing_positions -t 'public.algo_*' | gzip > swingt-$(date +%F).sql.gz
       - uses: actions/upload-artifact@v4
         with:
           name: swingt-backup-${{ github.run_id }}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { EquityPoint } from "@/lib/model";
 import { big, dateShort, dateTick, num } from "@/lib/format";
 
@@ -33,6 +33,31 @@ export function EquityChart({ data, height = 260, bench = "Nifty 50" }: { data: 
         </AreaChart>
       </ResponsiveContainer>
     </div>
+    </div>
+  );
+}
+
+const COMPARE = [["worth", "var(--accent)", 1.8, undefined], ["held", "var(--chart-slow)", 1.3, "5 3"], ["nifty", "var(--chart-bench)", 1.3, "2 3"]] as const;
+
+/** An algo's account beside the same money in all the shares equally and in the Nifty 50. */
+export function CompareChart({ data, name, height = 260 }: { data: { d: string; worth: number; held: number; nifty: number }[]; name: string; height?: number }) {
+  const label: Record<string, string> = { worth: name, held: "Same shares held", nifty: "Nifty 50" };
+  return (
+    <div>
+      <div className="mb-1 flex flex-wrap gap-x-4 gap-y-1 text-caption text-[var(--muted)]">
+        {COMPARE.map(([k, color, , dash]) => <span key={k} className="flex items-center gap-1.5"><span className={`w-4 border-t-2 ${dash ? "border-dashed" : ""}`} style={{ borderColor: color }} />{label[k]}</span>)}
+      </div>
+      <div style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 8, right: 6, left: 0, bottom: 0 }}>
+            <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+            <XAxis dataKey="d" tickFormatter={(d: string) => dateTick(d)} minTickGap={40} tick={{ fontSize: 12, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
+            <YAxis orientation="right" domain={["auto", "auto"]} width={70} tick={{ fontSize: 12, fill: "var(--muted)" }} tickFormatter={(v) => big(v)} axisLine={false} tickLine={false} />
+            <Tooltip contentStyle={TT} labelFormatter={(d) => dateShort(String(d))} formatter={(v, n) => [`₹${num(Number(v), 0)}`, label[String(n)]]} />
+            {COMPARE.map(([k, color, width, dash]) => <Line key={k} dataKey={k} stroke={color} strokeWidth={width} strokeDasharray={dash} dot={false} isAnimationActive={false} />)}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }

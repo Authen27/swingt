@@ -2,7 +2,7 @@
 -- Every table must have RLS enabled; anon may read market data only while sign-in is disabled;
 -- nobody but the service role may write quotes_live.
 begin;
-select plan(103);
+select plan(119);
 
 -- RLS is on for every table in public.
 select is(
@@ -212,6 +212,38 @@ select throws_ok($$ update public.order_events set what = 'x' $$, '23514', null,
 select throws_ok($$ delete from public.order_events $$, '23514', null, 'or delete it');
 insert into public.order_requests (ticker, side, qty, price, stop) values ('RLSOLD.NS', 'LONG', 1, 290, 280);
 select throws_ok($$ update public.order_requests set created_at = now() - interval '3 minutes' where ticker = 'RLSOLD.NS' $$, '23514', null, 'nobody can move the time of a request');
+
+-- Algos on paper (0017): the worker's key saves, the owner reads, and history stays as recorded.
+set local role anon;
+select throws_ok($$ select 1 from public.algo_versions $$, '42501', null, 'anon cannot read algos');
+select throws_ok($$ select 1 from public.algo_trades $$, '42501', null, 'anon cannot read what they bought');
+reset role;
+set local role service_role;
+insert into public.algo_versions (key, version, rules, test) values ('rls_test', 1, '{"name":"T"}', '{}');
+select lives_ok($$ select public.algo_save((select id from public.algo_versions where key = 'rls_test'), null, '{"last_day":"2026-12-28"}', '[]',
+  '[{"d":"2026-12-28","worth":500000,"held":500000,"nifty":500000}]') $$, 'the worker can open an account');
+select lives_ok($$ select public.algo_save((select id from public.algo_versions where key = 'rls_test'), '2026-12-28', '{"last_day":"2026-12-29"}',
+  '[{"symbol":"RLSTEST.NS","name":"T","sector":"","entry_day":"2026-12-29","entry":100,"qty":10,"stop":95,"last":101,"reason":"","cost":2}]',
+  '[{"d":"2026-12-29","worth":500008,"held":500000,"nifty":500000}]') $$, 'and carry it on');
+select throws_ok($$ select public.algo_save((select id from public.algo_versions where key = 'rls_test'), '2026-12-28', '{"last_day":"2026-12-30"}', '[]', '[]') $$, '40001', null, 'a second run cannot do the same day again');
+select throws_ok($$ select public.algo_save((select id from public.algo_versions where key = 'rls_test'), '2026-12-29', '{"last_day":"2026-12-30"}', '[]',
+  '[{"d":"2026-12-28","worth":1,"held":1,"nifty":1}]') $$, '23505', null, 'an earlier day cannot be written again');
+select is((select last_day::text from public.algo_accounts), '2026-12-29', 'and a save that fails halfway leaves the account as it was');
+select lives_ok($$ select public.algo_save((select id from public.algo_versions where key = 'rls_test'), '2026-12-29', '{"last_day":"2026-12-30"}',
+  '[{"symbol":"RLSTEST.NS","name":"T","sector":"","entry_day":"2026-12-29","entry":100,"qty":10,"stop":95,"last":110,"exit_day":"2026-12-30","exit":110,"reason":"target","cost":4,"pnl":96}]', '[]') $$, 'an open trade can be sold');
+select throws_ok($$ update public.algo_trades set pnl = 999 $$, '23514', null, 'a finished trade cannot be changed');
+select throws_ok($$ delete from public.algo_trades $$, '23514', null, 'or deleted');
+select throws_ok($$ update public.algo_days set worth = 1 $$, '23514', null, 'nor a past day');
+select throws_ok($$ update public.algo_versions set rules = '{}' $$, '23514', null, 'nor the rules of a version');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"intruder@example.com"}', true);
+select is((select count(*)::int from public.algo_versions) + (select count(*)::int from public.algo_accounts) + (select count(*)::int from public.algo_trades) + (select count(*)::int from public.algo_days), 0, 'a non-owner sees nothing of the algos');
+select set_config('request.jwt.claims', '{"email":"rls-owner@example.com"}', true);
+select is((select count(*)::int from public.algo_days), 2, 'the owner sees them');
+select throws_ok($$ insert into public.algo_versions (key, version, rules, test) values ('x_y', 1, '{}', '{}') $$, '42501', null, 'the site cannot add an algo');
+select throws_ok($$ select public.algo_save(1, null, '{"last_day":"2026-12-28"}', '[]', '[]') $$, '42501', null, 'or save an account');
+reset role;
 
 select * from finish();
 rollback;

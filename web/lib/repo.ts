@@ -1,6 +1,8 @@
 /** One data API for every page. Demo mode → lib/mock; Live mode → Supabase (empty where no table exists yet). */
 import * as mock from "./mock";
 import * as mockFno from "./mock/fno";
+import * as mockAlgos from "./mock/algos";
+import type { Algo, AlgoAccount, AlgoDay, AlgoSummary, AlgoTest, AlgoTrade } from "./algos";
 import { getMode } from "./mode";
 import { createClient } from "./supabase/server";
 import type { Bar, Briefing, EquityPoint, IndexQuote, JobRun, Market, Position, Signal, StockRow, Trade } from "./model";
@@ -187,6 +189,37 @@ export async function paperTrades(): Promise<PaperTrade[]> {
   if ((await getMode()) === "demo") return mock.paperTrades();
   const { data } = await (await createClient()).from("paper_trades").select("*").order("entry_at", { ascending: false }).limit(1000);
   return ((data ?? []) as PaperRow[]).map(rowToPaper);
+}
+/** The paper accounts behind these algo versions, with every day and trade. */
+async function algoAccounts(ids: number[]): Promise<Map<number, AlgoAccount>> {
+  const sb = await createClient();
+  const { data } = await sb.from("algo_accounts").select("version_id,started,last_day").in("version_id", ids);
+  return new Map(await Promise.all((data ?? []).map(async (a): Promise<[number, AlgoAccount]> => {
+    const [d, t] = await Promise.all([ // newest first, so the limit can only cut off the oldest days (about four years back)
+      sb.from("algo_days").select("d,worth,held,nifty").eq("version_id", a.version_id).order("d", { ascending: false }).limit(1000),
+      sb.from("algo_trades").select("symbol,name,entry_day,entry,qty,stop,target,last,exit_day,exit,reason,pnl").eq("version_id", a.version_id).order("entry_day", { ascending: false }).limit(1000),
+    ]);
+    return [a.version_id, { started: a.started, lastDay: a.last_day, days: ((d.data ?? []) as AlgoDay[]).reverse(), trades: (t.data ?? []) as AlgoTrade[] }];
+  })));
+}
+/** Every algo in its newest version, with its paper account if it has one. Empty in LIVE unless signed in (RLS). */
+export async function algos(): Promise<AlgoSummary[]> {
+  if ((await getMode()) === "demo") return mockAlgos.algos();
+  const { data } = await (await createClient()).from("algo_versions")
+    .select("id,key,version,name:rules->>name,family:rules->>family,why:rules->>why,from:test->>from,to:test->>to,result:test->result,held:test->held,index:test->index,drawdown:test->drawdown,trades:test->trades,chance:test->chance,passed:test->passed")
+    .order("version", { ascending: false }).limit(1000);
+  type Row = { id: number; key: string; version: number; name: string; family: string; why: string } & AlgoTest;
+  const newest = [...new Map(((data ?? []) as unknown as Row[]).toReversed().map((r) => [r.key, r])).values()];
+  const accounts = newest.length ? await algoAccounts(newest.map((r) => r.id)) : new Map<number, AlgoAccount>();
+  return newest.map(({ id, key, version, name, family, why, ...test }) => ({ key, version, name, family, why, test, account: accounts.get(id) ?? null }));
+}
+/** One algo with its rules and the whole one-year test. */
+export async function algo(key: string): Promise<Algo | null> {
+  if ((await getMode()) === "demo") return mockAlgos.algo(key);
+  const { data } = await (await createClient()).from("algo_versions").select("id,key,version,rules,test").eq("key", key).order("version", { ascending: false }).limit(1).maybeSingle();
+  if (!data) return null;
+  const { name, family, why, ...rules } = data.rules;
+  return { key: data.key, version: data.version, name, family, why, rules, test: data.test, account: (await algoAccounts([data.id])).get(data.id) ?? null };
 }
 /** Rupees per dollar, for sizing and totals. */
 export async function dollarRate(): Promise<number | null> { return (await getMode()) === "demo" ? mock.USD_INR : usdInr(); }

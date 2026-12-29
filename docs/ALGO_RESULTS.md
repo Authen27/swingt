@@ -25,6 +25,30 @@ Holding the same 49 shares equally made 0.5% after costs and tax. The Nifty 50 f
 
 To pass, an algo needed at least 30 trades, a better result than holding, a fall of no more than 20%, and at most a 0.5% chance of luck. These marks were set before any algo existed.
 
+## The same test after two fixes (2026-12-29)
+
+The review of step 20.2 found two flaws in the test. Both are fixed (step 20.3), and the same rules ran again on the same prices. **Still none of the twelve passed.** Nothing about the algos, their settings or the pass mark changed, and every trade is the same.
+
+- **Random versions** no longer buy a share that the algo's own sell rule would sell at once. That had made the random versions look worse than they are.
+- **Losses** made before the tax year ends in March now lower the tax on later gains.
+
+| Algo | Result, first run | Result, fixed | Luck, first run | Luck, fixed |
+|---|---|---|---|---|
+| RSI divergence | 0.3% | 1.1% | 15% | 16% |
+| Volume-level pullback | -2.3% | -1.1% | 37% | 40% |
+| Oversold dip | -4.7% | -4.0% | 44% | 43% |
+| Range low | -7.3% | -6.1% | 59% | 54% |
+| Relative-strength leaders | -7.0% | -7.0% | 9% | 42% |
+| Breakout and retest | -9.1% | -8.9% | 73% | 73% |
+| Pullback in an uptrend | -11.8% | -11.8% | 66% | 67% |
+| Average crossover | -12.3% | -12.3% | 60% | 73% |
+| Squeeze | -13.4% | -13.4% | 93% | 93% |
+| Volume spike | -13.9% | -13.9% | 90% | 90% |
+| False break | -17.2% | -17.2% | 90% | 90% |
+| 55-day breakout | -18.4% | -18.4% | 93% | 93% |
+
+RSI divergence now finishes ahead of holding the same shares (1.1% against 0.5%), but 16 in 100 random versions did at least as well, so it doesn't pass. The leaders' good luck score came from the flaw. "Luck" is the share of 1,000 random versions that did at least as well. The app shows the fixed figures (`worker/swingt/algo_set_test.json`). The tables around this section are the first run, as the owner saw them when choosing.
+
 ## All six years together, and what to do with each
 
 One year is noisy, so this adds the five learning years (2021 to 2025). The gap is the algo's result minus holding the same shares, in points a year. The learning years flatter every algo, because its settings were chosen on them.

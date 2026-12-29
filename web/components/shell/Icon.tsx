@@ -7,6 +7,7 @@ const P: Record<string, string> = {
   picks: "M5 3h14v18l-7-4-7 4V3z",
   swing: "M3 17l6-6 4 4 8-8M15 7h6v6",
   paper: "M12 4V1L8 5l4 4V6a6 6 0 11-6 6H4a8 8 0 108-8z",
+  algos: "M4 6h6v5H4zM14 13h6v5h-6zM10 8.5h7V13M7 11v4.5h7",
   portfolio: "M4 7h16v13H4V7zm4-4h8v4H8V3z",
   trade: "M7 7h10M7 12h10M7 17h6M4 3h16v18H4z",
   research: "M10 2a8 8 0 105.3 14l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z",
@@ -21,7 +22,7 @@ const P: Record<string, string> = {
 };
 
 export default function Icon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
-  const stroke = ["signals", "swing", "trade", "journal", "news", "close", "collapse"].includes(name);
+  const stroke = ["signals", "swing", "trade", "journal", "news", "algos", "close", "collapse"].includes(name);
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden fill={stroke ? "none" : "currentColor"}
       stroke={stroke ? "currentColor" : "none"} strokeWidth={stroke ? 2 : 0} strokeLinecap="round" strokeLinejoin="round">

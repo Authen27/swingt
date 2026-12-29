@@ -24,7 +24,7 @@ test.describe("app shell", { tag: "@shell" }, () => {
     const PAGES: [string, string][] = [
       ["Overview", "Overview"], ["Briefing", "Briefing"], ["Screener", "Screener"], ["Watchlist", "Watchlist"],
       ["Research", "Research"], ["Signals", "Signals"], ["Picks", "Picks"], ["Swing Leaders", "Swing Leaders"],
-      ["Paper Loop", "Paper Loop"], ["Portfolio", "Portfolio"], ["Trade", "Trade"], ["Journal", "Journal"], ["System", "System"],
+      ["Paper Loop", "Paper Loop"], ["Algos", "Algos"], ["Portfolio", "Portfolio"], ["Trade", "Trade"], ["Journal", "Journal"], ["System", "System"],
     ];
 
     test("the bottom bar has a More tab that lists every page", async ({ page }) => {
