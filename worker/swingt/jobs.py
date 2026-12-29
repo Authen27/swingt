@@ -7,6 +7,7 @@ Jobs
   refresh_fundamentals company metrics from yfinance into fundamentals (weekly is enough)
   compute              regimes, snapshots, setups, setup_edge -> one compute_runs row
   fno_contracts        futures and options contracts from Upstox's public file into fno_contracts
+  algo_paper           paper trades the kept algos on their own pretend accounts (plan Phase 20); no orders
   prune                retention via public.prune()
   keepalive            one tiny read so the free project is never paused
 
@@ -289,6 +290,44 @@ def job_compute(db, cfg, a, detail):
     detail["as_of"] = as_of.isoformat()
 
 
+def job_algo_paper(db, cfg, a, detail):
+    """Carry every algo's paper account on to the newest complete day. Safe to run again: a day is only done once."""
+    from . import algo_paper
+    inst = _instruments(db, ["IN"])
+    shares = inst[inst["asset_class"] == "equity"]
+    accounts = {r["version_id"]: r["state"] for r in db.select("algo_accounts", {"select": "version_id,state"})}
+    # a share an account still holds stays in, even after it is taken off the app's list
+    tickers = sorted(set(shares["ticker"]).union(*(s["closes"] for s in accounts.values())))
+    p = algo_paper.panel(_load_prices(db, [*tickers, algo_paper.INDEX], cfg["data"]["history_days"] + 30))
+    sectors, names = ({r["ticker"]: r[k] or "" for r in shares.to_dict("records")} for k in ("sector", "name"))
+    get = {"select": "id,key,rules", "order": "id"}
+    versions = db.select("algo_versions", get)
+    if not versions:
+        set_, tests = algo_paper.first_set()
+        rows = [{"key": x["key"], "version": 1, "rules": x, "test": tests[x["key"]]} for x in set_]
+        if not a.dry_run:
+            db.insert("algo_versions", rows)
+            versions = db.select("algo_versions", get)
+        else:
+            versions = [{"id": i, **r} for i, r in enumerate(rows, 1)]
+    detail.update({"bought": 0, "sold": 0, "prices_up_to": str(p.close.index[-1].date())})
+    for v in versions:
+        was = accounts.get(v["id"])
+        if was is None and v["key"] not in algo_paper.KEPT:
+            continue
+        before = was and was["last_day"]
+        state, trades, days = algo_paper.advance(was, v["rules"], p, cfg, sectors, names)
+        if not days:
+            continue
+        if was is None:
+            detail["started"] = detail.get("started", 0) + 1
+        else:
+            detail["bought"] += sum(t["entry_day"] > before for t in trades)
+            detail["sold"] += sum(t["exit_day"] is not None for t in trades)
+        if not a.dry_run:
+            db.rpc("algo_save", {"p_version": v["id"], "p_before": before, "p_state": state, "p_trades": trades, "p_days": days})
+
+
 def job_refresh_fundamentals(db, cfg, a, detail):
     import time
     import yfinance as yf
@@ -536,6 +575,7 @@ JOBS = {
     "refresh_fundamentals": job_refresh_fundamentals,
     "compute": job_compute,
     "fno_contracts": job_fno_contracts,
+    "algo_paper": job_algo_paper,
     "prune": job_prune,
     "news": job_news,
     "news_measure": job_news_measure,

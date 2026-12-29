@@ -17,6 +17,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
   ] },
   { group: "Trading", items: [
     { href: "/paper-trades", label: "Paper Loop", icon: "paper" },
+    { href: "/algos", label: "Algos", icon: "algos" },
     { href: "/portfolio", label: "Portfolio", icon: "portfolio" },
     { href: "/trade", label: "Trade", icon: "trade" },
     { href: "/journal", label: "Journal", icon: "journal" },

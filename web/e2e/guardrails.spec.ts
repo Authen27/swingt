@@ -7,7 +7,7 @@ const pkg = JSON.parse(readFileSync(path.join(__dirname, "..", "package.json"), 
 /** CLAUDE.md guardrails 7, 9 and 10, checked on the rendered pages. */
 const PAGES: [string, string][] = [
   ["/overview", "Overview"], ["/briefing", "Briefing"], ["/screener", "Screener"], ["/watchlist", "Watchlist"], ["/news", "News"],
-  ["/signals", "Signals"], ["/picks", "Picks"], ["/paper-trades", "Paper Loop"], ["/portfolio", "Portfolio"],
+  ["/signals", "Signals"], ["/picks", "Picks"], ["/paper-trades", "Paper Loop"], ["/algos", "Algos"], ["/algos/leaders", "Relative-strength leaders"], ["/portfolio", "Portfolio"],
   ["/trade", "Trade"], ["/journal", "Journal"], ["/system", "System"],
 ];
 const SNAKE = /\b[a-z]+(?:_[a-z0-9]+)+\b/;           // internal field names such as chg_1d_pct (guardrail 9)

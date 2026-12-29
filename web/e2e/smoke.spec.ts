@@ -4,7 +4,7 @@ import { test, expect, open } from "./fixtures";
 const ROUTES: [string, string][] = [
   ["/overview", "Overview"], ["/briefing", "Briefing"], ["/screener", "Screener"], ["/watchlist", "Watchlist"],
   ["/research", "Research"], ["/news", "News"], ["/signals", "Signals"], ["/picks", "Picks"], ["/swing-picks", "Swing Leaders"],
-  ["/paper-trades", "Paper Loop"], ["/portfolio", "Portfolio"], ["/trade", "Trade"], ["/journal", "Journal"],
+  ["/paper-trades", "Paper Loop"], ["/algos", "Algos"], ["/portfolio", "Portfolio"], ["/trade", "Trade"], ["/journal", "Journal"],
   ["/system", "System"], ["/more", "More"],
 ];
 

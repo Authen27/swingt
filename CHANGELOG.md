@@ -7,6 +7,12 @@ There is one product version for the whole repo: `web/package.json` and `worker/
 ## [Unreleased]
 
 ### Added
+- **Algos section and daily paper trading** (plan step 20.3, PR #54). Paper only: nothing here sends an order or feeds Signals, Trade or the Journal.
+  - **Algos** ranks the four algos the owner kept by paper result, beside holding the same shares and the Nifty 50, and lists the eight dropped ones with their one-year test.
+  - Each algo has a page with its rules in plain words, its account day by day, what it holds and sold, and every trade of its one-year test.
+  - A new `algo_paper` job runs after the daily price jobs. Each algo has its own pretend ₹5 lakh, buys at the next open and is saved each day; past days and finished trades can't be changed. A half-loaded day waits for the next run, and missed days are caught up.
+  - Prices are the app's stored ones, adjusted for splits and bonus issues but not for dividends.
+  - Migration `0017_algos`: `algo_versions`, `algo_accounts`, `algo_trades` and `algo_days`, readable by the owner only and written by the worker only. The weekly backup includes them. Applied to the live database on 2026-12-29.
 - **The first twelve algos and their one-year test** (plan step 20.2, PR #52). None passed: none beat holding the same shares, and none did better than chance can explain. The owner kept four for paper trading and dropped eight. Results are in `docs/ALGO_RESULTS.md`. Paper only, and no page shows them yet.
 - **Orders in Upstox's test mode, approved on your phone** (plan step 19.4, PR #51). No real order can be sent: the order service refuses to start with a live token.
   - Trade has **Review order** for NSE shares, futures and options: what it can lose, cost or margin, charges, and which limits it passes. **Send for approval** asks on your phone, and the request lapses after 2 minutes.
@@ -32,6 +38,7 @@ There is one product version for the whole repo: `web/package.json` and `worker/
   - Migration `0013_fno_contracts` adds `fno_contracts` and `fno_quotes`: owner read, worker writes, nothing for signed-out visitors. Applied to the live database on 2026-12-25.
 
 ### Rolled out
+- **Algos** `@algos`: live in DEMO. LIVE shows them once the owner can sign in (plan step 19.1).
 - `@fno`: live. In LIVE it needs sign-in, because Upstox's prices are for the owner's own use.
 - `@orders`: DEMO only until the owner starts the order service. Until then, LIVE says it is offline.
 

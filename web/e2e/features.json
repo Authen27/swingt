@@ -32,6 +32,8 @@
       "paths": ["app/trade/", "app/paper-trades/", "app/journal/", "components/fno/", "lib/fno.ts", "lib/paper.ts", "lib/journal.ts"] },
     { "tag": "@orders", "name": "Orders in Upstox's test mode: review against the limits, approve on the phone, cancel, stop new orders; DEMO simulates the service", "since": "Unreleased", "status": "demo-only",
       "paths": ["app/trade/", "app/system/", "lib/orders.ts", "lib/mock/orders.ts"] },
+    { "tag": "@algos", "name": "Algos: rule sets that trade on paper by themselves, their one-year test and their rules in plain words; never sends orders", "since": "Unreleased", "status": "live",
+      "paths": ["app/algos/", "lib/algos.ts", "lib/mock/algos.ts", "components/charts/Charts.tsx"] },
     { "tag": "@journal", "name": "Journal: calendar, stats, open and closed trades, notes", "since": "0.3.0", "status": "live",
       "paths": ["app/journal/", "lib/journal.ts"] },
     { "tag": "@system", "name": "System: data mode, job runs, agent provider, app version", "since": "0.2.0", "status": "live",

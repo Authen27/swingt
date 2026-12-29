@@ -335,3 +335,38 @@ def test_the_command_judges_an_algo_from_a_file(cfg, tmp_path, market, capsys):
     f.write_text(json.dumps({**REAL, "buy": []}))
     assert algo_sim.main(["judge", str(f), "--prices", str(prices), "--start", str(d[600].date()), "--end", str(d[-1].date())]) == 1
     assert "at least one condition" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- the two flaws the review of 20.2 found
+def test_a_loss_is_carried_over_the_year_end(cfg):
+    # Regression (20.3): a loss in March lowers the tax on a gain in April, as the tax rules allow.
+    n = 250
+    rows = [(100, 101, 99, 100)] * n
+    days = pd.bdate_range("2025-06-02", periods=n)
+    a = int(np.flatnonzero(days == "2026-03-10")[0])
+    b = int(np.flatnonzero(days == "2026-04-13")[0])
+    rows[a:a + 2] = [JUMP, (103, 103, 90, 95)]                  # stopped in March
+    rows[b:b + 3] = [JUMP, (103, 105, 102, 104), (104, 125, 103, 112)]    # reaches its target in April
+    p = algos.Panel.of({"A": frame(rows)}, frame([(1000, 1000, 1000, 1000)] * n))
+    r = algo_sim.simulate(algo(), p, cfg, {}, days[0], days[-1])
+    loss, gain = r.trades
+    assert loss.exit_day < pd.Timestamp("2026-04-01") <= gain.exit_day and loss.pnl < 0 < loss.pnl + gain.pnl
+    assert r.tax == pytest.approx((loss.pnl + gain.pnl) * 0.208)
+    assert r.equity.iloc[-1] == pytest.approx(500000 + loss.pnl + gain.pnl - r.tax)
+
+
+def test_random_versions_never_buy_what_the_sell_rule_rejects_at_once(market, cfg, monkeypatch):
+    # Regression (20.3): the random versions of relative-strength leaders bought weak shares that its own sell rule
+    # sold the next day, so costs sank them and the algo looked less lucky than it was.
+    p = market
+    weak = ["<", "close", ["sma", "close", 20]]
+    a = {"key": "t", "name": "T", "buy": [[">", "close", ["sma", "close", 20]]], "rank": "close",
+         "exit": {"stop_atr": 2, "max_days": 20, "sell": [weak]}}
+    seen, run_ = [], algo_sim._run
+
+    def spy(m, buy, rank, *rest, **kw):
+        seen.append(int((buy & m.sell).sum()))
+        return run_(m, buy, rank, *rest, **kw)
+    monkeypatch.setattr(algo_sim, "_run", spy)
+    algo_sim.luck(algos.signals(a, p), p, cfg, {}, p.close.index[60], p.close.index[-1], tries=5)
+    assert len(seen) == 6 and sum(seen) == 0

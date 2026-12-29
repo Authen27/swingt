@@ -6,7 +6,8 @@ How a day goes:
   2. Open positions are checked. A gap below the stop sells at the open. A day that touches both the stop and the target
      counts as the stop. This includes the day of buying.
   3. At the close the trailing stop moves (from the next day), and the rules are read again for tomorrow.
-Costs are costs.py's delivery costs with slippage, and short-term tax is paid per financial year. Idle cash earns nothing.
+Costs are costs.py's delivery costs with slippage. Short-term tax is paid per financial year, and a loss carries over to
+the next one. Idle cash earns nothing.
 
     python -m swingt.algo_sim prices learning.pkl            prices up to the learning date only
     python -m swingt.algo_sim judge algo.json --prices learning.pkl --start 2024-12-25 --end 2025-12-24
@@ -17,7 +18,7 @@ import argparse
 import datetime as dt
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -39,7 +40,7 @@ class Trade:
     sector: str
     entry_day: pd.Timestamp
     entry: float
-    qty: int
+    qty: float                          # whole shares; a bonus issue during paper trading can leave a fraction
     stop: float
     first_stop: float
     target: float | None
@@ -52,6 +53,18 @@ class Trade:
     @property
     def pnl(self) -> float:
         return (self.exit - self.entry) * self.qty - self.cost
+
+
+@dataclass
+class Book:
+    """An account between two days. A simulation starts a new one; paper trading (algo_paper.py) carries one on."""
+    cash: float
+    tax: float = 0.0
+    gains: float = 0.0                                  # this financial year's result so far, with any loss carried over
+    year: int | None = None
+    held: dict[str, Trade] = field(default_factory=dict)
+    selling: set[str] = field(default_factory=set)      # to be sold at the next open, by the algo's own sell rule
+    pending: list[str] = field(default_factory=list)    # signals to buy at the next open, best first
 
 
 @dataclass
@@ -94,88 +107,92 @@ class _Market:
         self.tradable = (self.close >= u["min_price_inr"]) & (cut(turnover) >= u["min_avg_turnover_cr"]) & (self.atr > 0)
 
 
-def _run(m: _Market, buy: np.ndarray, rank: np.ndarray, cfg: dict, sectors: dict) -> Run:
-    ex, start = m.exit, float(cfg["capital"]["starting_inr"])
-    cash, tax, gains, year = start, 0.0, 0.0, None
-    held: dict[int, Trade] = {}
-    risk0: dict[int, float] = {}
-    selling: set[int] = set()
-    pending: list[int] = []
+def _run(m: _Market, buy: np.ndarray, rank: np.ndarray, cfg: dict, sectors: dict, book: Book | None = None) -> Run:
+    """Without a book: a simulation, which sells everything on its last day. With one: the book goes on from the
+    window's first day, which it has already seen unless it is new, and stays open at the end."""
+    ex, start, live = m.exit, float(cfg["capital"]["starting_inr"]), book is not None
+    b = book if live else Book(start)
+    at = {n: i for i, n in enumerate(m.names)}
+    first = 1 if live and b.year is not None else 0
     done: list[Trade] = []
     equity = np.empty(len(m.days))
     order = np.where(np.isnan(rank), -np.inf, rank)
     ready = buy & m.tradable
 
-    def close_trade(i: int, day: int, price: float, reason: str) -> None:
-        nonlocal cash, gains
-        t = held.pop(i)
-        selling.discard(i)
+    def close_trade(s: str, day: int, price: float, reason: str) -> None:
+        t = b.held.pop(s)
+        b.selling.discard(s)
         fee = costs.leg_cost(price * t.qty, "sell", cfg)
         t.exit_day, t.exit, t.reason = m.days[day], float(price), reason
         t.cost += fee
-        cash += price * t.qty - fee
-        gains += t.pnl
+        b.cash += price * t.qty - fee
+        b.gains += t.pnl
         done.append(t)
 
-    for d, day in enumerate(m.days):
-        if year is not None and _fy(day) != year:
-            due = costs.stcg_tax(gains, cfg)
-            cash, tax, gains = cash - due, tax + due, 0.0
-        year = _fy(day)
+    def pay_tax() -> None:
+        due = costs.stcg_tax(b.gains, cfg)
+        b.cash, b.tax, b.gains = b.cash - due, b.tax + due, min(b.gains, 0.0)
 
-        if pending:
-            worth = cash + sum(m.last[d - 1, i] * t.qty for i, t in held.items())
-            for i in pending:
+    for d in range(first, len(m.days)):
+        day = m.days[d]
+        if b.year is not None and _fy(day) != b.year:
+            pay_tax()
+        b.year = _fy(day)
+
+        if b.pending:
+            worth = b.cash + sum(m.last[d - 1, at[s]] * t.qty for s, t in b.held.items())
+            for s in b.pending:
+                i = at[s]
                 o, was, atr = m.open[d, i], m.close[d - 1, i], m.atr[d - 1, i]
                 stop = o - ex["stop_atr"] * atr
                 if not o > was - ex["stop_atr"] * atr or o > was * (1 + MAX_GAP_PCT / 100) or stop <= 0:
                     continue                                     # no price today, already through its stop, or run away
                 qty = risk.position_size(worth, o, stop, cfg)
                 fee = costs.leg_cost(o * qty, "buy", cfg)
-                book = [{"sector": t.sector, "qty": t.qty, "entry": t.entry, "stop": t.stop} for t in held.values()]
-                sector = sectors.get(m.names[i], "")
-                if qty <= 0 or o * qty + fee > cash or not risk.can_add(book, sector, qty * (o - stop), worth, cfg)[0]:
+                open_now = [{"sector": t.sector, "qty": t.qty, "entry": t.entry, "stop": t.stop} for t in b.held.values()]
+                sector = sectors.get(s, "")
+                if qty <= 0 or o * qty + fee > b.cash or not risk.can_add(open_now, sector, qty * (o - stop), worth, cfg)[0]:
                     continue
-                cash -= o * qty + fee
+                b.cash -= o * qty + fee
                 r = ex.get("target_r")
-                held[i] = Trade(m.names[i], sector, day, float(o), qty, float(stop), float(stop),
-                                None if r is None else float(o + r * (o - stop)), fee)
-                risk0[i] = o - stop
-            pending = []
+                b.held[s] = Trade(s, sector, day, float(o), qty, float(stop), float(stop),
+                                  None if r is None else float(o + r * (o - stop)), fee)
+            b.pending = []
 
-        for i, t in list(held.items()):
+        for s, t in list(b.held.items()):
+            i = at[s]
             o, c = m.open[d, i], m.close[d, i]
             if math.isnan(c):
                 continue
             if t.entry_day != day:
                 t.days += 1
                 if o <= t.stop:
-                    close_trade(i, d, o, "gap below stop")
+                    close_trade(s, d, o, "gap below stop")
                     continue
-                if i in selling:
-                    close_trade(i, d, o, "rule")
+                if s in b.selling:
+                    close_trade(s, d, o, "rule")
                     continue
             if m.low[d, i] <= t.stop:
-                close_trade(i, d, t.stop, "trailing stop" if t.stop > t.first_stop else "stop")
+                close_trade(s, d, t.stop, "trailing stop" if t.stop > t.first_stop else "stop")
             elif t.target is not None and m.high[d, i] >= t.target:
-                close_trade(i, d, max(t.target, o), "target")
+                close_trade(s, d, max(t.target, o), "target")
             elif t.days >= ex["max_days"]:
-                close_trade(i, d, c, "time")
+                close_trade(s, d, c, "time")
             else:
-                if m.trail is not None and c >= t.entry + risk0[i] and m.trail[d, i] > t.stop:
+                if m.trail is not None and c >= t.entry + (t.entry - t.first_stop) and m.trail[d, i] > t.stop:
                     t.stop = float(m.trail[d, i])
                 if m.sell is not None and m.sell[d, i]:
-                    selling.add(i)
+                    b.selling.add(s)
 
-        if d == len(m.days) - 1:
-            for i in list(held):
-                close_trade(i, d, m.last[d, i], "still held")
-            due = costs.stcg_tax(gains, cfg)
-            cash, tax = cash - due, tax + due
+        if d == len(m.days) - 1 and not live:
+            for s in list(b.held):
+                close_trade(s, d, m.last[d, at[s]], "still held")
+            pay_tax()
         elif ready[d].any():
-            pending = [i for i in sorted(np.flatnonzero(ready[d]), key=lambda i: (-order[d, i], i)) if i not in held]
-        equity[d] = cash + sum(m.last[d, i] * t.qty for i, t in held.items())
-    return Run(done, pd.Series(equity, index=m.days, dtype=float), tax, start)
+            ranked = sorted(np.flatnonzero(ready[d]), key=lambda i: (-order[d, i], i))
+            b.pending = [m.names[i] for i in ranked if m.names[i] not in b.held]
+        equity[d] = b.cash + sum(m.last[d, at[s]] * t.qty for s, t in b.held.items())
+    return Run(done, pd.Series(equity[first:], index=m.days[first:], dtype=float), b.tax, start)
 
 
 def simulate(algo: dict | algos.Signals, p: algos.Panel, cfg: dict, sectors: dict, start, end) -> Run:
@@ -204,16 +221,18 @@ def index_result(p: algos.Panel, start, end) -> float:
 
 def luck(s: algos.Signals, p: algos.Panel, cfg: dict, sectors: dict, start, end, tries: int = TRIES, seed: int = 20) -> float:
     """The chance that a useless rule does at least this well. Each try moves the algo's whole pattern of buys to a random
-    starting day and to other shares, so it buys as often and as clustered, but for no reason. Exits stay the same."""
+    starting day and to other shares, so it buys as often and as clustered, but for no reason. Exits stay the same. A buy
+    that the algo's own sell rule rejects the same day is left out: the algo itself would not make it."""
     m = _Market(s, p, cfg, start, end)
     real = _run(m, m.buy, m.rank, cfg, sectors)
     if not real.trades:
         return 1.0
     rng, (t, n) = np.random.default_rng(seed), m.buy.shape
+    allowed = np.ones_like(m.buy) if m.sell is None else ~m.sell
     as_good = 0
     for _ in range(tries):
         days, shares = (np.arange(t) - rng.integers(t)) % t, rng.permutation(n)
-        as_good += _run(m, m.buy[days][:, shares], m.rank[days][:, shares], cfg, sectors).result >= real.result
+        as_good += _run(m, m.buy[days][:, shares] & allowed, m.rank[days][:, shares], cfg, sectors).result >= real.result
     return (1 + as_good) / (tries + 1)
 
 
