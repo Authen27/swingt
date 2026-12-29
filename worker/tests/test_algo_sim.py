@@ -280,6 +280,50 @@ def test_later_prices_need_to_be_asked_for(cfg):
     assert p.close.index[-1] == pd.Timestamp("2026-12-24")
 
 
+def with_split(adjusted_from):
+    """Yahoo's prices for one share with a 3-for-2 split on 2026-06-04, adjusted back only as far as `adjusted_from`."""
+    def download(tickers, **kw):
+        assert kw["actions"], "without the split records the gap can't be told from a real fall"
+        df = fake_download(tickers, **kw)
+        early = df.index < adjusted_from
+        for f in ("Open", "High", "Low", "Close"):
+            df.loc[early, ("TRENT.NS", f)] *= 1.5
+        df.loc[early, ("TRENT.NS", "Volume")] /= 1.5
+        df[("TRENT.NS", "Stock Splits")] = np.where(df.index == "2026-06-04", 1.5, 0.0)
+        return df
+    return download
+
+
+def test_a_split_that_yahoo_adjusted_only_partly_is_finished(cfg):
+    good, _, _ = algo_sim.load_prices(cfg, until=None, download=with_split("2000-01-01"))
+    half, _, _ = algo_sim.load_prices(cfg, until=None, download=with_split("2026-01-01"))
+    for f in algos.FIELDS:
+        pd.testing.assert_frame_equal(getattr(half, f), getattr(good, f))
+
+
+def test_a_real_fall_without_a_split_is_left_alone(cfg):
+    def download(tickers, **kw):
+        df = fake_download(tickers, **kw)
+        df.loc[df.index < "2026-01-01", [("TRENT.NS", f) for f in ("Open", "High", "Low", "Close")]] *= 1.5
+        return df
+    p, _, _ = algo_sim.load_prices(cfg, until=None, download=download)
+    assert p.close["TRENT.NS"].pct_change().min() < -0.3
+
+
+def test_a_day_on_which_most_shares_did_not_trade_is_dropped(cfg):
+    closed, quiet = pd.Timestamp("2026-01-15"), pd.Timestamp("2026-01-16")
+
+    def download(tickers, **kw):
+        df = fake_download(tickers, **kw)
+        vol = [c for c in df.columns if c[1] == "Volume"]
+        df.loc[closed, vol[1:]] = 0.0               # a market holiday with one stray trade
+        df.loc[quiet, vol[:3]] = 0.0                # three shares without trades on a normal day
+        return df
+    p, _, _ = algo_sim.load_prices(cfg, until=None, download=download)
+    assert closed not in p.close.index and closed not in p.index.index
+    assert quiet in p.close.index and quiet in p.index.index
+
+
 def test_the_command_judges_an_algo_from_a_file(cfg, tmp_path, market, capsys):
     f, prices = tmp_path / "a.json", tmp_path / "p.pkl"
     f.write_text(json.dumps(REAL))
